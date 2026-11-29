@@ -196,3 +196,29 @@ def test_external_countries_filter() -> None:
     assert ("node", "eq", "pi") in seen[-1] and any(
         f == "reason" and op == "in" for f, op, _ in seen[-1]
     )
+
+
+def test_victorialogs_nan_without_data(auth_client: TestClient) -> None:
+    """VictoriaLogs liefert ohne passende Einträge `NaN` (z. B. Median) – darf kein 500 werden."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        q = dict(httpx.QueryParams(request.content.decode())).get("query", "")
+        if "| stats by" in q:
+            return httpx.Response(200, text="")
+        if "| stats" in q:
+            # ohne Gruppen gibt VictoriaLogs immer eine Zeile zurück – bei Quantil/Summe NaN
+            return httpx.Response(200, text='{"v":"NaN"}\n')
+        return httpx.Response(204)
+
+    auth_client.app.state.loki_transport = httpx.MockTransport(handler)
+    r = auth_client.put(
+        "/api/settings/observability",
+        json={"loki_url": "http://vl:9428", "loki_kind": "victorialogs", "logs_external": True},
+    )
+    assert r.status_code == 200
+    r = auth_client.get("/api/stats/host", params={"domain": "neu.example.org"})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["source"] == "victorialogs"
+    assert d["latency"] == {"median": None, "p95": None, "previous": None}
+    assert d["requests"]["total"] == 0 and d["bytes"]["out"] == 0

@@ -4,6 +4,14 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.31.1] – 2026-11-29
+
+### Behoben
+- **Host-Statistik „Fehler 500“ mit VictoriaLogs bzw. Loki:** Hat ein Host im Zeitraum oder
+  Vorzeitraum keine passenden Einträge (z. B. neue oder selten genutzte Hosts), liefert der
+  Log-Speicher für Median und Summen `NaN`. Das brach die Auswertung ab. Solche Werte zählen
+  jetzt als „keine Daten“.
+
 ## [1.31.0] – 2026-11-29
 
 ### Hinzugefügt

@@ -17,6 +17,7 @@ Die Einträge kommen so an, wie `loki.py` sie schreibt: Labels bzw. Stream-Felde
 """
 
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -159,10 +160,12 @@ def _hour_key(t: datetime) -> str:
 
 
 def _num(v: Any) -> float:
+    """Zahl aus einem Log-Speicher; NaN/Unendlich (z. B. Quantil ohne Daten) zählt als 0."""
     try:
-        return float(v)
+        f = float(v)
     except (TypeError, ValueError):
         return 0.0
+    return f if math.isfinite(f) else 0.0
 
 
 def entry_from(fields: dict[str, Any], ts: datetime) -> dict[str, Any]:
@@ -343,7 +346,7 @@ class LokiStore:
         q = inner.replace("$RANGE", rng)
         if step is None:
             data = self._get("/loki/api/v1/query", {"query": q, "time": self._ns(end)})
-            return [(r["metric"], [(end, float(r["value"][1]))]) for r in data.get("result", [])]
+            return [(r["metric"], [(end, _num(r["value"][1]))]) for r in data.get("result", [])]
         # an Stunden ausrichten, damit die Buckets denen aus SQLite entsprechen
         s0 = start.replace(minute=0, second=0, microsecond=0)
         n = -(-(end - s0) // step)  # aufrunden
@@ -360,7 +363,7 @@ class LokiStore:
             (
                 r["metric"],
                 # Wert bei t zählt (t - step, t] → Beginn des Buckets
-                [(datetime.fromtimestamp(float(t), UTC) - step, float(v)) for t, v in r["values"]],
+                [(datetime.fromtimestamp(float(t), UTC) - step, _num(v)) for t, v in r["values"]],
             )
             for r in data.get("result", [])
         ]
