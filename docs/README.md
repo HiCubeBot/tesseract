@@ -16,4 +16,5 @@ und in dieser Übersicht verlinken.
 | [deployment.md](deployment.md) | Docker-Images, Compose-Stack, Umgebungsvariablen |
 | [anmeldung.md](anmeldung.md) | Admin-Anmeldung per Passkey und SSO (OIDC), LDAP-Abgleich |
 | [security.md](security.md) | Angriffsfläche, Härtung, Geheimnisse, Sicherheits-Review |
+| [security-audit-2026-11.md](security-audit-2026-11.md) | Security-Audit 11/2026: Funde nach Schwere mit Szenario und Fix |
 | [contributing.md](contributing.md) | Git-Workflow: Feature-Branches, Pull Requests, lokale Regeln |
