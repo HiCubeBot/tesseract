@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { showCurrentTab } from '../mobile';
   import { t } from '../i18n';
   interface Props {
     current: string;
@@ -18,7 +19,7 @@
   ];
 </script>
 
-<nav class="tabs" aria-label={t('Bereiche')}>
+<nav use:showCurrentTab class="tabs" aria-label={t('Bereiche')}>
   {#each tabs as item (item.href)}
     <a href={item.href} aria-current={item.href === current ? 'page' : undefined}>{item.label}</a>
   {/each}
@@ -38,6 +39,19 @@
     font-weight: 500;
     border-bottom: 2px solid transparent;
     margin-bottom: -1px;
+    white-space: nowrap;
+  }
+  /* Handy: eine Zeile, seitlich wischen statt umbrechen */
+  @media (max-width: 640px) {
+    .tabs {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      gap: 0;
+    }
+    a {
+      padding: 12px 12px;
+    }
   }
   a[aria-current='page'] {
     color: var(--text);

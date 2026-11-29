@@ -4,6 +4,23 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.31.0] – 2026-11-29
+
+### Hinzugefügt
+- **Mobile Ansicht für das ganze Control Panel** ([#37](https://github.com/HiCubeBot/tesseract/issues/37)):
+  - Unter 820 px Breite eine Kopfleiste mit Menüknopf; die Seitenleiste fährt von links herein
+    und schließt beim Seitenwechsel, mit Escape oder Tippen daneben.
+  - Tabellen werden auf dem Handy (bis 640 px) zu Karten: je Zeile ein Block, der Spaltenname
+    steht vor dem Wert. Kreuztabellen (Zugriffsmatrix, Nutzung) scrollen in ihrem Rahmen.
+  - Reiter (Statistik, Einstellungen, Host) bleiben einzeilig zum Wischen, der aktive Reiter
+    ist sichtbar.
+  - Speichern-Leiste beim Host einzeilig, Erreichbarkeit unter Statistik › Betrieb mit Name
+    über der Leiste.
+  - Diagramme und Herkunftskarte per Antippen: Werte erscheinen beim Tippen; auf der Karte
+    scrollt senkrechtes Wischen die Seite, zwei Finger zoomen.
+  - Profil- und Abmelden-Knopf mit 44 px Touch-Fläche. Geprüft bei 360, 390 und 768 px, hell
+    und dunkel – keine Seite scrollt waagerecht.
+
 ## [1.30.2] – 2026-11-26
 
 ### Behoben

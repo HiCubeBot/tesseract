@@ -220,6 +220,13 @@
     justify-content: center;
     cursor: pointer;
   }
+  /* Touch: Knöpfe groß genug zum Antippen */
+  @media (max-width: 819px) {
+    .logout {
+      width: 44px;
+      height: 44px;
+    }
+  }
   .logout:hover,
   .logout.on {
     color: var(--text);

@@ -62,7 +62,7 @@ frontend/src/
 | `EmptyState` | Leerer Zustand | `icon`, `title`, `text`, `actionLabel`, `actionHref` |
 | `ConfirmDialog` | Bestätigung durch Eintippen | `title`, `text`, `word`, `confirmLabel`, `onConfirm`, `onCancel` |
 | `PageHeader` | Seitenkopf mit Aktionen | `title`, `subtitle`, `crumb`, `primaryLabel`, `secondaryLabel` … |
-| `AppShell` | Seitenrahmen mit Sidebar | `active`, Inhalt als Kinder |
+| `AppShell` | Seitenrahmen mit Sidebar (schmal: Kopfleiste mit Menüknopf) | `active`, Inhalt als Kinder |
 | `HostForm` | Felder eines Hosts (Domain, Node, Ziel, Optionen) | `bind:value`, `nodes`, `compact` |
 | `CheckList` | Ergebnis der Vorab-Prüfungen | `checks`, `busy` |
 | `Toasts` | Rückmeldungen unten rechts (einmal in `App.svelte`) | – |
@@ -103,6 +103,23 @@ Die Host-Seiten teilen sich den Kopf `HostHeader` (Domain, Status, Aktiv-Schalte
 `prefers-color-scheme: light` oder `<html data-theme="light">`; `lib/theme.svelte.ts` setzt
 `data-theme` nach Wahl in der Seitenleiste. Neue Komponenten nutzen nur Tokens, keine festen
 Farben (Ausnahme: Diagrammfarben).
+
+**Handy und Tablet:** Zwei Umbrüche – unter **820 px** ersetzt eine Kopfleiste mit Menüknopf
+die Seitenleiste (`AppShell`), bis **640 px** gelten die Handy-Regeln. Für neue Seiten:
+
+- Tabellen mit `class="table"` und `<thead>` werden auf dem Handy automatisch zu Karten:
+  `lib/mobile.ts` (`labelTables`, in `AppShell`) schreibt die Spaltenüberschrift als
+  `data-label` an jede Zelle, `app.css` zeigt sie vor dem Wert. Die erste Spalte ist der
+  Kartentitel, Spalten ohne Überschrift (Knöpfe) stehen rechts. Kreuztabellen bekommen
+  zusätzlich `matrix` und scrollen in ihrem Rahmen.
+- Raster mit `repeat(auto-fit, minmax(…px, 1fr))` brechen von selbst um; feste mehrspaltige
+  Raster (`minmax(0, 2fr) minmax(300px, 1fr)`) brauchen eine `@media (max-width: …)`-Regel
+  mit einer Spalte.
+- Reiterleisten: einzeilig mit `overflow-x: auto` und `use:showCurrentTab` (aus `lib/mobile.ts`).
+- Klickflächen mindestens 44 px hoch (Eingabefelder und Menüpunkte sind es schon).
+- Hover-Tooltips zusätzlich per `onpointerdown` bei `pointerType === 'touch'` öffnen.
+- Prüfen im Browser bei 360, 390 und 768 px Breite, hell und dunkel: Die Seite darf nicht
+  waagerecht scrollen (`document.documentElement.scrollWidth` ≤ Fensterbreite).
 
 Die alten Pfade `#/host-new-1..3` leiten auf `#/hosts/new` um.
 

@@ -283,3 +283,81 @@ pre.code {
   overflow: auto;
   max-height: 420px;
 }
+
+/* ---------- Schmale Bildschirme (Handy) ---------- */
+body.nav-open {
+  overflow: hidden;
+}
+@media (max-width: 640px) {
+  .card {
+    padding: 16px;
+  }
+  /* Tabellen als Karten: je Zeile ein Block, Spaltenname vor dem Wert
+     (data-label setzt lib/mobileTables.ts). Kreuztabellen (.matrix) scrollen im Rahmen. */
+  .table:not(.matrix) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .table:not(.matrix),
+  .table:not(.matrix) tbody {
+    display: block;
+  }
+  .table:not(.matrix) tr {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 14px;
+    border-top: 1px solid var(--border);
+  }
+  .table:not(.matrix) tbody tr:first-child {
+    border-top: none;
+  }
+  .table:not(.matrix) td,
+  .table:not(.matrix) td:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px 8px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 3px 0;
+    border-top: none;
+    /* kurze Werte stehen rechts neben dem Namen, lange rutschen linksbündig darunter */
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .table:not(.matrix) td > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .table:not(.matrix) td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    max-width: 45%;
+    margin-right: auto;
+    padding-right: 8px;
+    color: var(--text-muted);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 400;
+    text-align: left;
+  }
+  .table:not(.matrix) td:not([data-label])::before,
+  .table:not(.matrix) td[data-label='']::before {
+    display: none;
+  }
+  /* erste Spalte ist der Titel der Karte */
+  .table:not(.matrix) td:first-child {
+    justify-content: flex-start;
+    font-weight: 500;
+  }
+  .table:not(.matrix) td:first-child::before {
+    display: none;
+  }
+}

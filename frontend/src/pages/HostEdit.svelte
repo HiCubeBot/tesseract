@@ -279,4 +279,22 @@
     border-top: 1px solid var(--border);
     z-index: 5;
   }
+  /* Handy: eine Zeile – Löschen nur als Symbol (Name bleibt für Screenreader) */
+  @media (max-width: 640px) {
+    .bar {
+      flex-wrap: nowrap;
+      gap: 8px;
+    }
+    .bar > .muted {
+      display: none;
+    }
+    .bar :global(.btn.danger span) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+  }
 </style>

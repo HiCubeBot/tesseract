@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { showCurrentTab } from '../mobile';
   import { t } from '../i18n';
   // Kopf der Host-Seiten: Domain, Status, Aktiv-Schalter und Tabs
   // (Allgemein · Zugriff · Sicherheit · Statistik · Verlauf)
@@ -72,7 +73,7 @@
       {t('{0} · Version {1}{2}', host.node.name, host.version, host.enabled || host.draft ? '' : t(' · deaktiviert, wird nicht an Caddy übertragen'))}
     </span>
   {/if}
-  <nav class="tabs" aria-label={t('Bereiche des Hosts')}>
+  <nav use:showCurrentTab class="tabs" aria-label={t('Bereiche des Hosts')}>
     {#each tabs as item (item.id)}
       <a
         href={`#/hosts/${hostId}${item.path}`}

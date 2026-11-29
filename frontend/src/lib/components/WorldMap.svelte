@@ -98,8 +98,12 @@
           class="bubble"
           class:dim={hover !== null && hover.code !== b.country}
           role="presentation"
-          onmouseenter={() => (hover = { code: b.country, x: b.x, y: b.y - b.r })}
-          onmouseleave={() => (hover = null)}
+          onpointerenter={(e) => e.pointerType !== 'touch' && (hover = { code: b.country, x: b.x, y: b.y - b.r })}
+          onpointerleave={(e) => e.pointerType !== 'touch' && (hover = null)}
+          onpointerdown={(e) => {
+            // Touch: Antippen zeigt den Wert, erneutes Antippen blendet ihn aus
+            if (e.pointerType === 'touch') hover = hover?.code === b.country ? null : { code: b.country, x: b.x, y: b.y - b.r };
+          }}
         />
       {/each}
     </svg>

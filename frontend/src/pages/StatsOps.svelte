@@ -348,6 +348,16 @@
     align-items: center;
     gap: 14px;
   }
+  /* Handy: Name über der Leiste, Quote rechts daneben */
+  @media (max-width: 640px) {
+    .rows li {
+      grid-template-columns: minmax(0, 1fr) 56px;
+      gap: 6px 10px;
+    }
+    .rows li > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
   .who {
     display: flex;
     flex-direction: column;

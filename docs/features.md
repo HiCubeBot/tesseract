@@ -162,3 +162,4 @@ Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`).
 | Mehrsprachig (Deutsch, Englisch) | Sprache nach Browser, einstellbar unter Profil und auf der Anmeldeseite; Zahlen, Daten und Länder in der gewählten Sprache; API-Fehler übersetzt; öffentliche Seiten nach Browser-Sprache, Kein-Zugang-Seite nach `Accept-Language`; Benachrichtigungen in einstellbarer Sprache. Weitere Sprachen per Übersetzungsdatei ([frontend.md](frontend.md#mehrsprachigkeit-i18n)) | 1.25 |
 | Heller und dunkler Modus | Folgt der Systemeinstellung; einstellbar unter Profil (Wie System, Hell, Dunkel), pro Browser gemerkt | 1.5 / 1.26 |
 | Favicon | Logo als SVG-Icon für Tab und Lesezeichen | 1.5 |
+| Mobile Ansicht | Ganzes Control Panel auf Handy und Tablet: Menüknopf statt Seitenleiste, Tabellen als Karten, Reiter zum Wischen, Diagramme und Karte per Antippen, Touch-Flächen ab 44 px ([#37](https://github.com/HiCubeBot/tesseract/issues/37)) | 1.31 |

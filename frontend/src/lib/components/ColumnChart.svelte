@@ -82,8 +82,9 @@
           height={plotH}
           fill="transparent"
           role="presentation"
-          onmouseenter={() => (hover = i)}
-          onmouseleave={() => (hover = null)}
+          onpointerenter={(e) => e.pointerType !== 'touch' && (hover = i)}
+          onpointerleave={(e) => e.pointerType !== 'touch' && (hover = null)}
+          onpointerdown={(e) => e.pointerType === 'touch' && (hover = hover === i ? null : i)}
         />
       {/each}
     </svg>

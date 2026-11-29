@@ -80,6 +80,11 @@
     font-size: 14px;
     color: var(--text-muted);
   }
+  @media (max-width: 640px) {
+    h1 {
+      font-size: 22px;
+    }
+  }
   .actions {
     display: flex;
     flex-wrap: wrap;

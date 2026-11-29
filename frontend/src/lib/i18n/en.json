@@ -1851,5 +1851,9 @@
  "⚠ {0} Node{1} nicht geprüft": "⚠ {0} node{1} not checked",
  "✓ Hosts, Personen, Geräte, Zugriffe, Nodes, Einstellungen": "✓ Hosts, people, devices, access, nodes, settings",
  "✓ Schlüssel der Zwischenzertifikate und Hauptschlüssel (verschlüsselt)": "✓ Keys of the intermediate certificates and master key (encrypted)",
- "✓ Verlauf aller Hosts und Audit-Log mit Prüfsummen-Kette": "✓ History of all hosts and audit log with checksum chain"
+ "✓ Verlauf aller Hosts und Audit-Log mit Prüfsummen-Kette": "✓ History of all hosts and audit log with checksum chain",
+ "Kreisfläche = Anzahl · mit zwei Fingern oder +/− zoomen, seitlich wischen zum Verschieben{0}": "Circle area = count · pinch or +/− to zoom, swipe sideways to pan{0}",
+ " · Land antippen für Details": " · tap a country for details",
+ "Menü öffnen": "Open menu",
+ "Menü schließen": "Close menu"
 }

@@ -99,6 +99,9 @@
     return () => el.removeEventListener('wheel', onWheel);
   });
 
+  // Touchscreen ohne Maus: Hinweis passend zu Fingern statt Mausrad
+  const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+
   // Ziehen und Pinch-Zoom mit Pointer-Events
   const pointers = new Map<number, [number, number]>();
   let pinchDist = 0;
@@ -311,7 +314,11 @@
     <div class="loading" style:height="{H}px">{t('Karte wird geladen …')}</div>
   {/if}
   <figcaption class="muted">
-    {t('Kreisfläche = Anzahl · Mausrad, Doppelklick oder +/− zum Zoomen, Ziehen zum Verschieben{0}', onSelect ? t(' · Land anklicken für Details') : '')}
+    {#if coarse}
+      {t('Kreisfläche = Anzahl · mit zwei Fingern oder +/− zoomen, seitlich wischen zum Verschieben{0}', onSelect ? t(' · Land antippen für Details') : '')}
+    {:else}
+      {t('Kreisfläche = Anzahl · Mausrad, Doppelklick oder +/− zum Zoomen, Ziehen zum Verschieben{0}', onSelect ? t(' · Land anklicken für Details') : '')}
+    {/if}
   </figcaption>
 </figure>
 
@@ -334,7 +341,8 @@
     width: 100%;
     height: auto;
     cursor: grab;
-    touch-action: none;
+    /* Touch: senkrecht wischen scrollt die Seite, waagerecht verschiebt, zwei Finger zoomen */
+    touch-action: pan-y;
     user-select: none;
   }
   svg.grabbing {
