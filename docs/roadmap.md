@@ -25,6 +25,7 @@ für sich nutzbar ist. Details zu den einzelnen Features: [features.md](features
 | 1.10 | Nodes über DNS | Node-Schnittstelle wahlweise von den Admin-Netzen ausgenommen, DNS-Eintrag für die Tesseract-Domain – **fertig** |
 | 1.11 | Herkunftskarte | Karte zeigt alle Anfragen, Filter Abgelehnt / Angenommen – **fertig** |
 | 1.12 | Intern ohne Zertifikat | mTLS-Hosts wahlweise aus den internen Netzen ohne Zertifikat – **fertig** |
+| 1.33 | Host-Anmeldung mit TOTP | TOTP pro Person über alle Hosts, Einrichtungslink, Wiederherstellungscodes, pro Host Passwort und/oder TOTP ([#41](https://github.com/HiCubeBot/tesseract/issues/41)) – **fertig** |
 | 1.32 | Host-Anmeldung | Hosts per Passwort schützen, ohne Authelia – Anmeldeseite, Bremse, Auto-Sperre, Audit ([#40](https://github.com/HiCubeBot/tesseract/issues/40)) – **fertig** |
 | 1.31 | Mobile Ansicht | Ganzes Control Panel auf Handy und Tablet bedienbar ([#37](https://github.com/HiCubeBot/tesseract/issues/37)) – **fertig** |
 | 1.29 | Bot-Schutz | Anubis vor öffentlichen Hosts gegen KI-Crawler, mit Ausnahmen und Statistik ([#29](https://github.com/HiCubeBot/tesseract/issues/29)) – **fertig** |

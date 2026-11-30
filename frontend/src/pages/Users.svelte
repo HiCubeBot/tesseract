@@ -7,6 +7,7 @@
   import StatusPill from '../lib/components/StatusPill.svelte';
   import EmptyState from '../lib/components/EmptyState.svelte';
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte';
+  import PersonLoginFactors from '../lib/components/PersonLoginFactors.svelte';
   import IssuedCertificate from '../lib/components/IssuedCertificate.svelte';
   import InviteCard from '../lib/components/InviteCard.svelte';
   import Icon from '../lib/components/Icon.svelte';
@@ -389,6 +390,10 @@
             onConfirm={deletePerson}
             onCancel={() => (confirmDelete = false)}
           />
+        {/if}
+
+        {#if selected && !creating}
+          <PersonLoginFactors person={selected} onChange={load} />
         {/if}
 
         {#if selected}

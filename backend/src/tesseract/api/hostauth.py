@@ -7,6 +7,7 @@
 - `GET  /api/hostauth/<id>/logout`   Abmelden (über die Host-Domain)
 """
 
+import json
 import secrets
 from urllib.parse import urlencode
 
@@ -15,10 +16,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from tesseract import audit, hostauth
+from tesseract import audit, hostauth, totp
 from tesseract.auth import verify_password
 from tesseract.config import Settings
-from tesseract.db.models import Host
+from tesseract.db.models import Host, Person
 from tesseract.deps import DB, AppSettings, client_ip
 
 public = APIRouter(prefix="/hostauth", tags=["hostauth"])
@@ -28,20 +29,27 @@ NO_STORE = {"Cache-Control": "no-store"}
 
 class LoginInfo(BaseModel):
     domain: str
-    # angebotene Anmeldewege: "password"
-    methods: list[str]
+    # gemeinsames Passwort des Hosts nötig?
+    password: bool
+    # Faktor der Person: "none" | "totp"
+    factor: str
+    # Person, die auf diesem Gerät schon angemeldet ist und den Faktor erfüllt
+    remembered: str | None = None
+    # Anmeldung der Person auf diesem Gerät (auch ohne passenden Faktor/Freigabe)
+    person: str | None = None
 
 
 class LoginIn(BaseModel):
     password: str = Field("", max_length=256)
+    # Person (Name oder E-Mail) und Code aus der Authenticator-App bzw. Wiederherstellungscode
+    username: str = Field("", max_length=255)
+    code: str = Field("", max_length=32)
+    # Faktor der Person für 30 Tage auf diesem Gerät merken
+    remember: bool = False
     state: str = Field(min_length=16, max_length=64)
     # Name, unter dem der Host aufgerufen wurde (bei Wildcards nötig)
     name: str = Field("", max_length=253)
     rd: str = Field("/", max_length=2000)
-
-
-class LoginOut(BaseModel):
-    redirect: str
 
 
 def _host(db: Session, host_id: int) -> Host:
@@ -67,8 +75,18 @@ def check_origin(request: Request, settings: Settings) -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Anfrage von fremder Seite abgelehnt")
 
 
-def _methods(host: Host) -> list[str]:
-    return ["password"] if host.login_password_hash else []
+def _remembered(db: Session, request: Request, host: Host):
+    """(Anmeldung der Person auf diesem Gerät, Person – nur wenn sie für den Host reicht)."""
+    s = hostauth.person_session_for(db, request.cookies.get(hostauth.PERSON_COOKIE))
+    if s is None:
+        return None, None
+    person = db.get(Person, s.person_id)
+    ok = (
+        person is not None
+        and host.login_factor in s.factors
+        and hostauth.is_granted(db, host, person)
+    )
+    return s, person if ok else None
 
 
 def _feed_autoban(request: Request, db: Session, settings: Settings, ip: str, domain: str) -> None:
@@ -96,8 +114,16 @@ def verify(host_id: int, request: Request, db: DB, settings: AppSettings) -> Res
     if host is None or not hostauth.login_active(host):
         # veraltete Config auf dem Node – lieber zu als offen
         return Response("Anmeldung nicht verfügbar", status.HTTP_403_FORBIDDEN, headers=NO_STORE)
-    if hostauth.session_for(db, host.id, request.cookies.get(hostauth.COOKIE)) is not None:
-        return Response(status_code=status.HTTP_204_NO_CONTENT)
+    s = hostauth.session_for(db, host.id, request.cookies.get(hostauth.COOKIE))
+    if s is not None and hostauth.session_valid(db, host, s):
+        headers: dict[str, str] = {}
+        person = db.get(Person, s.person_id) if s.person_id else None
+        if person is not None:
+            # Caddy reicht sie als Remote-User/Remote-Email an den Dienst weiter
+            headers[hostauth.HEADER_USER] = person.name
+            if person.email:
+                headers[hostauth.HEADER_EMAIL] = person.email
+        return Response(status_code=status.HTTP_204_NO_CONTENT, headers=headers)
     if not settings.controller_domain:
         return Response(
             "Host-Anmeldung braucht TESSERACT_DOMAIN", status.HTTP_503_SERVICE_UNAVAILABLE
@@ -133,50 +159,170 @@ def verify(host_id: int, request: Request, db: DB, settings: AppSettings) -> Res
 
 
 @public.get("/{host_id}/info")
-def info(host_id: int, db: DB) -> LoginInfo:
+def info(host_id: int, request: Request, db: DB) -> LoginInfo:
     host = _host(db, host_id)
-    return LoginInfo(domain=host.domain, methods=_methods(host))
+    s, person = _remembered(db, request, host)
+    who = db.get(Person, s.person_id) if s is not None else None
+    return LoginInfo(
+        domain=host.domain,
+        password=bool(host.login_password_required),
+        factor=host.login_factor,
+        remembered=person.name if person is not None else None,
+        person=who.name if who is not None else None,
+    )
+
+
+def _fail(
+    request: Request,
+    db: Session,
+    settings: Settings,
+    host: Host,
+    ip: str,
+    key: str,
+    method: str,
+    person: Person | None = None,
+) -> HTTPException:
+    request.app.state.hostauth_throttle.fail(key)
+    if person is not None:
+        request.app.state.hostauth_person_throttle.fail(str(person.id))
+    audit.record(
+        db,
+        actor=person.name if person is not None else "host-login",
+        action="host_login_failed",
+        target=host.domain,
+        details={"method": method},
+        ip=ip,
+    )
+    _feed_autoban(request, db, settings, ip, host.domain)
+    db.commit()
+    # nicht verraten, welcher Teil falsch war
+    return HTTPException(status.HTTP_401_UNAUTHORIZED, "Anmeldung fehlgeschlagen")
+
+
+def _check_totp(request: Request, person: Person, code: str) -> str | None:
+    """Code aus der App oder Wiederherstellungscode – gibt "totp"/"recovery" oder None."""
+    if not person.totp_secret_enc or not code:
+        return None
+    secret = request.app.state.secretbox.decrypt(person.totp_secret_enc, totp.SECRET_CONTEXT)
+    step = totp.verify(secret.decode(), code, person.totp_last_step)
+    if step is not None:
+        person.totp_last_step = step
+        return "totp"
+    rest = totp.use_recovery(list(person.totp_recovery or []), code)
+    if rest is not None:
+        person.totp_recovery = rest
+        return "recovery"
+    return None
+
+
+def _check_factor(
+    request: Request, db: Session, host: Host, body: LoginIn
+) -> tuple[Person | None, Person | None, str, bool]:
+    """Prüft den Faktor der Person. Gibt (Person bei Erfolg, Person für Bremse/Audit bei
+    Fehler, Art, schon auf diesem Gerät bestätigt) zurück."""
+    _, remembered = _remembered(db, request, host)
+    if remembered is not None and not body.code:
+        return remembered, None, host.login_factor, True
+    person = hostauth.find_person(db, host, body.username)
+    if person is None:
+        return None, None, host.login_factor, False
+    if request.app.state.hostauth_person_throttle.blocked(str(person.id)):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Zu viele Versuche – bitte warten")
+    if host.login_factor == "totp":
+        kind = _check_totp(request, person, body.code)
+        if kind is not None:
+            return person, None, kind, False
+    return None, person, host.login_factor, False
 
 
 @public.post("/{host_id}/login")
-def login(host_id: int, body: LoginIn, request: Request, db: DB, settings: AppSettings) -> LoginOut:
+def login(host_id: int, body: LoginIn, request: Request, db: DB, settings: AppSettings) -> Response:
     check_origin(request, settings)
     host = _host(db, host_id)
     ip = client_ip(request) or "?"
-    throttle = request.app.state.hostauth_throttle
     key = hostauth.throttle_key(ip, host.id)
-    if throttle.blocked(key):
+    if request.app.state.hostauth_throttle.blocked(key):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Zu viele Versuche – bitte warten")
     name = hostauth.target_name(host, body.name or None)
     if name is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unbekannter Name")
-    if not host.login_password_hash or not verify_password(host.login_password_hash, body.password):
-        throttle.fail(key)
-        audit.record(
-            db,
-            actor="host-login",
-            action="host_login_failed",
-            target=host.domain,
-            details={"method": "password"},
-            ip=ip,
-        )
-        _feed_autoban(request, db, settings, ip, host.domain)
-        db.commit()
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Passwort falsch")
-    throttle.reset(key)
+    if host.login_password_required and (
+        not host.login_password_hash or not verify_password(host.login_password_hash, body.password)
+    ):
+        raise _fail(request, db, settings, host, ip, key, "password")
+    person: Person | None = None
+    kind = "password"
+    was_remembered = False
+    if host.login_factor != "none":
+        person, failed, kind, was_remembered = _check_factor(request, db, host, body)
+        if person is None:
+            raise _fail(request, db, settings, host, ip, key, kind, failed)
+        request.app.state.hostauth_person_throttle.reset(str(person.id))
+    request.app.state.hostauth_throttle.reset(key)
     hostauth.prune(db)
-    code = hostauth.create_code(db, host, state=body.state, hostname=name, method="password")
+    method = hostauth.method_for(host)
+    code = hostauth.create_code(
+        db,
+        host,
+        state=body.state,
+        hostname=name,
+        method=method,
+        person_id=person.id if person else None,
+    )
+    details: dict = {"method": method}
+    if was_remembered:
+        details["remembered"] = True
+    if kind == "recovery" and person is not None:
+        details["recovery_code"] = True
+        details["recovery_left"] = len(person.totp_recovery or [])
     audit.record(
         db,
-        actor="host-login",
+        actor=person.name if person else "host-login",
         action="host_login",
         target=host.domain,
-        details={"method": "password"},
+        details=details,
         ip=ip,
     )
-    db.commit()
     query = urlencode({"code": code, "rd": hostauth.safe_rd(body.rd)})
-    return LoginOut(redirect=f"https://{name}{hostauth.CALLBACK_PREFIX}/callback?{query}")
+    resp = Response(
+        json.dumps({"redirect": f"https://{name}{hostauth.CALLBACK_PREFIX}/callback?{query}"}),
+        media_type="application/json",
+        headers=NO_STORE,
+    )
+    if person is not None and not was_remembered:
+        # Faktor der Person gilt auf diesem Gerät auch für weitere Hosts
+        token, max_age = hostauth.create_person_session(
+            db,
+            person,
+            [host.login_factor],
+            remember=body.remember,
+            ip=ip,
+            user_agent=request.headers.get("user-agent"),
+        )
+        resp.set_cookie(
+            hostauth.PERSON_COOKIE,
+            token,
+            max_age=max_age,
+            secure=settings.cookie_secure,
+            httponly=True,
+            samesite="strict",
+            path="/",
+        )
+    db.commit()
+    return resp
+
+
+@public.post("/person/logout", status_code=status.HTTP_204_NO_CONTENT)
+def person_logout(request: Request, db: DB, settings: AppSettings) -> Response:
+    """Anmeldung der Person auf diesem Gerät beenden (Anmeldeseite: „Nicht du?“)."""
+    check_origin(request, settings)
+    s = hostauth.person_session_for(db, request.cookies.get(hostauth.PERSON_COOKIE))
+    if s is not None:
+        db.delete(s)
+        db.commit()
+    resp = Response(status_code=status.HTTP_204_NO_CONTENT)
+    resp.delete_cookie(hostauth.PERSON_COOKIE, path="/")
+    return resp
 
 
 _EXPIRED_PAGE = """<!doctype html><html lang="de"><head><meta charset="utf-8">

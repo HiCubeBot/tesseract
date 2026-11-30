@@ -7,6 +7,33 @@ Einstellung: Host › Sicherheit › **Host-Anmeldung**.
 | Weg | Gehört zu | Ab Version |
 |---|---|---|
 | Gemeinsames Passwort | dem Host – gilt nur für diesen Host | 1.32 |
+| TOTP (Authenticator-App) | der Person – gilt für alle Hosts | 1.33 |
+
+Pro Host wählbar (Anmeldeweg): **Passwort**, **Passwort + TOTP** oder **nur TOTP** (nicht
+empfohlen – dann reicht der Code allein). Mit TOTP dürfen sich die Personen anmelden, die für
+den Host freigegeben sind (Host › Zugriff, direkt oder über eine Gruppe); Name oder E-Mail plus
+Code aus der App.
+
+## TOTP einrichten
+
+1. Nutzer › Person › **Einrichtungslink** erzeugt einen Link `https://<TESSERACT_DOMAIN>/a/…`
+   (7 Tage gültig, mit QR-Code). Ein neuer Link macht den alten ungültig.
+2. Die Person öffnet den Link, scannt den QR-Code mit ihrer App (Aegis, 2FAS, Google
+   Authenticator …) und bestätigt mit einem Code.
+3. Danach zeigt die Seite einmalig **10 Wiederherstellungscodes** (zum Speichern als Datei).
+   Mit dem Link lassen sich neue Codes erzeugen (mit aktuellem Code) oder ein neues Handy
+   einrichten.
+
+Zurücksetzen (Handy verloren): Nutzer › Person › TOTP › **Zurücksetzen** – beendet die
+Anmeldungen der Person mit TOTP. Danach neuen Einrichtungslink schicken.
+
+**Gerät merken:** Wer TOTP einmal eingegeben hat, ist auf diesem Gerät 12 Stunden (mit
+„Dieses Gerät 30 Tage merken“ 30 Tage) als Person bekannt. Weitere Hosts mit TOTP fragen dann
+keinen Code mehr („Weiter als …“) – ein gemeinsames Passwort aber schon, es gilt immer nur für
+seinen Host. „Nicht du? Abmelden“ auf der Anmeldeseite beendet das.
+
+Der Dienst bekommt die angemeldete Person in den Headern `Remote-User` (Name) und
+`Remote-Email`. Vom Client mitgeschickte Header gleichen Namens löscht Caddy vorher.
 
 ## Ablauf
 
@@ -56,7 +83,21 @@ Abmelden: `https://<host>/.tesseract/auth/logout`.
 - **Bremse:** 5 Fehlversuche pro IP (IPv6 als /64) und Host in 15 Minuten, dann `429`. Dazu
   30 Anmeldeversuche pro Minute und IP. Fehlversuche zählen für die **Auto-Sperre** (gleiche
   Schwelle wie WAF-Treffer, Grund „Fehlanmeldungen/WAF-Treffer“).
-- **Audit-Log:** `host_login`, `host_login_failed`, `host_logout` mit Host und IP.
+- **Audit-Log:** `host_login`, `host_login_failed`, `host_logout` mit Host und IP – bei TOTP
+  mit der Person, Wiederherstellungscodes mit verbleibender Anzahl. Dazu
+  `person_setup_link`, `person_totp_enabled`, `person_totp_reset`,
+  `person_recovery_renewed`.
+- **TOTP:** RFC 6238 (SHA-1, 6 Stellen, 30 s), ±1 Zeitschritt. Das Geheimnis liegt
+  verschlüsselt in der Datenbank (SecretBox); jeder Zeitschritt gilt nur einmal (Schutz vor
+  Wiederverwendung eines Codes). Wiederherstellungscodes nur als SHA-256, je einmal gültig.
+  Zusätzliche Bremse pro Person: 10 Fehlversuche in 15 Minuten, über alle Hosts und IPs.
+  Fehlermeldungen verraten nicht, ob Passwort, Name oder Code falsch war.
+- **Anmeldung ändert sich:** Verlangt ein Host mehr als bei der Anmeldung (z. B. jetzt
+  zusätzlich ein Passwort), gilt die alte Anmeldung nicht mehr. Gesperrte oder nicht mehr
+  freigegebene Personen verlieren den Zugang sofort.
+- **Einrichtungslink:** nur als SHA-256 gespeichert, 7 Tage, einer pro Person; Anfragen nur
+  mit `Origin` der Controller-Domain. Personen-Cookie `tesseract_person` auf der
+  Controller-Domain: `HttpOnly`, `SameSite=Strict`.
 - **Lieber zu als offen:** Kann der Node den Controller nicht erreichen oder fehlt
   `TESSERACT_DOMAIN`, antwortet der Host mit `503`. Steht in einer veralteten Config noch die
   Anmeldung, obwohl sie abgeschaltet ist, gibt es `403`.
@@ -81,6 +122,13 @@ Abmelden: `https://<host>/.tesseract/auth/logout`.
 | `POST /api/hostauth/{id}/login` | Anmelden, Antwort: Adresse mit Einmal-Code |
 | `GET /api/hostauth/{id}/callback` | über die Host-Domain: Code einlösen, Cookie setzen |
 | `GET /api/hostauth/{id}/logout` | über die Host-Domain: abmelden |
+| `POST /api/hostauth/person/logout` | Person auf diesem Gerät abmelden |
+| `POST /api/persons/{id}/setup-link` · `DELETE …` | Einrichtungslink erzeugen/widerrufen (Admin) |
+| `DELETE /api/persons/{id}/totp` | TOTP zurücksetzen (Admin) |
+| `GET /api/account/{token}` | Einrichtungsseite `/a/…`: Stand |
+| `POST /api/account/{token}/totp/start` · `…/totp/confirm` | TOTP einrichten |
+| `POST /api/account/{token}/recovery` | neue Wiederherstellungscodes |
 
-Host-Felder: `login`, `login_hours`, `login_password` (nur schreiben); Ausgabe
+Host-Felder: `login`, `login_hours`, `login_password_required`, `login_factor`
+(`none` | `totp`), `login_password` (nur schreiben); Ausgabe
 `login_password_set`, `login_password_changed_at`, `login_sessions`. Bereiche: `login`.

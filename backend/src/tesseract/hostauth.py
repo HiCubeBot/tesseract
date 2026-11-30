@@ -22,7 +22,15 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from tesseract.auth import LoginThrottle
-from tesseract.db.models import Host, HostLoginCode, HostLoginSession, utcnow
+from tesseract.db.models import (
+    Host,
+    HostLoginCode,
+    HostLoginSession,
+    Person,
+    PersonLoginSession,
+    PersonSetupLink,
+    utcnow,
+)
 
 # Sitzungs-Cookie auf der Host-Domain. „__Host-“: nur mit Secure, Path=/ und ohne Domain –
 # Subdomains können es weder setzen noch lesen.
@@ -37,6 +45,9 @@ CALLBACK_PREFIX = "/.tesseract/auth"
 HEADER_HOST = "X-Tesseract-Auth-Host"
 HEADER_URI = "X-Tesseract-Auth-Uri"
 HEADER_METHOD = "X-Tesseract-Auth-Method"
+# Antwort an Caddy: angemeldete Person → als Remote-User/Remote-Email an den Dienst
+HEADER_USER = "X-Tesseract-User"
+HEADER_EMAIL = "X-Tesseract-Email"
 
 MIN_PASSWORD_LENGTH = 8
 HOURS_CHOICES = (1, 12, 24, 168, 720)
@@ -190,3 +201,131 @@ def active_sessions(db: Session, host_id: int) -> int:
             )
         ).all()
     )
+
+
+# ---------- Personen: TOTP und Passkeys (gelten über alle Hosts) ----------
+
+# Anmeldung der Person auf der Anmeldeseite (Controller-Domain) – „Gerät merken“
+PERSON_COOKIE = "tesseract_person"
+REMEMBER_DAYS = 30
+PERSON_SESSION_HOURS = 12
+SETUP_DAYS = 7
+FACTORS = ("none", "totp")
+
+
+def new_person_throttle() -> LoginThrottle:
+    # 10 Fehlversuche pro Person in 15 Minuten – über alle Hosts und IPs
+    return LoginThrottle(limit=10, window=900)
+
+
+def is_granted(db: Session, host: Host, person: Person) -> bool:
+    from tesseract.services import granted_persons
+
+    return any(p.id == person.id for p in granted_persons(db, host))
+
+
+def find_person(db: Session, host: Host, username: str) -> Person | None:
+    """Person per Name oder E-Mail (ohne Groß-/Kleinschreibung) – nur, wenn für den Host
+    freigegeben und nicht gesperrt."""
+    from tesseract.services import granted_persons
+
+    name = (username or "").strip().lower()
+    if not name:
+        return None
+    for p in granted_persons(db, host):
+        if p.name.lower() == name or (p.email or "").lower() == name:
+            return p
+    return None
+
+
+def create_person_session(
+    db: Session,
+    person: Person,
+    factors: list[str],
+    *,
+    remember: bool,
+    ip: str | None,
+    user_agent: str | None,
+) -> tuple[str, int | None]:
+    """Gibt (Token, max_age fürs Cookie – None = bis der Browser schließt) zurück."""
+    token = secrets.token_urlsafe(32)
+    lifetime = timedelta(days=REMEMBER_DAYS) if remember else timedelta(hours=PERSON_SESSION_HOURS)
+    db.add(
+        PersonLoginSession(
+            id=token_hash(token),
+            person_id=person.id,
+            factors=sorted(set(factors)),
+            expires_at=utcnow() + lifetime,
+            ip=ip,
+            user_agent=(user_agent or "")[:255] or None,
+        )
+    )
+    return token, int(lifetime.total_seconds()) if remember else None
+
+
+def person_session_for(db: Session, token: str | None) -> PersonLoginSession | None:
+    if not token or len(token) > 128:
+        return None
+    s = db.get(PersonLoginSession, token_hash(token))
+    if s is None or s.expires_at <= utcnow():
+        return None
+    person = db.get(Person, s.person_id)
+    if person is None or person.disabled:
+        return None
+    return s
+
+
+def end_person_sessions(db: Session, person_id: int, method: str | None = None) -> None:
+    """Anmeldungen der Person beenden – auf der Anmeldeseite und an allen Hosts
+    (mit `method` nur die, bei denen dieser Faktor benutzt wurde)."""
+    db.execute(delete(PersonLoginSession).where(PersonLoginSession.person_id == person_id))
+    q = delete(HostLoginSession).where(HostLoginSession.person_id == person_id)
+    if method:
+        q = q.where(HostLoginSession.method.contains(method))
+    db.execute(q)
+
+
+def create_setup_link(db: Session, person: Person, created_by: str) -> tuple[str, PersonSetupLink]:
+    """Neuer Einrichtungslink; ältere Links der Person gelten nicht mehr."""
+    db.execute(delete(PersonSetupLink).where(PersonSetupLink.person_id == person.id))
+    token = secrets.token_urlsafe(32)
+    link = PersonSetupLink(
+        id=token_hash(token),
+        person_id=person.id,
+        expires_at=utcnow() + timedelta(days=SETUP_DAYS),
+        created_by=created_by,
+    )
+    db.add(link)
+    return token, link
+
+
+def setup_link_for(db: Session, token: str | None) -> PersonSetupLink | None:
+    if not token or len(token) > 128:
+        return None
+    link = db.get(PersonSetupLink, token_hash(token))
+    if link is None or link.expires_at <= utcnow():
+        return None
+    person = db.get(Person, link.person_id)
+    if person is None or person.disabled:
+        return None
+    return link
+
+
+def method_for(host: Host) -> str:
+    """Was eine Anmeldung an diesem Host bestätigt, z. B. "password+totp"."""
+    parts = ["password"] if host.login_password_required else []
+    if host.login_factor != "none":
+        parts.append(host.login_factor)
+    return "+".join(parts)
+
+
+def session_valid(db: Session, host: Host, s: HostLoginSession) -> bool:
+    """Eine Anmeldung gilt nur, solange sie alles enthält, was der Host gerade verlangt
+    (Einstellung geändert → neu anmelden), und die Person freigegeben und nicht gesperrt ist."""
+    done = set(s.method.split("+"))
+    if not set(method_for(host).split("+")) <= done:
+        return False
+    if s.person_id is None:
+        return True
+    person = db.get(Person, s.person_id)
+    return person is not None and not person.disabled and is_granted(db, host, person)

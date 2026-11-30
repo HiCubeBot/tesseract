@@ -51,6 +51,8 @@ SNAPSHOT_FIELDS = (
     "authelia",
     "login",
     "login_hours",
+    "login_password_required",
+    "login_factor",
     # Zeitpunkt der letzten Passwortänderung (nie der Hash)
     "login_password",
     "tls_challenge",

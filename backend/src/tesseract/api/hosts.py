@@ -164,6 +164,9 @@ class HostIn(BaseModel):
     # Host-Anmeldung durch Tesseract (hostauth.py): an/aus, Dauer in Stunden
     login: bool = False
     login_hours: int = Field(12, ge=1, le=720)
+    # gemeinsames Passwort nötig? Faktor der Person: "none" | "totp"
+    login_password_required: bool = True
+    login_factor: Literal["none", "totp"] = "none"
     # neues gemeinsames Passwort; leer/None = unverändert (wird nie ausgeliefert)
     login_password: str | None = Field(None, max_length=256)
     tls_challenge: Literal["http", "dns"] = "http"
@@ -339,6 +342,8 @@ class HostOut(BaseModel):
     authelia: bool
     login: bool = False
     login_hours: int = 12
+    login_password_required: bool = True
+    login_factor: str = "none"
     # Passwort gesetzt? (der Hash wird nie ausgeliefert)
     login_password_set: bool = False
     login_password_changed_at: datetime | None = None
@@ -565,11 +570,17 @@ def _assign(host: Host, body: HostIn, defaults: dict[str, Any] | None = None) ->
     if body.login_password:
         host.login_password_hash = hash_password(body.login_password)
         host.login_password_changed_at = utcnow()
-    if (body.login or any(a.login for a in body.areas)) and not host.login_password_hash:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Für die Host-Anmeldung ein Passwort festlegen",
-        )
+    if body.login or any(a.login for a in body.areas):
+        if not body.login_password_required and body.login_factor == "none":
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "Die Host-Anmeldung braucht ein Passwort oder einen zweiten Faktor",
+            )
+        if body.login_password_required and not host.login_password_hash:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "Für die Host-Anmeldung ein Passwort festlegen",
+            )
 
 
 def _get_host(db: Session, host_id: int) -> Host:

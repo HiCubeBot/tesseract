@@ -11,6 +11,7 @@ Stand des Sicherheits-Reviews zu Version 1.0 (Phase 6). Ergänzt das
 | Oberfläche + API (Controller-Domain) | wer die Domain erreicht | Passwort (Argon2), Session-Cookie `HttpOnly`/`Secure`/`SameSite=Strict`, optional nur mit Admin-Gerätezertifikat |
 | Einladungsseite `/e/…`, `/api/enroll/*` | öffentlich | Token (nur SHA-256 gespeichert), separater Bestätigungscode, Admin-Freigabe, Bremse pro IP, Rate-Limit |
 | Selbst verlängern `/v`, `/api/renew` | öffentlich | Ausweis ist das gültige, nicht gesperrte Gerätezertifikat (von Caddy geprüft, Fingerabdruck per Header); nur im Zeitfenster vor Ablauf; abschaltbar; Rate-Limit 30/Min. |
+| Einrichtungslink `/a/…`, `/api/account/*` | öffentlich | Token (nur SHA-256, 7 Tage, einer pro Person), Origin-Prüfung, Bremse pro Link, TOTP-Geheimnis verschlüsselt |
 | Host-Anmeldung `/h/…`, `/api/hostauth/*` | öffentlich | Passwort pro Host (argon2), Bremse pro IP/Host + Auto-Sperre, Origin-Prüfung, Einmal-Code an State-Cookie gebunden, Cookie nur für die Host-Domain, nur Weiterleitungen auf Pfade des Hosts – siehe [host-anmeldung.md](host-anmeldung.md) |
 | `/api/agent/*` | öffentlich | Beitritt: einmaliges Token (30 Min.) + Bestätigung mit Schlüssel-Fingerabdruck; danach Node-Zertifikat **und** Agent-Token |
 | `/metrics` | öffentlich, wenn eingeschaltet | Bearer-Token, Admin-Zertifikat oder IP-Liste |

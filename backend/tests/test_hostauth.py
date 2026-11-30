@@ -217,7 +217,10 @@ def test_full_flow(auth_client: TestClient, caddy: FakeCaddy) -> None:
 
     assert auth_client.get(f"/api/hostauth/{hid}/info").json() == {
         "domain": "fotos.example.org",
-        "methods": ["password"],
+        "password": True,
+        "factor": "none",
+        "remembered": None,
+        "person": None,
     }
     state = q["s"][0]
     r = _login(auth_client, hid, state)

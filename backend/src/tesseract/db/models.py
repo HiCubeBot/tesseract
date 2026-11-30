@@ -213,6 +213,9 @@ class Host(Base):
     login_password_changed_at: Mapped[datetime | None]
     # Dauer einer Anmeldung in Stunden
     login_hours: Mapped[int] = mapped_column(default=12, server_default="12")
+    # Passwort nötig? Zweiter Faktor der Person: "none" | "totp"
+    login_password_required: Mapped[bool] = mapped_column(default=True, server_default="1")
+    login_factor: Mapped[str] = mapped_column(String(16), default="none", server_default="none")
     # ACME-Prüfung: "http" (HTTP-01, Port 80) oder "dns" (DNS-01 über Cloudflare, auch Wildcards)
     tls_challenge: Mapped[str] = mapped_column(String(8), default="http")
     # Nur aus internen Netzen (LAN/VPN) erreichbar – alle anderen: Verbindung abbrechen
@@ -379,6 +382,14 @@ class Person(Base):
     ldap_dn: Mapped[str | None] = mapped_column(String(1024), unique=True)
     # Zugriff auf Tesseract nur per Gerätezertifikat: none | read | own | admin (uiaccess.py)
     ui_role: Mapped[str] = mapped_column(String(8), default="none", server_default="none")
+    # TOTP für die Host-Anmeldung (hostauth.py): Geheimnis verschlüsselt (secretbox), beim
+    # Einrichten erst „pending“, letzter benutzter Zeitschritt gegen Wiederverwendung,
+    # Wiederherstellungscodes nur als SHA-256
+    totp_secret_enc: Mapped[str | None] = mapped_column(Text)
+    totp_pending_enc: Mapped[str | None] = mapped_column(Text)
+    totp_enabled_at: Mapped[datetime | None]
+    totp_last_step: Mapped[int | None]
+    totp_recovery: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
 
     groups: Mapped[list[Group]] = relationship(
         secondary="person_groups", back_populates="persons", order_by="Group.name"
@@ -558,6 +569,35 @@ class HostLoginSession(Base):
     # angemeldete Person (TOTP/Passkey) – bei gemeinsamem Passwort leer
     person_id: Mapped[int | None] = mapped_column(ForeignKey("persons.id", ondelete="CASCADE"))
     method: Mapped[str] = mapped_column(String(32), default="password")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    expires_at: Mapped[datetime]
+    ip: Mapped[str | None] = mapped_column(String(64))
+    user_agent: Mapped[str | None] = mapped_column(String(255))
+
+
+class PersonSetupLink(Base):
+    """Link, mit dem eine Person TOTP (und Passkeys) für die Host-Anmeldung einrichtet."""
+
+    __tablename__ = "person_setup_links"
+
+    # SHA-256 des Tokens
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    person_id: Mapped[int] = mapped_column(ForeignKey("persons.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    expires_at: Mapped[datetime]
+    created_by: Mapped[str] = mapped_column(String(64), default="")
+
+
+class PersonLoginSession(Base):
+    """Anmeldung einer Person auf der Anmeldeseite (Controller-Domain) – damit gelten ihre
+    Faktoren (TOTP, Passkey) für weitere Hosts ohne neue Eingabe („Gerät merken“)."""
+
+    __tablename__ = "person_login_sessions"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    person_id: Mapped[int] = mapped_column(ForeignKey("persons.id", ondelete="CASCADE"))
+    # bestätigte Faktoren, z. B. ["totp"]
+    factors: Mapped[list[str]] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     expires_at: Mapped[datetime]
     ip: Mapped[str | None] = mapped_column(String(64))

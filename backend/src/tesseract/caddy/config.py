@@ -43,6 +43,9 @@ CONTROLLER_PUBLIC_PATHS = (
     # Host-Anmeldung durch Tesseract: Anmeldeseite und Schnittstelle für Caddy (hostauth.py)
     "/h/*",
     "/api/hostauth/*",
+    # Einrichtungslink der Personen (TOTP/Passkeys für die Host-Anmeldung)
+    "/a/*",
+    "/api/account/*",
     # kurzlebiger Download-Link für eine hinterlegte .p12 (z. B. per QR-Code aufs Handy)
     "/api/dl/*",
     "/api/agent/*",
@@ -590,6 +593,8 @@ def authelia_handler(url: str, headers: tuple[str, ...] | list[str]) -> JSON:
 # ---------- Host-Anmeldung durch Tesseract (hostauth.py) ----------
 
 HOSTAUTH_PREFIX = "/.tesseract/auth"
+# (Header an den Dienst, Header aus der Antwort des Controllers)
+HOSTAUTH_HEADERS = (("Remote-User", "X-Tesseract-User"), ("Remote-Email", "X-Tesseract-Email"))
 
 
 @dataclass(frozen=True)
@@ -652,6 +657,17 @@ def hostauth_routes(host: HostSpec, ctx: LoginContext | None) -> list[JSON]:
         ],
         "terminal": True,
     }
+    copy_routes: list[JSON] = [{"handle": [{"handler": "vars"}]}]
+    for name, source in HOSTAUTH_HEADERS:
+        placeholder = "{http.reverse_proxy.header." + source + "}"
+        # Erst löschen – ein vom Client mitgeschickter Header darf nie durchkommen
+        copy_routes.append({"handle": [{"handler": "headers", "request": {"delete": [name]}}]})
+        copy_routes.append(
+            {
+                "match": [{"not": [{"vars": {placeholder: [""]}}]}],
+                "handle": [{"handler": "headers", "request": {"set": {name: [placeholder]}}}],
+            }
+        )
     check = _hostauth_proxy(
         ctx,
         {
@@ -668,8 +684,8 @@ def hostauth_routes(host: HostSpec, ctx: LoginContext | None) -> list[JSON]:
                 }
             },
             "handle_response": [
-                # angemeldet: nichts tun – die Kette läuft weiter zum Dienst
-                {"match": {"status_code": [2]}, "routes": [{"handle": [{"handler": "vars"}]}]},
+                # angemeldet: weiter zum Dienst, angemeldete Person als Remote-User/-Email
+                {"match": {"status_code": [2]}, "routes": copy_routes},
                 {
                     # Weiterleitung (mit State-Cookie) oder Ablehnung an den Browser
                     "match": {"status_code": [3, 4, 5]},

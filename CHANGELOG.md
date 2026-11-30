@@ -4,6 +4,26 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.33.0] – 2026-11-30
+
+### Hinzugefügt
+- **Host-Anmeldung mit TOTP** ([#41](https://github.com/HiCubeBot/tesseract/issues/41)):
+  - TOTP gehört zur Person und gilt für alle Hosts. Einrichten über einen Einrichtungslink
+    (Nutzer › Person, 7 Tage, mit QR-Code): Die Person scannt den QR-Code mit ihrer
+    Authenticator-App und bekommt 10 Wiederherstellungscodes. Zurücksetzen durch den Admin.
+  - Pro Host wählbar: Passwort, Passwort + TOTP oder nur TOTP. Anmelden dürfen die für den
+    Host freigegebenen Personen (Name oder E-Mail + Code).
+  - Geheimnis verschlüsselt in der Datenbank, jeder Code nur einmal gültig, Bremse pro Person
+    (10 Fehlversuche in 15 Minuten) zusätzlich zur Bremse pro IP und Host.
+  - „Dieses Gerät 30 Tage merken“: weitere Hosts mit TOTP fragen auf diesem Gerät keinen Code
+    mehr; das Passwort eines Hosts gilt weiter nur für ihn.
+  - Der Dienst bekommt die Person als `Remote-User`/`Remote-Email`.
+  - Audit-Log mit Person, Wiederherstellungscodes und Änderungen an TOTP.
+
+### Upgrade
+- Datenbank-Migration `0034`. Der Einrichtungslink `/a/*` und `/api/account/*` sind auf der
+  Controller-Domain öffentlich.
+
 ## [1.32.0] – 2026-11-30
 
 ### Hinzugefügt

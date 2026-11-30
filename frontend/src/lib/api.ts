@@ -161,6 +161,10 @@ export interface Host {
   login: boolean;
   /** Dauer einer Anmeldung in Stunden */
   login_hours: number;
+  /** gemeinsames Passwort nötig? */
+  login_password_required: boolean;
+  /** zweiter Faktor der Person */
+  login_factor: LoginFactor;
   login_password_set: boolean;
   login_password_changed_at: string | null;
   /** laufende Anmeldungen */
@@ -212,6 +216,7 @@ export interface Host {
 }
 
 export type WafMode = 'off' | 'detect' | 'block';
+export type LoginFactor = 'none' | 'totp';
 
 /** Host-Bereich: null = wie beim Host */
 export interface AreaInput {
@@ -656,6 +661,8 @@ export const FIELD_LABELS: Record<string, string> = {
   authelia: t('Login über Authelia'),
   login: t('Host-Anmeldung'),
   login_hours: t('Dauer der Anmeldung (Stunden)'),
+  login_password_required: t('Host-Anmeldung: Passwort nötig'),
+  login_factor: t('Host-Anmeldung: zweiter Faktor'),
   login_password: t('Passwort der Host-Anmeldung'),
   bot_protection: t('Bot-Schutz (Anubis)'),
   bot_paths: t('Bot-Schutz: nur Pfade'),
@@ -847,6 +854,12 @@ export interface Person {
   ldap: boolean;
   /** Zugriff auf Tesseract per Gerätezertifikat */
   ui_role: UiRole;
+  /** Host-Anmeldung: TOTP eingerichtet */
+  totp: boolean;
+  totp_since: string | null;
+  recovery_left: number;
+  /** offener Einrichtungslink bis */
+  setup_link_expires_at: string | null;
 }
 
 export interface IssuedDevice {

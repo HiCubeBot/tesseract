@@ -4,6 +4,7 @@
    * Öffentliche Anmeldeseite /h/<host-id> der Host-Anmeldung durch Tesseract.
    * Caddy leitet hierher um, wenn ein geschützter Host keine gültige Anmeldung sieht. Nach
    * dem Anmelden geht es mit einem Einmal-Code zurück zum Host, der dort sein Cookie setzt.
+   * Je nach Host: gemeinsames Passwort und/oder TOTP der Person (Name/E-Mail + Code).
    */
   import Icon from '../lib/components/Icon.svelte';
   import { ApiError, fetchRetry } from '../lib/api';
@@ -12,7 +13,12 @@
 
   interface LoginInfo {
     domain: string;
-    methods: string[];
+    password: boolean;
+    factor: 'none' | 'totp';
+    /** Person, die auf diesem Gerät schon angemeldet ist und reicht */
+    remembered: string | null;
+    /** auf diesem Gerät angemeldete Person (auch ohne Freigabe) */
+    person: string | null;
   }
 
   const query = new URLSearchParams(window.location.search);
@@ -22,17 +28,22 @@
 
   let info = $state<LoginInfo | null>(null);
   let password = $state('');
+  let username = $state('');
+  let code = $state('');
+  let remember = $state(false);
   let error = $state('');
   let busy = $state(false);
 
   async function call<T>(path: string, body?: unknown): Promise<T> {
-    const res = await fetchRetry(`/api/hostauth/${hostId}/${path}`, {
+    const res = await fetchRetry(`/api/hostauth/${path}`, {
       method: body === undefined ? 'GET' : 'POST',
-      credentials: 'omit',
+      // Cookie der Person („Gerät merken“) gilt nur auf dieser Seite
+      credentials: 'same-origin',
       referrerPolicy: 'no-referrer',
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body)
     });
+    if (res.status === 204) return undefined as T;
     const data = await res.json().catch(() => null);
     if (!res.ok) throw new ApiError(res.status, typeof data?.detail === 'string' ? data.detail : t('Fehler {0}', res.status));
     return data as T;
@@ -40,7 +51,7 @@
 
   async function load() {
     try {
-      info = await call<LoginInfo>('info');
+      info = await call<LoginInfo>(`${hostId}/info`);
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }
@@ -49,24 +60,44 @@
 
   // Name, unter dem der Dienst aufgerufen wurde (bei Wildcards aus der Weiterleitung)
   const shownName = $derived(name || info?.domain || '');
+  const needsCode = $derived(!!info && info.factor !== 'none' && !info.remembered);
+  const canSubmit = $derived(
+    !!info && (!info.password || !!password) && (!needsCode || (!!username.trim() && code.trim().length >= 6))
+  );
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     busy = true;
     error = '';
     try {
-      const r = await call<{ redirect: string }>('login', { password, state: loginState, rd, name });
+      const r = await call<{ redirect: string }>(`${hostId}/login`, {
+        password,
+        username: needsCode ? username : '',
+        code: needsCode ? code : '',
+        remember,
+        state: loginState,
+        rd,
+        name
+      });
       window.location.assign(r.redirect);
     } catch (err) {
       error =
         err instanceof ApiError && err.status === 401
-          ? t('Passwort falsch.')
+          ? info?.factor !== 'none'
+            ? t('Anmeldung fehlgeschlagen – Angaben prüfen.')
+            : t('Passwort falsch.')
           : err instanceof Error
             ? err.message
             : String(err);
       password = '';
+      code = '';
       busy = false;
     }
+  }
+
+  async function forget() {
+    await call('person/logout', {}).catch(() => undefined);
+    await load();
   }
 </script>
 
@@ -86,21 +117,48 @@
       <h1>{shownName}</h1>
       {#if !loginState}
         <p class="info">{t('Bitte die Seite des Dienstes direkt aufrufen – von dort geht es hierher zur Anmeldung.')}</p>
-      {:else if info.methods.includes('password')}
+      {:else}
         <form onsubmit={submit}>
-          <label class="field">
-            {t('Passwort')}
-            <!-- svelte-ignore a11y_autofocus -->
-            <input class="input" type="password" autocomplete="current-password" required maxlength="256" autofocus bind:value={password} />
-          </label>
+          {#if info.remembered}
+            <p class="info">{t('Angemeldet als {0} – der Code ist auf diesem Gerät schon bestätigt.', info.remembered)}</p>
+          {/if}
+          {#if info.password}
+            <label class="field">
+              {t('Passwort')}
+              <!-- svelte-ignore a11y_autofocus -->
+              <input class="input" type="password" autocomplete="current-password" required maxlength="256" autofocus bind:value={password} />
+            </label>
+          {/if}
+          {#if needsCode}
+            <label class="field">
+              {t('Name oder E-Mail')}
+              <!-- svelte-ignore a11y_autofocus -->
+              <input class="input" autocomplete="username" required maxlength="255" autofocus={!info.password} bind:value={username} />
+            </label>
+            <label class="field">
+              {t('Code aus der Authenticator-App')}
+              <input class="input mono" inputmode="numeric" autocomplete="one-time-code" required maxlength="16" bind:value={code} />
+            </label>
+            <label class="check"><input type="checkbox" bind:checked={remember} />{t('Dieses Gerät 30 Tage merken')}</label>
+          {/if}
           {#if error}<p class="error" role="alert">{error}</p>{/if}
-          <button type="submit" class="primary" disabled={busy || !password}>
-            <Icon name="lock" size={16} strokeWidth={2} /> {busy ? t('Prüfe …') : t('Anmelden')}
+          <button type="submit" class="primary" disabled={busy || !canSubmit}>
+            <Icon name="lock" size={16} strokeWidth={2} />
+            {busy ? t('Prüfe …') : info.remembered && !info.password ? t('Weiter als {0}', info.remembered) : t('Anmelden')}
           </button>
         </form>
-        <p class="muted small">{t('Das Passwort hast du von der Person bekommen, die den Dienst betreibt.')}</p>
-      {:else}
-        <p class="info">{t('Für diesen Dienst ist noch keine Anmeldung eingerichtet.')}</p>
+        {#if info.password}
+          <p class="muted small">{t('Das Passwort hast du von der Person bekommen, die den Dienst betreibt.')}</p>
+        {/if}
+        {#if needsCode}
+          <p class="muted small">{t('Handy weg? Statt des Codes geht ein Wiederherstellungscode.')}</p>
+        {/if}
+        {#if info.person}
+          <p class="muted small">
+            {t('Auf diesem Gerät angemeldet: {0}.', info.person)}
+            <button type="button" class="linkish" onclick={forget}>{t('Nicht du? Abmelden')}</button>
+          </p>
+        {/if}
       {/if}
     {:else}
       <h1>{t('Fehler')}</h1>
@@ -194,6 +252,22 @@
   button:disabled {
     opacity: 0.6;
     cursor: default;
+  }
+  .check {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 14px;
+  }
+  .linkish {
+    border: none;
+    background: none;
+    min-height: 0;
+    padding: 0;
+    color: var(--text-muted);
+    text-decoration: underline;
+    font-weight: 400;
+    font-size: 13px;
   }
   .error {
     padding: 10px 12px;
