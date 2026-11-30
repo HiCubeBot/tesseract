@@ -14,7 +14,9 @@ docker compose up -d
 ```
 
 - **Datenbank-Migrationen** laufen beim Start automatisch. Ein Zurück auf eine ältere Version
-  geht nur über das Backup von vorher.
+  geht nur über das Backup von vorher. Sie laufen mit abgeschalteten Fremdschlüsseln
+  (SQLite baut Tabellen dabei neu auf) und prüfen danach alle Verweise. Bis 1.35.0 gingen
+  dabei Freigaben, Bereiche und Versionen der Hosts verloren – siehe CHANGELOG 1.35.1.
 - **Caddy** bekommt nach dem Start sofort wieder die komplette Config vom Controller.
 - **Nodes:** zuerst den Controller, dann die Nodes aktualisieren
   (`docker compose pull && docker compose up -d` auf jedem Node). Der Controller versteht

@@ -4,6 +4,22 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.35.1] – 2026-11-30
+
+### Behoben
+- **Zugriffsrechte nach jedem Update weg:** SQLite baut bei manchen Migrationen die Tabelle
+  `hosts` neu auf (neue Tabelle, Daten kopieren, alte löschen, umbenennen). Weil die
+  Fremdschlüssel dabei aktiv waren, löschte das Entfernen der alten Tabelle per
+  `ON DELETE CASCADE` alle abhängigen Zeilen: Freigaben der Hosts, Pfad-Regeln, Bereiche,
+  Netz-Regeln und den Versionsverlauf. Migrationen laufen jetzt mit abgeschalteten
+  Fremdschlüsseln, danach prüft Tesseract die Verweise (`PRAGMA foreign_key_check`).
+  Ein Test migriert eine Datenbank mit Freigaben von 0032 bis zum aktuellen Stand.
+
+### Upgrade
+- Schon verlorene Freigaben, Bereiche und Versionen stellt das Update nicht wieder her.
+  Entweder unter Zugriff neu vergeben oder eine Sicherung von **vor** dem letzten Update
+  einspielen (Einstellungen › Sicherungen) und danach auf 1.35.1 aktualisieren.
+
 ## [1.35.0] – 2026-11-30
 
 ### Hinzugefügt

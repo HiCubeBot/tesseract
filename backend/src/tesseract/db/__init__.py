@@ -39,9 +39,33 @@ def run_migrations(engine: Engine) -> None:
 
     cfg = Config()
     cfg.set_main_option("script_location", str(MIGRATIONS_DIR))
-    with engine.begin() as conn:
-        cfg.attributes["connection"] = conn
-        command.upgrade(cfg, "head")
+    sqlite = engine.dialect.name == "sqlite"
+    with engine.connect() as conn:
+        if sqlite:
+            # SQLite ändert Tabellen per „Batch“: neue Tabelle, Daten kopieren, alte löschen,
+            # umbenennen. Mit foreign_keys=ON löscht das DROP per ON DELETE CASCADE alle
+            # abhängigen Zeilen (Freigaben, Bereiche, Versionen …). Deshalb während der
+            # Migration aus – PRAGMA wirkt nur außerhalb einer Transaktion.
+            conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+            conn.commit()
+        try:
+            with conn.begin():
+                cfg.attributes["connection"] = conn
+                command.upgrade(cfg, "head")
+                if sqlite:
+                    broken = conn.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+                    if broken:
+                        import logging
+
+                        logging.getLogger("tesseract.db").warning(
+                            "Nach der Migration %d verwaiste Verweise, z. B. %s",
+                            len(broken),
+                            broken[0],
+                        )
+        finally:
+            if sqlite:
+                conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+                conn.commit()
 
 
 class Database:
