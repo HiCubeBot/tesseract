@@ -53,6 +53,7 @@ SNAPSHOT_FIELDS = (
     "login_hours",
     "login_password_required",
     "login_factor",
+    "login_passkey_hardware",
     # Zeitpunkt der letzten Passwortänderung (nie der Hash)
     "login_password",
     "tls_challenge",

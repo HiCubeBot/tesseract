@@ -4,6 +4,25 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.34.0] – 2026-11-30
+
+### Hinzugefügt
+- **Host-Anmeldung mit Passkey / Hardware-Token** ([#42](https://github.com/HiCubeBot/tesseract/issues/42)):
+  - WebAuthn-Schlüssel gehören zur Person, mehrere möglich (z. B. Haupt- und Ersatz-Token).
+    Registrieren über den Einrichtungslink („Sicherheitsschlüssel hinzufügen“ oder „Passkey
+    dieses Geräts“), entfernen durch die Person oder den Admin.
+  - Pro Host: gemeinsames Passwort an/aus und Faktor der Person – keiner, TOTP, Passkey oder
+    „TOTP oder Passkey“. Damit geht der Token als zweiter Faktor nach dem Passwort oder
+    passwortlos.
+  - Option „nur Hardware-Token“: Synchronisierte Passkeys zählen dann nicht (Flag „backup
+    eligible“).
+  - Gleiche WebAuthn-Grundlage wie die Admin-Passkeys; RP-ID ist die Controller-Domain. Weil
+    die Anmeldeseite dort läuft, gilt ein Passkey für Hosts unter allen Domains.
+  - Audit-Log für hinzugefügte und entfernte Schlüssel, Anmeldungen mit `passkey`/`passkey_hw`.
+
+### Upgrade
+- Datenbank-Migration `0035`.
+
 ## [1.33.0] – 2026-11-30
 
 ### Hinzugefügt

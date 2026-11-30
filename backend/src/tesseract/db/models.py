@@ -213,9 +213,11 @@ class Host(Base):
     login_password_changed_at: Mapped[datetime | None]
     # Dauer einer Anmeldung in Stunden
     login_hours: Mapped[int] = mapped_column(default=12, server_default="12")
-    # Passwort nötig? Zweiter Faktor der Person: "none" | "totp"
+    # Passwort nötig? Zweiter Faktor der Person: "none" | "totp" | "passkey" | "any"
     login_password_required: Mapped[bool] = mapped_column(default=True, server_default="1")
     login_factor: Mapped[str] = mapped_column(String(16), default="none", server_default="none")
+    # Passkey: nur gerätegebundene Schlüssel (Hardware-Token), keine synchronisierten Passkeys
+    login_passkey_hardware: Mapped[bool] = mapped_column(default=False, server_default="0")
     # ACME-Prüfung: "http" (HTTP-01, Port 80) oder "dns" (DNS-01 über Cloudflare, auch Wildcards)
     tls_challenge: Mapped[str] = mapped_column(String(8), default="http")
     # Nur aus internen Netzen (LAN/VPN) erreichbar – alle anderen: Verbindung abbrechen
@@ -397,6 +399,10 @@ class Person(Base):
     devices: Mapped[list["Device"]] = relationship(
         back_populates="person", cascade="all, delete-orphan", order_by="Device.created_at"
     )
+    # Passkeys/Hardware-Token für die Host-Anmeldung
+    passkeys: Mapped[list["PersonPasskey"]] = relationship(
+        cascade="all, delete-orphan", order_by="PersonPasskey.id"
+    )
 
 
 class Device(Base):
@@ -573,6 +579,27 @@ class HostLoginSession(Base):
     expires_at: Mapped[datetime]
     ip: Mapped[str | None] = mapped_column(String(64))
     user_agent: Mapped[str | None] = mapped_column(String(255))
+
+
+class PersonPasskey(Base):
+    """Passkey bzw. Hardware-Token (WebAuthn) einer Person für die Host-Anmeldung.
+    Relying Party ist die Controller-Domain – wie bei den Passkeys der Admins."""
+
+    __tablename__ = "person_passkeys"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    person_id: Mapped[int] = mapped_column(ForeignKey("persons.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(64))
+    credential_id: Mapped[str] = mapped_column(String(1024), unique=True)
+    public_key: Mapped[bytes]
+    sign_count: Mapped[int] = mapped_column(default=0)
+    transports: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # "single_device" (gerätegebunden, z. B. YubiKey) oder "multi_device" (synchronisiert)
+    device_type: Mapped[str] = mapped_column(String(16), default="single_device")
+    # AAGUID des Authenticators (Hersteller/Modell, falls der Browser ihn verrät)
+    aaguid: Mapped[str] = mapped_column(String(36), default="")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    last_used_at: Mapped[datetime | None]
 
 
 class PersonSetupLink(Base):

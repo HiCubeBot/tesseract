@@ -5,12 +5,14 @@
    * selbst ein (TOTP). Den Link erzeugt ein Admin unter Nutzer › Person.
    */
   import Icon from '../lib/components/Icon.svelte';
-  import { ApiError, fetchRetry, formatDate } from '../lib/api';
+  import { ApiError, fetchRetry, formatDate, type PersonPasskey } from '../lib/api';
+  import * as webauthn from '../lib/webauthn';
 
   let { token }: { token: string } = $props();
 
   interface Account {
     person: string;
+    passkeys: PersonPasskey[];
     totp: boolean;
     totp_since: string | null;
     recovery_left: number;
@@ -26,17 +28,19 @@
   let setup = $state<TotpStart | null>(null);
   let recovery = $state<string[] | null>(null);
   let code = $state('');
+  let keyName = $state('');
   let error = $state('');
   let busy = $state(false);
 
   async function call<T>(path: string, body?: unknown): Promise<T> {
     const res = await fetchRetry(`/api/account/${encodeURIComponent(token)}${path}`, {
-      method: body === undefined ? 'GET' : 'POST',
+      method: body === undefined ? 'GET' : body === null ? 'DELETE' : 'POST',
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body)
+      headers: body === undefined || body === null ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined || body === null ? undefined : JSON.stringify(body)
     });
+    if (res.status === 204) return undefined as T;
     const data = await res.json().catch(() => null);
     if (!res.ok) throw new ApiError(res.status, typeof data?.detail === 'string' ? data.detail : t('Fehler {0}', res.status));
     return data as T;
@@ -62,6 +66,26 @@
       busy = false;
     }
   }
+
+  const addPasskey = (hardware: boolean) =>
+    run(async () => {
+      try {
+        const { id, options } = await call<{ id: string; options: Record<string, unknown> }>('/passkeys/options', { hardware });
+        const credential = await webauthn.create(options);
+        await call('/passkeys', { id, credential, name: keyName || (hardware ? t('Sicherheitsschlüssel') : t('Passkey')) });
+      } catch (e) {
+        throw new Error(webauthn.explain(e));
+      }
+      keyName = '';
+      await load();
+    });
+
+  const removePasskey = (k: PersonPasskey) =>
+    run(async () => {
+      if (!window.confirm(t('Passkey „{0}“ entfernen?', k.name))) return;
+      await call(`/passkeys/${k.id}`, null);
+      await load();
+    });
 
   const start = () =>
     run(async () => {
@@ -125,6 +149,41 @@
           <button type="button" class="secondary" onclick={downloadCodes}><Icon name="download" size={16} strokeWidth={2} /> {t('Als Datei speichern')}</button>
         </section>
       {/if}
+
+      <section class="box" aria-labelledby="pk-title">
+        <h2 id="pk-title">{t('Passkeys und Hardware-Token')}</h2>
+        <p class="small">
+          {t('Anmelden mit Fingerabdruck, Gesicht, PIN des Geräts oder einem Sicherheitsschlüssel (YubiKey, Nitrokey, SoloKey). Am besten zwei eintragen – z. B. Haupt- und Ersatz-Token.')}
+        </p>
+        {#if account.passkeys.length}
+          <ul class="keys">
+            {#each account.passkeys as k (k.id)}
+              <li>
+                <span class="stack">
+                  <strong>{k.name}</strong>
+                  <span class="muted small">
+                    {k.device_type === 'single_device' ? t('Hardware-Token / gerätegebunden') : t('synchronisierter Passkey')} ·
+                    {t('angelegt {0}', formatDate(k.created_at))}{k.last_used_at ? ` · ${t('zuletzt {0}', formatDate(k.last_used_at))}` : ''}
+                  </span>
+                </span>
+                <button type="button" class="ghost" disabled={busy} onclick={() => removePasskey(k)}>{t('Entfernen')}</button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if webauthn.supported()}
+          <label class="field">
+            {t('Name (z. B. „YubiKey blau“)')}
+            <input class="input" maxlength="64" bind:value={keyName} />
+          </label>
+          <div class="pair">
+            <button type="button" class="secondary" disabled={busy} onclick={() => addPasskey(true)}>{t('Sicherheitsschlüssel hinzufügen')}</button>
+            <button type="button" class="secondary" disabled={busy} onclick={() => addPasskey(false)}>{t('Passkey dieses Geräts')}</button>
+          </div>
+        {:else}
+          <p class="muted small">{t('Passkeys brauchen HTTPS und einen aktuellen Browser.')}</p>
+        {/if}
+      </section>
 
       <section class="box" aria-labelledby="totp-title">
         <h2 id="totp-title">{t('Authenticator-App (TOTP)')}</h2>
@@ -292,6 +351,38 @@
   button:disabled {
     opacity: 0.6;
     cursor: default;
+  }
+  .keys {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .keys li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 8px;
+  }
+  .ghost {
+    min-height: 36px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    text-decoration: underline;
+    font-weight: 400;
   }
   .error {
     padding: 10px 12px;

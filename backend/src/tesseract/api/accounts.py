@@ -17,16 +17,17 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
-from tesseract import audit, hostauth, totp
+from tesseract import audit, hostauth, passkeys, totp
 from tesseract.api.hostauth import check_origin
 from tesseract.api.invites import public_base, qr_svg
-from tesseract.db.models import Person, PersonSetupLink, utcnow
+from tesseract.db.models import Person, PersonPasskey, PersonSetupLink, utcnow
 from tesseract.deps import DB, AppSettings, CurrentActor, client_ip
 
 admin = APIRouter(tags=["accounts"])
 public = APIRouter(prefix="/account", tags=["accounts"])
 
 SETUP_PATH = "/a/"
+MAX_PASSKEYS = 10
 
 
 class SetupLinkIn(BaseModel):
@@ -39,8 +40,28 @@ class SetupLinkOut(BaseModel):
     qr_svg: str
 
 
+class PasskeyOut(BaseModel):
+    id: int
+    name: str
+    device_type: str
+    created_at: datetime
+    last_used_at: datetime | None
+
+
+class PasskeyRegister(BaseModel):
+    id: str = Field(max_length=64)
+    credential: dict
+    name: str = Field("", max_length=64)
+
+
+class PasskeyOptionsIn(BaseModel):
+    # Sicherheitsschlüssel (USB/NFC) statt Passkey im Gerät bevorzugen
+    hardware: bool = False
+
+
 class AccountOut(BaseModel):
     person: str
+    passkeys: list[PasskeyOut] = Field(default_factory=list)
     totp: bool
     totp_since: datetime | None
     recovery_left: int
@@ -106,6 +127,26 @@ def revoke_setup_link(person_id: int, db: DB, actor: CurrentActor) -> None:
     db.commit()
 
 
+@admin.delete("/persons/{person_id}/passkeys/{passkey_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_person_passkey(person_id: int, passkey_id: int, db: DB, actor: CurrentActor) -> None:
+    """Passkey/Token entfernen (verloren) – beendet die Anmeldungen der Person mit Passkey."""
+    p = _person(db, person_id)
+    pk = db.get(PersonPasskey, passkey_id)
+    if pk is None or pk.person_id != p.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Passkey nicht gefunden")
+    db.delete(pk)
+    hostauth.end_person_sessions(db, p.id, "passkey")
+    audit.record(
+        db,
+        actor=actor.name,
+        action="person_passkey_removed",
+        target=p.name,
+        details={"name": pk.name},
+        ip=actor.ip,
+    )
+    db.commit()
+
+
 @admin.delete("/persons/{person_id}/totp", status_code=status.HTTP_204_NO_CONTENT)
 def reset_totp(person_id: int, db: DB, actor: CurrentActor) -> None:
     """TOTP entfernen (Handy verloren) – beendet die Anmeldungen der Person mit TOTP."""
@@ -140,6 +181,7 @@ def account(token: str, db: DB) -> AccountOut:
     link, p = _link(db, token)
     return AccountOut(
         person=p.name,
+        passkeys=[PasskeyOut.model_validate(k, from_attributes=True) for k in p.passkeys],
         totp=p.totp_secret_enc is not None,
         totp_since=p.totp_enabled_at,
         recovery_left=len(p.totp_recovery or []),
@@ -193,6 +235,79 @@ def totp_confirm(
     )
     db.commit()
     return RecoveryOut(recovery_codes=codes)
+
+
+def _origin_url(request: Request) -> str:
+    return request.headers.get("origin") or str(request.base_url)
+
+
+@public.post("/{token}/passkeys/options")
+def passkey_options(
+    token: str, body: PasskeyOptionsIn, request: Request, db: DB, settings: AppSettings
+) -> dict:
+    """Passkey/Hardware-Token registrieren – Relying Party ist die Controller-Domain."""
+    check_origin(request, settings)
+    _, p = _link(db, token)
+    rp_id, _ = passkeys.relying_party(settings, _origin_url(request))
+    return passkeys.person_registration_options(
+        request.app.state.person_passkey_challenges, p, rp_id, hardware=body.hardware
+    )
+
+
+@public.post("/{token}/passkeys", status_code=status.HTTP_201_CREATED)
+def passkey_register(
+    token: str, body: PasskeyRegister, request: Request, db: DB, settings: AppSettings
+) -> PasskeyOut:
+    check_origin(request, settings)
+    _, p = _link(db, token)
+    if len(p.passkeys) >= MAX_PASSKEYS:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Höchstens {MAX_PASSKEYS} Passkeys")
+    rp_id, origins = passkeys.relying_party(settings, _origin_url(request))
+    try:
+        pk = passkeys.person_register(
+            db,
+            request.app.state.person_passkey_challenges,
+            p,
+            body.id,
+            body.credential,
+            body.name,
+            rp_id,
+            origins,
+        )
+    except passkeys.PasskeyError as e:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e)) from e
+    audit.record(
+        db,
+        actor=p.name,
+        action="person_passkey_added",
+        target=p.name,
+        details={"name": pk.name, "device_type": pk.device_type},
+        ip=client_ip(request),
+    )
+    db.commit()
+    return PasskeyOut.model_validate(pk, from_attributes=True)
+
+
+@public.delete("/{token}/passkeys/{passkey_id}", status_code=status.HTTP_204_NO_CONTENT)
+def passkey_delete(
+    token: str, passkey_id: int, request: Request, db: DB, settings: AppSettings
+) -> None:
+    check_origin(request, settings)
+    _, p = _link(db, token)
+    pk = db.get(PersonPasskey, passkey_id)
+    if pk is None or pk.person_id != p.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Passkey nicht gefunden")
+    db.delete(pk)
+    hostauth.end_person_sessions(db, p.id, "passkey")
+    audit.record(
+        db,
+        actor=p.name,
+        action="person_passkey_removed",
+        target=p.name,
+        details={"name": pk.name},
+        ip=client_ip(request),
+    )
+    db.commit()
 
 
 @public.post("/{token}/recovery")

@@ -219,6 +219,9 @@ def test_full_flow(auth_client: TestClient, caddy: FakeCaddy) -> None:
         "domain": "fotos.example.org",
         "password": True,
         "factor": "none",
+        "totp": False,
+        "passkey": False,
+        "hardware_only": False,
         "remembered": None,
         "person": None,
     }

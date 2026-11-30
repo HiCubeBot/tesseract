@@ -2,7 +2,8 @@
 
 Einstellungen › **Anmeldung** und › **LDAP**. Die Anmeldung betrifft nur die Admins der
 Oberfläche. Personen mit Zugriff auf Hosts melden sich hier nicht an – sie haben Gerätezertifikate
-oder nutzen die [Host-Anmeldung](host-anmeldung.md) (Passwort pro Host, TOTP pro Person).
+oder nutzen die [Host-Anmeldung](host-anmeldung.md) (Passwort pro Host, TOTP und Passkeys pro
+Person – mit derselben Relying Party wie die Admin-Passkeys).
 
 Das **Admin-Gerätezertifikat** (Einstellungen › Allgemein › Zugang zur Oberfläche) bleibt bei
 jedem Anmeldeweg die erste Hürde: Ohne Admin-Gerät kommt niemand bis zur Anmeldeseite.

@@ -18,6 +18,7 @@
     type HostInput,
     type HostSaved,
     IP_MODES,
+    LOGIN_FACTORS,
     type IpList,
     type IpMode,
     type Person,
@@ -95,6 +96,7 @@
     'login_hours',
     'login_password_required',
     'login_factor',
+    'login_passkey_hardware',
     'areas',
     'robots',
     'robots_paths',
@@ -112,21 +114,16 @@
   const passwordMissing = $derived(
     loginUsed && !!form?.login_password_required && !host?.login_password_set && !newPassword
   );
-  // Anmeldeweg: Passwort, Passwort + TOTP oder nur TOTP (Felder login_password_required/_factor)
-  type LoginMode = 'password' | 'password_totp' | 'totp';
-  const LOGIN_MODES: Record<LoginMode, string> = {
-    password: t('Passwort (gemeinsam für den Host)'),
-    password_totp: t('Passwort + TOTP der Person'),
-    totp: t('Nur TOTP der Person (nicht empfohlen)')
-  };
-  const loginMode = $derived<LoginMode>(
-    !form || form.login_factor === 'none' ? 'password' : form.login_password_required ? 'password_totp' : 'totp'
+  // Anmeldeweg: gemeinsames Passwort und/oder ein Faktor der Person (TOTP, Passkey)
+  const loginFactorInvalid = $derived(!!form && loginUsed && !form.login_password_required && form.login_factor === 'none');
+  const usesPasskey = $derived(!!form && (form.login_factor === 'passkey' || form.login_factor === 'any'));
+  const loginSummary = $derived(
+    !form
+      ? ''
+      : [form.login_password_required ? t('Passwort') : '', form.login_factor !== 'none' ? LOGIN_FACTORS[form.login_factor] : '']
+          .filter(Boolean)
+          .join(' + ')
   );
-  function setLoginMode(m: LoginMode) {
-    if (!form) return;
-    form.login_password_required = m !== 'totp';
-    form.login_factor = m === 'password' ? 'none' : 'totp';
-  }
 
   function hoursLabel(h: number): string {
     if (h % 24 === 0) return h === 24 ? t('1 Tag') : t('{0} Tage', h / 24);
@@ -187,7 +184,7 @@
           {
             label: t('Anmeldung'),
             on: form?.login ?? host.login,
-            note: (form?.login ?? host.login) ? LOGIN_MODES[loginMode].replace(/ \(.*\)$/, '') : t('aus')
+            note: (form?.login ?? host.login) ? loginSummary : t('aus')
           },
           { label: t('Dienst'), on: true, note: `${host.upstream_host}:${host.upstream_port}` }
         ]
@@ -363,22 +360,37 @@
       <h2 id="login-title">{t('Host-Anmeldung')}</h2>
       <Toggle
         label={t('Anmeldung durch Tesseract')}
-        description={t('Vor dem Dienst fragt Tesseract nach einem Passwort und/oder dem TOTP-Code einer Person – ohne Authelia und ohne Gerätezertifikat. Gut, um eine Seite schnell mit jemandem zu teilen.')}
+        description={t('Vor dem Dienst fragt Tesseract nach einem Passwort und/oder einem Faktor der Person (TOTP, Passkey, Hardware-Token) – ohne Authelia und ohne Gerätezertifikat. Gut, um eine Seite schnell mit jemandem zu teilen.')}
         bind:checked={form.login}
       />
       {#if loginUsed}
-        <label class="field">
-          {t('Anmeldeweg')}
-          <select class="input" value={loginMode} onchange={(e) => setLoginMode(e.currentTarget.value as LoginMode)}>
-            {#each Object.entries(LOGIN_MODES) as [k, v] (k)}<option value={k}>{v}</option>{/each}
-          </select>
-        </label>
-        {#if form.login_factor === 'totp'}
+        <div class="grid2">
+          <label class="check">
+            <input type="checkbox" bind:checked={form.login_password_required} />
+            {t('Gemeinsames Passwort verlangen')}
+          </label>
+          <label class="field">
+            {t('Faktor der Person')}
+            <select class="input" bind:value={form.login_factor}>
+              {#each Object.entries(LOGIN_FACTORS) as [k, v] (k)}<option value={k}>{v}</option>{/each}
+            </select>
+          </label>
+        </div>
+        {#if loginFactorInvalid}<p class="field-error">{t('Passwort oder einen Faktor der Person wählen.')}</p>{/if}
+        {#if form.login_factor !== 'none'}
           <p class="muted small">
-            {t('TOTP gehört zur Person und gilt für alle Hosts. Anmelden dürfen die Personen, die für diesen Host freigegeben sind (Host › Zugriff, derzeit {0}); sie richten TOTP über einen Einrichtungslink unter Nutzer › Person ein. Wer TOTP einmal eingegeben hat, kommt auf diesem Gerät auch an anderen Hosts mit TOTP ohne neue Eingabe weiter.', host.granted_persons)}
+            {t('TOTP und Passkeys gehören zur Person und gelten für alle Hosts. Anmelden dürfen die Personen, die für diesen Host freigegeben sind (Host › Zugriff, derzeit {0}); sie richten ihre Faktoren über einen Einrichtungslink unter Nutzer › Person ein. Wer sich einmal mit einem Faktor angemeldet hat, kommt auf diesem Gerät auch an anderen Hosts mit diesem Faktor ohne neue Eingabe weiter.', host.granted_persons)}
           </p>
           {#if !host.granted_persons}<p class="field-error">{t('Noch keine Person freigegeben – dann kann sich niemand anmelden.')}</p>{/if}
-          {#if loginMode === 'totp'}<p class="muted small">{t('Ohne Passwort reicht der Code allein. Besser zusätzlich ein Passwort verlangen.')}</p>{/if}
+          {#if !form.login_password_required && form.login_factor !== 'passkey'}
+            <p class="muted small">{t('Ohne Passwort reicht der Code allein. Besser zusätzlich ein Passwort verlangen.')}</p>
+          {/if}
+        {/if}
+        {#if usesPasskey}
+          <label class="check">
+            <input type="checkbox" bind:checked={form.login_passkey_hardware} />
+            {t('Nur Hardware-Token (gerätegebundene Schlüssel wie YubiKey, keine synchronisierten Passkeys)')}
+          </label>
         {/if}
         <div class="grid2">
           {#if form.login_password_required}
@@ -437,7 +449,7 @@
     <div class="row sticky">
       <Button
         label={saving ? t('Überträgt …') : t('Speichern & übertragen')}
-        disabled={!dirty || saving || ipEmpty || areasInvalid || robotsInvalid || passwordShort || passwordMissing}
+        disabled={!dirty || saving || ipEmpty || areasInvalid || robotsInvalid || passwordShort || passwordMissing || loginFactorInvalid}
         onClick={save}
       />
       <Button variant="secondary" label={t('Verwerfen')} disabled={!dirty || saving} onClick={load} />

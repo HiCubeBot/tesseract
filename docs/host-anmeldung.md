@@ -8,11 +8,50 @@ Einstellung: Host › Sicherheit › **Host-Anmeldung**.
 |---|---|---|
 | Gemeinsames Passwort | dem Host – gilt nur für diesen Host | 1.32 |
 | TOTP (Authenticator-App) | der Person – gilt für alle Hosts | 1.33 |
+| Passkey / Hardware-Token (WebAuthn) | der Person – gilt für alle Hosts | 1.34 |
 
-Pro Host wählbar (Anmeldeweg): **Passwort**, **Passwort + TOTP** oder **nur TOTP** (nicht
-empfohlen – dann reicht der Code allein). Mit TOTP dürfen sich die Personen anmelden, die für
-den Host freigegeben sind (Host › Zugriff, direkt oder über eine Gruppe); Name oder E-Mail plus
-Code aus der App.
+Pro Host wählbar: **Gemeinsames Passwort verlangen** (an/aus) und **Faktor der Person** –
+keiner, TOTP, Passkey/Hardware-Token oder „TOTP oder Passkey“. Mindestens eins von beiden muss
+gesetzt sein. Beispiele:
+
+| Passwort | Faktor | Ergebnis |
+|---|---|---|
+| an | keiner | gemeinsames Passwort (zum Teilen) |
+| an | TOTP | Passwort + Code der Person |
+| an | Passkey | Passwort + Token als zweiter Faktor |
+| aus | Passkey | passwortlos mit Passkey/Token |
+| aus | TOTP | nur Code (nicht empfohlen) |
+
+Mit einem Faktor dürfen sich die Personen anmelden, die für den Host freigegeben sind (Host ›
+Zugriff, direkt oder über eine Gruppe). Bei TOTP mit Name oder E-Mail plus Code, beim Passkey
+ohne Namen (der Browser bietet die passenden Schlüssel an).
+
+## Passkeys und Hardware-Token
+
+- Einrichten über denselben Einrichtungslink wie TOTP: **Sicherheitsschlüssel hinzufügen**
+  (YubiKey, Nitrokey, SoloKey – USB/NFC) oder **Passkey dieses Geräts** (Fingerabdruck,
+  Gesicht, PIN). Mehrere pro Person (z. B. Haupt- und Ersatz-Token), höchstens 10.
+- Entfernen: auf der Einrichtungsseite oder vom Admin unter Nutzer › Person. Das beendet die
+  Anmeldungen der Person mit Passkey.
+- **Nur Hardware-Token** (pro Host): Es zählen nur gerätegebundene Schlüssel. Erkannt am
+  WebAuthn-Flag „backup eligible“: Synchronisierte Passkeys (iCloud-Schlüsselbund, Google
+  Passwortmanager, 1Password …) setzen es, Sicherheitsschlüssel nicht. Eine Prüfung der
+  Attestation bzw. eine Liste erlaubter Hersteller gibt es bewusst nicht – Browser geben die
+  Hersteller-Kennung (AAGUID) oft nicht heraus; sie wird gespeichert, wenn vorhanden.
+- Nutzerprüfung (PIN/Biometrie) am Schlüssel ist Pflicht, Signatur-Zähler wird nachgeführt.
+
+### Relying-Party-ID
+
+WebAuthn bindet einen Schlüssel an eine Domain (RP-ID). Die Anmeldeseite läuft immer unter der
+Controller-Domain (`/h/<id>`), deshalb ist die RP-ID `TESSERACT_DOMAIN` – genau wie bei den
+Passkeys der Admins. Ein Passkey gilt so für **alle** Hosts, auch unter ganz anderen Domains
+(`fotos.example.org`, `nas.andere-domain.de`): Der Browser spricht beim Anmelden nur mit der
+Controller-Domain, der Host bekommt danach nur den Einmal-Code. Eine Anmeldeseite unter der
+Host-Domain (`/.tesseract/login`) ist deshalb nicht nötig.
+
+Folgen: Nach einem Umzug auf eine andere `TESSERACT_DOMAIN` müssen alle Passkeys neu angelegt
+werden. Admin- und Personen-Passkeys liegen in getrennten Tabellen; derselbe Schlüssel kann
+nicht in beiden stehen. Ohne HTTPS (außer `localhost`) gehen Passkeys nicht.
 
 ## TOTP einrichten
 
@@ -27,10 +66,12 @@ Code aus der App.
 Zurücksetzen (Handy verloren): Nutzer › Person › TOTP › **Zurücksetzen** – beendet die
 Anmeldungen der Person mit TOTP. Danach neuen Einrichtungslink schicken.
 
-**Gerät merken:** Wer TOTP einmal eingegeben hat, ist auf diesem Gerät 12 Stunden (mit
-„Dieses Gerät 30 Tage merken“ 30 Tage) als Person bekannt. Weitere Hosts mit TOTP fragen dann
-keinen Code mehr („Weiter als …“) – ein gemeinsames Passwort aber schon, es gilt immer nur für
-seinen Host. „Nicht du? Abmelden“ auf der Anmeldeseite beendet das.
+**Gerät merken:** Wer TOTP oder einen Passkey einmal benutzt hat, ist auf diesem Gerät
+12 Stunden (mit „Dieses Gerät 30 Tage merken“ 30 Tage) als Person bekannt. Weitere Hosts mit
+demselben Faktor fragen dann nicht noch einmal („Weiter als …“) – ein gemeinsames Passwort aber
+schon, es gilt immer nur für seinen Host. Ein Passkey ersetzt dabei kein TOTP und umgekehrt;
+ein synchronisierter Passkey reicht nicht für Hosts mit „Nur Hardware-Token“. „Nicht du?
+Abmelden“ auf der Anmeldeseite beendet das.
 
 Der Dienst bekommt die angemeldete Person in den Headern `Remote-User` (Name) und
 `Remote-Email`. Vom Client mitgeschickte Header gleichen Namens löscht Caddy vorher.
@@ -92,6 +133,9 @@ Abmelden: `https://<host>/.tesseract/auth/logout`.
   Wiederverwendung eines Codes). Wiederherstellungscodes nur als SHA-256, je einmal gültig.
   Zusätzliche Bremse pro Person: 10 Fehlversuche in 15 Minuten, über alle Hosts und IPs.
   Fehlermeldungen verraten nicht, ob Passwort, Name oder Code falsch war.
+- **Passkeys:** Challenge 5 Minuten, einmal verwendbar, im Speicher; Audit
+  `person_passkey_added`/`person_passkey_removed`, Anmeldungen mit `passkey` bzw.
+  `passkey_hw` (Hardware-Token).
 - **Anmeldung ändert sich:** Verlangt ein Host mehr als bei der Anmeldung (z. B. jetzt
   zusätzlich ein Passwort), gilt die alte Anmeldung nicht mehr. Gesperrte oder nicht mehr
   freigegebene Personen verlieren den Zugang sofort.
@@ -128,7 +172,11 @@ Abmelden: `https://<host>/.tesseract/auth/logout`.
 | `GET /api/account/{token}` | Einrichtungsseite `/a/…`: Stand |
 | `POST /api/account/{token}/totp/start` · `…/totp/confirm` | TOTP einrichten |
 | `POST /api/account/{token}/recovery` | neue Wiederherstellungscodes |
+| `POST /api/account/{token}/passkeys/options` · `POST …/passkeys` · `DELETE …/passkeys/{id}` | Passkeys der Person |
+| `DELETE /api/persons/{id}/passkeys/{passkey_id}` | Passkey entfernen (Admin) |
+| `POST /api/hostauth/{id}/passkey/options` | Challenge für die Anmeldung mit Passkey |
 
 Host-Felder: `login`, `login_hours`, `login_password_required`, `login_factor`
-(`none` | `totp`), `login_password` (nur schreiben); Ausgabe
+(`none` | `totp` | `passkey` | `any`), `login_passkey_hardware`, `login_password` (nur
+schreiben); Ausgabe
 `login_password_set`, `login_password_changed_at`, `login_sessions`. Bereiche: `login`.

@@ -16,7 +16,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from tesseract import audit, hostauth, totp
+from tesseract import audit, hostauth, passkeys, totp
 from tesseract.auth import verify_password
 from tesseract.config import Settings
 from tesseract.db.models import Host, Person
@@ -31,16 +31,28 @@ class LoginInfo(BaseModel):
     domain: str
     # gemeinsames Passwort des Hosts nötig?
     password: bool
-    # Faktor der Person: "none" | "totp"
+    # Faktor der Person: "none" | "totp" | "passkey" | "any"
     factor: str
+    # was die Anmeldeseite anbietet
+    totp: bool = False
+    passkey: bool = False
+    # nur gerätegebundene Schlüssel (Hardware-Token)
+    hardware_only: bool = False
     # Person, die auf diesem Gerät schon angemeldet ist und den Faktor erfüllt
     remembered: str | None = None
     # Anmeldung der Person auf diesem Gerät (auch ohne passenden Faktor/Freigabe)
     person: str | None = None
 
 
+class PasskeyIn(BaseModel):
+    id: str = Field(max_length=64)
+    credential: dict
+
+
 class LoginIn(BaseModel):
     password: str = Field("", max_length=256)
+    # Anmeldung mit Passkey (Antwort von navigator.credentials.get)
+    passkey: PasskeyIn | None = None
     # Person (Name oder E-Mail) und Code aus der Authenticator-App bzw. Wiederherstellungscode
     username: str = Field("", max_length=255)
     code: str = Field("", max_length=32)
@@ -83,7 +95,7 @@ def _remembered(db: Session, request: Request, host: Host):
     person = db.get(Person, s.person_id)
     ok = (
         person is not None
-        and host.login_factor in s.factors
+        and bool(hostauth.accepted(host) & set(s.factors))
         and hostauth.is_granted(db, host, person)
     )
     return s, person if ok else None
@@ -163,13 +175,33 @@ def info(host_id: int, request: Request, db: DB) -> LoginInfo:
     host = _host(db, host_id)
     s, person = _remembered(db, request, host)
     who = db.get(Person, s.person_id) if s is not None else None
+    need = hostauth.accepted(host)
     return LoginInfo(
         domain=host.domain,
         password=bool(host.login_password_required),
         factor=host.login_factor,
+        totp="totp" in need,
+        passkey=bool(need & {"passkey", "passkey_hw"}),
+        hardware_only=bool(host.login_passkey_hardware) and bool(need & {"passkey_hw"}),
         remembered=person.name if person is not None else None,
         person=who.name if who is not None else None,
     )
+
+
+def _origin_url(request: Request) -> str:
+    # Hinter Vite/Caddy zählt, was der Browser als Origin sieht
+    return request.headers.get("origin") or str(request.base_url)
+
+
+@public.post("/{host_id}/passkey/options")
+def passkey_options(host_id: int, request: Request, db: DB, settings: AppSettings) -> dict:
+    """Challenge für die Anmeldung mit Passkey (auffindbar – kein Name nötig)."""
+    check_origin(request, settings)
+    host = _host(db, host_id)
+    if not hostauth.accepted(host) & {"passkey", "passkey_hw"}:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Dieser Dienst nimmt keine Passkeys")
+    rp_id, _ = passkeys.relying_party(settings, _origin_url(request))
+    return passkeys.login_options(request.app.state.person_passkey_challenges, rp_id)
 
 
 def _fail(
@@ -215,24 +247,55 @@ def _check_totp(request: Request, person: Person, code: str) -> str | None:
     return None
 
 
-def _check_factor(
-    request: Request, db: Session, host: Host, body: LoginIn
-) -> tuple[Person | None, Person | None, str, bool]:
-    """Prüft den Faktor der Person. Gibt (Person bei Erfolg, Person für Bremse/Audit bei
-    Fehler, Art, schon auf diesem Gerät bestätigt) zurück."""
-    _, remembered = _remembered(db, request, host)
-    if remembered is not None and not body.code:
-        return remembered, None, host.login_factor, True
-    person = hostauth.find_person(db, host, body.username)
-    if person is None:
-        return None, None, host.login_factor, False
+def _check_passkey(
+    request: Request, db: Session, settings: Settings, host: Host, body: LoginIn
+) -> tuple[Person | None, Person | None, str]:
+    """Passkey prüfen: (Person bei Erfolg, Person bei Fehler, "passkey"/"passkey_hw")."""
+    assert body.passkey is not None
+    rp_id, origins = passkeys.relying_party(settings, _origin_url(request))
+    try:
+        pk, hardware = passkeys.person_login(
+            db,
+            request.app.state.person_passkey_challenges,
+            body.passkey.id,
+            body.passkey.credential,
+            rp_id,
+            origins,
+        )
+    except passkeys.PasskeyError:
+        return None, None, "passkey"
+    kind = "passkey_hw" if hardware else "passkey"
+    person = db.get(Person, pk.person_id)
+    if person is None or person.disabled or not hostauth.is_granted(db, host, person):
+        return None, person, kind
     if request.app.state.hostauth_person_throttle.blocked(str(person.id)):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Zu viele Versuche – bitte warten")
-    if host.login_factor == "totp":
-        kind = _check_totp(request, person, body.code)
-        if kind is not None:
-            return person, None, kind, False
-    return None, person, host.login_factor, False
+    if kind not in hostauth.accepted(host):
+        # z. B. synchronisierter Passkey, der Host verlangt aber einen Hardware-Token
+        return None, person, kind
+    return person, None, kind
+
+
+def _check_factor(
+    request: Request, db: Session, settings: Settings, host: Host, body: LoginIn
+) -> tuple[Person | None, Person | None, str, bool]:
+    """Prüft den Faktor der Person. Gibt (Person bei Erfolg, Person für Bremse/Audit bei
+    Fehler, benutzter Faktor, schon auf diesem Gerät bestätigt) zurück."""
+    need = hostauth.accepted(host)
+    s, remembered = _remembered(db, request, host)
+    if remembered is not None and s is not None and not body.code and body.passkey is None:
+        return remembered, None, sorted(need & set(s.factors))[0], True
+    if body.passkey is not None:
+        return (*_check_passkey(request, db, settings, host, body), False)
+    person = hostauth.find_person(db, host, body.username)
+    if person is None or "totp" not in need:
+        return None, person, "totp", False
+    if request.app.state.hostauth_person_throttle.blocked(str(person.id)):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Zu viele Versuche – bitte warten")
+    kind = _check_totp(request, person, body.code)
+    if kind is not None:
+        return person, None, kind, False
+    return None, person, "totp", False
 
 
 @public.post("/{host_id}/login")
@@ -251,16 +314,18 @@ def login(host_id: int, body: LoginIn, request: Request, db: DB, settings: AppSe
     ):
         raise _fail(request, db, settings, host, ip, key, "password")
     person: Person | None = None
-    kind = "password"
+    kind: str | None = None
     was_remembered = False
-    if host.login_factor != "none":
-        person, failed, kind, was_remembered = _check_factor(request, db, host, body)
+    if hostauth.accepted(host):
+        person, failed, kind, was_remembered = _check_factor(request, db, settings, host, body)
         if person is None:
             raise _fail(request, db, settings, host, ip, key, kind, failed)
         request.app.state.hostauth_person_throttle.reset(str(person.id))
     request.app.state.hostauth_throttle.reset(key)
     hostauth.prune(db)
-    method = hostauth.method_for(host)
+    # Wiederherstellungscode zählt wie TOTP
+    factor = "totp" if kind == "recovery" else kind
+    method = hostauth.method_for(host, factor)
     code = hostauth.create_code(
         db,
         host,
@@ -289,12 +354,15 @@ def login(host_id: int, body: LoginIn, request: Request, db: DB, settings: AppSe
         media_type="application/json",
         headers=NO_STORE,
     )
-    if person is not None and not was_remembered:
-        # Faktor der Person gilt auf diesem Gerät auch für weitere Hosts
+    if person is not None and factor and not was_remembered:
+        # Faktor der Person gilt auf diesem Gerät auch für weitere Hosts (mit den Faktoren
+        # einer schon bestehenden Anmeldung derselben Person)
+        old = hostauth.person_session_for(db, request.cookies.get(hostauth.PERSON_COOKIE))
+        factors = [factor, *(old.factors if old and old.person_id == person.id else [])]
         token, max_age = hostauth.create_person_session(
             db,
             person,
-            [host.login_factor],
+            factors,
             remember=body.remember,
             ip=ip,
             user_agent=request.headers.get("user-agent"),

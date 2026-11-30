@@ -165,6 +165,8 @@ export interface Host {
   login_password_required: boolean;
   /** zweiter Faktor der Person */
   login_factor: LoginFactor;
+  /** Passkey: nur gerätegebundene Schlüssel (Hardware-Token) */
+  login_passkey_hardware: boolean;
   login_password_set: boolean;
   login_password_changed_at: string | null;
   /** laufende Anmeldungen */
@@ -216,7 +218,23 @@ export interface Host {
 }
 
 export type WafMode = 'off' | 'detect' | 'block';
-export type LoginFactor = 'none' | 'totp';
+export type LoginFactor = 'none' | 'totp' | 'passkey' | 'any';
+export const LOGIN_FACTORS: Record<LoginFactor, string> = {
+  none: t('keiner'),
+  totp: t('TOTP'),
+  passkey: t('Passkey / Hardware-Token'),
+  any: t('TOTP oder Passkey')
+};
+
+/** Passkey bzw. Hardware-Token einer Person (Host-Anmeldung) */
+export interface PersonPasskey {
+  id: number;
+  name: string;
+  /** "single_device" = gerätegebunden (Hardware-Token), "multi_device" = synchronisiert */
+  device_type: 'single_device' | 'multi_device';
+  created_at: string;
+  last_used_at: string | null;
+}
 
 /** Host-Bereich: null = wie beim Host */
 export interface AreaInput {
@@ -663,6 +681,7 @@ export const FIELD_LABELS: Record<string, string> = {
   login_hours: t('Dauer der Anmeldung (Stunden)'),
   login_password_required: t('Host-Anmeldung: Passwort nötig'),
   login_factor: t('Host-Anmeldung: zweiter Faktor'),
+  login_passkey_hardware: t('Host-Anmeldung: nur Hardware-Token'),
   login_password: t('Passwort der Host-Anmeldung'),
   bot_protection: t('Bot-Schutz (Anubis)'),
   bot_paths: t('Bot-Schutz: nur Pfade'),
@@ -854,7 +873,8 @@ export interface Person {
   ldap: boolean;
   /** Zugriff auf Tesseract per Gerätezertifikat */
   ui_role: UiRole;
-  /** Host-Anmeldung: TOTP eingerichtet */
+  /** Host-Anmeldung: Passkeys/Hardware-Token, TOTP eingerichtet */
+  passkeys: PersonPasskey[];
   totp: boolean;
   totp_since: string | null;
   recovery_left: number;

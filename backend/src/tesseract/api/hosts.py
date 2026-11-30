@@ -166,7 +166,9 @@ class HostIn(BaseModel):
     login_hours: int = Field(12, ge=1, le=720)
     # gemeinsames Passwort nötig? Faktor der Person: "none" | "totp"
     login_password_required: bool = True
-    login_factor: Literal["none", "totp"] = "none"
+    login_factor: Literal["none", "totp", "passkey", "any"] = "none"
+    # Passkey: nur gerätegebundene Schlüssel (Hardware-Token) zulassen
+    login_passkey_hardware: bool = False
     # neues gemeinsames Passwort; leer/None = unverändert (wird nie ausgeliefert)
     login_password: str | None = Field(None, max_length=256)
     tls_challenge: Literal["http", "dns"] = "http"
@@ -344,6 +346,7 @@ class HostOut(BaseModel):
     login_hours: int = 12
     login_password_required: bool = True
     login_factor: str = "none"
+    login_passkey_hardware: bool = False
     # Passwort gesetzt? (der Hash wird nie ausgeliefert)
     login_password_set: bool = False
     login_password_changed_at: datetime | None = None

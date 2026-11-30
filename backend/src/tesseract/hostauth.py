@@ -210,7 +210,25 @@ PERSON_COOKIE = "tesseract_person"
 REMEMBER_DAYS = 30
 PERSON_SESSION_HOURS = 12
 SETUP_DAYS = 7
-FACTORS = ("none", "totp")
+# Zweiter Faktor pro Host: keiner, TOTP, Passkey oder beides wahlweise
+FACTORS = ("none", "totp", "passkey", "any")
+
+
+def accepted(host: Host) -> set[str]:
+    """Welche bestätigten Faktoren der Person für den Host reichen (leer = keiner nötig).
+    "passkey_hw" = gerätegebundener Schlüssel (Hardware-Token), "passkey" = synchronisiert."""
+    passkey = {"passkey_hw"} if host.login_passkey_hardware else {"passkey", "passkey_hw"}
+    return {
+        "none": set(),
+        "totp": {"totp"},
+        "passkey": passkey,
+        "any": {"totp", *passkey},
+    }.get(host.login_factor, {"-"})
+
+
+def factor_ok(host: Host, done: set[str] | list[str]) -> bool:
+    need = accepted(host)
+    return not need or bool(need & set(done))
 
 
 def new_person_throttle() -> LoginThrottle:
@@ -311,11 +329,11 @@ def setup_link_for(db: Session, token: str | None) -> PersonSetupLink | None:
     return link
 
 
-def method_for(host: Host) -> str:
-    """Was eine Anmeldung an diesem Host bestätigt, z. B. "password+totp"."""
+def method_for(host: Host, factor: str | None = None) -> str:
+    """Was eine Anmeldung bestätigt, z. B. "password+totp" (`factor`: der benutzte)."""
     parts = ["password"] if host.login_password_required else []
-    if host.login_factor != "none":
-        parts.append(host.login_factor)
+    if factor:
+        parts.append(factor)
     return "+".join(parts)
 
 
@@ -323,7 +341,9 @@ def session_valid(db: Session, host: Host, s: HostLoginSession) -> bool:
     """Eine Anmeldung gilt nur, solange sie alles enthält, was der Host gerade verlangt
     (Einstellung geändert → neu anmelden), und die Person freigegeben und nicht gesperrt ist."""
     done = set(s.method.split("+"))
-    if not set(method_for(host).split("+")) <= done:
+    if host.login_password_required and "password" not in done:
+        return False
+    if not factor_ok(host, done):
         return False
     if s.person_id is None:
         return True

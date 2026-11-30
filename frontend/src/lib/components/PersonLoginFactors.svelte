@@ -52,6 +52,24 @@
     }
   }
 
+  let removeKey = $state<Person['passkeys'][number] | null>(null);
+
+  async function deletePasskey() {
+    const k = removeKey;
+    removeKey = null;
+    if (!k) return;
+    busy = true;
+    try {
+      await api.del(`/persons/${person.id}/passkeys/${k.id}`);
+      toasts.show('ok', t('Passkey „{0}“ entfernt.', k.name));
+      onChange();
+    } catch (e) {
+      toasts.show('bad', e instanceof Error ? e.message : String(e));
+    } finally {
+      busy = false;
+    }
+  }
+
   async function resetTotp() {
     confirmReset = false;
     busy = true;
@@ -92,10 +110,23 @@
     />
   </div>
   <p class="muted small">
-    {t('Für Hosts mit Host-Anmeldung per TOTP. Die Person richtet ihre Authenticator-App über den Link selbst ein (7 Tage gültig) – du siehst kein Geheimnis.')}
+    {t('Für Hosts mit Host-Anmeldung per TOTP oder Passkey. Die Person richtet ihre Authenticator-App und Passkeys/Hardware-Token über den Link selbst ein (7 Tage gültig) – du siehst kein Geheimnis.')}
   </p>
 
   <ul class="list">
+    {#each person.passkeys as k (k.id)}
+      <li>
+        <span class="stack">
+          <strong>{k.name}</strong>
+          <span class="muted small">
+            {k.device_type === 'single_device' ? t('Hardware-Token / gerätegebunden') : t('synchronisierter Passkey')} ·
+            {t('angelegt {0}', formatDate(k.created_at))}
+          </span>
+        </span>
+        <span class="spacer"></span>
+        <Button variant="ghost" size="sm" label={t('Entfernen')} disabled={busy} onClick={() => (removeKey = k)} />
+      </li>
+    {/each}
     <li>
       <span class="stack">
         <strong>{t('TOTP (Authenticator-App)')}</strong>
@@ -137,6 +168,16 @@
       {t('Offener Einrichtungslink bis {0}.', formatDate(person.setup_link_expires_at))}
       <button type="button" class="linkish" disabled={busy} onclick={revokeLink}>{t('Widerrufen')}</button>
     </p>
+  {/if}
+
+  {#if removeKey}
+    <ConfirmDialog
+      title={t('Passkey „{0}“ entfernen?', removeKey.name)}
+      text={t('Mit diesem Schlüssel kann sich {0} danach nicht mehr anmelden. Laufende Anmeldungen mit Passkey enden.', person.name)}
+      confirmLabel={t('Entfernen')}
+      onConfirm={deletePasskey}
+      onCancel={() => (removeKey = null)}
+    />
   {/if}
 
   {#if confirmReset}

@@ -149,6 +149,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.state.oidc = OIDC()
     app.state.passkey_challenges = Challenges()
+    # Passkeys der Personen für die Host-Anmeldung (getrennt von denen der Admins)
+    app.state.person_passkey_challenges = Challenges()
     # LDAP: in Tests eine Mock-Verbindung (ldap3 MOCK_SYNC)
     app.state.ldap_factory = None
     app.include_router(api_router, prefix="/api")

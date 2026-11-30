@@ -8,13 +8,17 @@
    */
   import Icon from '../lib/components/Icon.svelte';
   import { ApiError, fetchRetry } from '../lib/api';
+  import * as webauthn from '../lib/webauthn';
 
   let { hostId }: { hostId: number } = $props();
 
   interface LoginInfo {
     domain: string;
     password: boolean;
-    factor: 'none' | 'totp';
+    factor: 'none' | 'totp' | 'passkey' | 'any';
+    totp: boolean;
+    passkey: boolean;
+    hardware_only: boolean;
     /** Person, die auf diesem Gerät schon angemeldet ist und reicht */
     remembered: string | null;
     /** auf diesem Gerät angemeldete Person (auch ohne Freigabe) */
@@ -60,24 +64,25 @@
 
   // Name, unter dem der Dienst aufgerufen wurde (bei Wildcards aus der Weiterleitung)
   const shownName = $derived(name || info?.domain || '');
-  const needsCode = $derived(!!info && info.factor !== 'none' && !info.remembered);
+  const needsCode = $derived(!!info && info.totp && !info.remembered);
+  const offersPasskey = $derived(!!info && info.passkey && !info.remembered);
+  // Nur Passkey: kein Formular-Knopf, angemeldet wird über den Passkey-Knopf
+  const passkeyOnly = $derived(offersPasskey && !needsCode);
   const canSubmit = $derived(
     !!info && (!info.password || !!password) && (!needsCode || (!!username.trim() && code.trim().length >= 6))
   );
 
-  async function submit(e: SubmitEvent) {
-    e.preventDefault();
+  async function send(extra: Record<string, unknown>) {
     busy = true;
     error = '';
     try {
       const r = await call<{ redirect: string }>(`${hostId}/login`, {
         password,
-        username: needsCode ? username : '',
-        code: needsCode ? code : '',
         remember,
         state: loginState,
         rd,
-        name
+        name,
+        ...extra
       });
       window.location.assign(r.redirect);
     } catch (err) {
@@ -91,6 +96,29 @@
             : String(err);
       password = '';
       code = '';
+      busy = false;
+    }
+  }
+
+  function submit(e: SubmitEvent) {
+    e.preventDefault();
+    if (passkeyOnly) return withPasskey();
+    return send({ username: needsCode ? username : '', code: needsCode ? code : '' });
+  }
+
+  async function withPasskey() {
+    if (info?.password && !password) {
+      error = t('Erst das Passwort eingeben.');
+      return;
+    }
+    busy = true;
+    error = '';
+    try {
+      const { id, options } = await call<{ id: string; options: Record<string, unknown> }>(`${hostId}/passkey/options`, {});
+      const credential = await webauthn.get(options);
+      await send({ passkey: { id, credential } });
+    } catch (err) {
+      error = webauthn.explain(err);
       busy = false;
     }
   }
@@ -139,13 +167,30 @@
               {t('Code aus der Authenticator-App')}
               <input class="input mono" inputmode="numeric" autocomplete="one-time-code" required maxlength="16" bind:value={code} />
             </label>
+          {/if}
+          {#if needsCode || offersPasskey}
             <label class="check"><input type="checkbox" bind:checked={remember} />{t('Dieses Gerät 30 Tage merken')}</label>
           {/if}
           {#if error}<p class="error" role="alert">{error}</p>{/if}
-          <button type="submit" class="primary" disabled={busy || !canSubmit}>
-            <Icon name="lock" size={16} strokeWidth={2} />
-            {busy ? t('Prüfe …') : info.remembered && !info.password ? t('Weiter als {0}', info.remembered) : t('Anmelden')}
-          </button>
+          {#if !passkeyOnly}
+            <button type="submit" class="primary" disabled={busy || !canSubmit}>
+              <Icon name="lock" size={16} strokeWidth={2} />
+              {busy ? t('Prüfe …') : info.remembered && !info.password ? t('Weiter als {0}', info.remembered) : t('Anmelden')}
+            </button>
+          {/if}
+          {#if offersPasskey}
+            {#if !passkeyOnly}<span class="or muted small">{t('oder')}</span>{/if}
+            <button
+              type="button"
+              class={passkeyOnly ? 'primary' : 'secondary'}
+              disabled={busy || !webauthn.supported() || (info.password && !password)}
+              onclick={withPasskey}
+            >
+              <Icon name="shield" size={16} strokeWidth={2} />
+              {busy && passkeyOnly ? t('Wartet auf das Gerät …') : info.hardware_only ? t('Mit Hardware-Token anmelden') : t('Mit Passkey anmelden')}
+            </button>
+            {#if !webauthn.supported()}<p class="muted small">{t('Passkeys brauchen HTTPS und einen aktuellen Browser.')}</p>{/if}
+          {/if}
         </form>
         {#if info.password}
           <p class="muted small">{t('Das Passwort hast du von der Person bekommen, die den Dienst betreibt.')}</p>
@@ -258,6 +303,14 @@
     gap: 8px;
     align-items: center;
     font-size: 14px;
+  }
+  .secondary {
+    border: 1px solid var(--border-input);
+    background: transparent;
+    color: var(--text);
+  }
+  .or {
+    text-align: center;
   }
   .linkish {
     border: none;
