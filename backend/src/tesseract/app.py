@@ -113,6 +113,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.login_throttle = LoginThrottle()
     # Gastseite: falsche Codes pro IP bremsen
     app.state.enroll_throttle = LoginThrottle(limit=10, window=900)
+    # Host-Anmeldung: Fehlversuche pro IP und Host bremsen (hostauth.py)
+    from tesseract.hostauth import new_throttle
+
+    app.state.hostauth_throttle = new_throttle()
     # Auto-Sperre: Treffer des lokalen Caddy und der Agents zählen gemeinsam
     app.state.autoban = AutoBan()
     # Zentrale Logs: WAF-Zwischenstand pro Node, GeoIP (Phase 5)
@@ -194,6 +198,11 @@ def _mount_frontend(app: FastAPI, static_dir: Path) -> None:
     # Öffentliche Statusseite des Uptime-Monitors
     @app.get("/status", include_in_schema=False)
     async def status_html() -> FileResponse:
+        return FileResponse(index, headers={"Referrer-Policy": "no-referrer"})
+
+    # Anmeldeseite der Host-Anmeldung (hostauth.py): /h/<host-id>
+    @app.get("/h/{host_id}", include_in_schema=False)
+    async def host_login_page(host_id: int) -> FileResponse:
         return FileResponse(index, headers={"Referrer-Policy": "no-referrer"})
 
     # Öffentliche Einladungsseite: /e/<token> liefert dieselbe SPA aus

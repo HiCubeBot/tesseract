@@ -136,7 +136,7 @@ def sel_from_query(q: str, filter_name: str = "all") -> Sel:
     return s
 
 
-DENIED = ("waf", "ip", "ban", "mtls", "internal", "websocket", "authelia")
+DENIED = ("waf", "ip", "ban", "mtls", "internal", "websocket", "authelia", "login")
 
 
 def denied() -> Cond:

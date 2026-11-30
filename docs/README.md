@@ -15,5 +15,6 @@ und in dieser Übersicht verlinken.
 | [agent.md](agent.md) | Tesseract-Agent: Node hinzufügen, Beitritt, Abweichung, Einstellungen, Schnittstelle |
 | [deployment.md](deployment.md) | Docker-Images, Compose-Stack, Umgebungsvariablen |
 | [anmeldung.md](anmeldung.md) | Admin-Anmeldung per Passkey und SSO (OIDC), LDAP-Abgleich |
+| [host-anmeldung.md](host-anmeldung.md) | Hosts per Passwort schützen (eingebaute Host-Anmeldung) |
 | [security.md](security.md) | Angriffsfläche, Härtung, Geheimnisse, Sicherheits-Review |
 | [contributing.md](contributing.md) | Git-Workflow: Feature-Branches, Pull Requests, lokale Regeln |

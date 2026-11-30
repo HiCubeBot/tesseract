@@ -206,6 +206,13 @@ class Host(Base):
     ip_list_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
     # Login über Authelia vor dem Dienst (forward_auth)
     authelia: Mapped[bool] = mapped_column(default=False)
+    # Eingebaute Host-Anmeldung durch Tesseract (forward_auth gegen den Controller, hostauth.py)
+    login: Mapped[bool] = mapped_column(default=False, server_default="0")
+    # gemeinsames Passwort des Hosts (argon2), gilt nur für diesen Host
+    login_password_hash: Mapped[str | None] = mapped_column(String(255))
+    login_password_changed_at: Mapped[datetime | None]
+    # Dauer einer Anmeldung in Stunden
+    login_hours: Mapped[int] = mapped_column(default=12, server_default="12")
     # ACME-Prüfung: "http" (HTTP-01, Port 80) oder "dns" (DNS-01 über Cloudflare, auch Wildcards)
     tls_challenge: Mapped[str] = mapped_column(String(8), default="http")
     # Nur aus internen Netzen (LAN/VPN) erreichbar – alle anderen: Verbindung abbrechen
@@ -530,9 +537,48 @@ class HostArea(Base):
     # zusätzliche Regel-Ausnahmen nur für diesen Bereich
     waf_exclusions: Mapped[list[int]] = mapped_column(JSON, default=list)
     authelia: Mapped[bool | None]
+    # Host-Anmeldung: None = wie Host, False = z. B. für /api/* abschalten
+    login: Mapped[bool | None]
     ip_mode: Mapped[str | None] = mapped_column(String(16))
     ip_entries: Mapped[list[str]] = mapped_column(JSON, default=list)
     ip_list_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
+
+
+# ---------- Host-Anmeldung (hostauth.py) ----------
+
+
+class HostLoginSession(Base):
+    """Anmeldung an einem Host. Das Token steht nur im Cookie auf der Host-Domain."""
+
+    __tablename__ = "host_login_sessions"
+
+    # SHA-256 des Tokens
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    host_id: Mapped[int] = mapped_column(ForeignKey("hosts.id", ondelete="CASCADE"), index=True)
+    # angemeldete Person (TOTP/Passkey) – bei gemeinsamem Passwort leer
+    person_id: Mapped[int | None] = mapped_column(ForeignKey("persons.id", ondelete="CASCADE"))
+    method: Mapped[str] = mapped_column(String(32), default="password")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    expires_at: Mapped[datetime]
+    ip: Mapped[str | None] = mapped_column(String(64))
+    user_agent: Mapped[str | None] = mapped_column(String(255))
+
+
+class HostLoginCode(Base):
+    """Einmal-Code von der Anmeldeseite (Controller-Domain) zurück zum Host – 60 s gültig."""
+
+    __tablename__ = "host_login_codes"
+
+    # SHA-256 des Codes
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    host_id: Mapped[int] = mapped_column(ForeignKey("hosts.id", ondelete="CASCADE"))
+    # SHA-256 des State-Cookies auf der Host-Domain (gegen Login-CSRF)
+    state_hash: Mapped[str] = mapped_column(String(64))
+    # Name, unter dem der Host aufgerufen wurde (bei Wildcards der konkrete)
+    hostname: Mapped[str] = mapped_column(String(253))
+    person_id: Mapped[int | None] = mapped_column(ForeignKey("persons.id", ondelete="CASCADE"))
+    method: Mapped[str] = mapped_column(String(32), default="password")
+    expires_at: Mapped[datetime]
 
 
 # ---------- Phase 3: Auto-Sperre ----------
@@ -610,7 +656,7 @@ class LogEntry(Base):
     device_id: Mapped[int | None] = mapped_column(
         ForeignKey("devices.id", ondelete="SET NULL"), index=True
     )
-    # ok | waf | ip | ban | mtls | internal | websocket | authelia
+    # ok | waf | ip | ban | mtls | internal | websocket | authelia | bot | login
     reason: Mapped[str] = mapped_column(String(16), default="ok", index=True)
     # WAF: ausgelöste Regeln (auch im Modus „nur protokollieren“), Meldung, Anomalie-Score
     waf_rules: Mapped[list[int]] = mapped_column(JSON, default=list)

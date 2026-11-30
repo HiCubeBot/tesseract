@@ -157,6 +157,14 @@ export interface Host {
   ip_entries: string[];
   ip_list_ids: number[];
   authelia: boolean;
+  /** Host-Anmeldung durch Tesseract (gemeinsames Passwort) */
+  login: boolean;
+  /** Dauer einer Anmeldung in Stunden */
+  login_hours: number;
+  login_password_set: boolean;
+  login_password_changed_at: string | null;
+  /** laufende Anmeldungen */
+  login_sessions: number;
   tls_challenge: 'http' | 'dns';
   internal: boolean;
   /** mTLS: aus den internen Netzen auch ohne Zertifikat */
@@ -215,6 +223,8 @@ export interface AreaInput {
   waf_mode: WafMode | null;
   waf_exclusions: number[];
   authelia: boolean | null;
+  /** Host-Anmeldung: null = wie Host */
+  login: boolean | null;
   ip_mode: 'off' | 'block' | 'allow' | null;
   ip_entries: string[];
   ip_list_ids: number[];
@@ -347,6 +357,9 @@ export type HostInput = Omit<
   | 'source_disabled'
   | 'dns_records'
   | 'dns_error'
+  | 'login_password_set'
+  | 'login_password_changed_at'
+  | 'login_sessions'
   | 'waf_mode'
   | 'waf_paranoia'
   | 'areas'
@@ -354,6 +367,8 @@ export type HostInput = Omit<
 > & {
   /** null = Standard aus den Einstellungen (nur beim Anlegen) */
   robots: RobotsMode | null;
+  /** neues gemeinsames Passwort der Host-Anmeldung; leer = unverändert */
+  login_password?: string | null;
   node_id: number;
   grant_group_ids: number[];
   grant_person_ids: number[];
@@ -639,6 +654,9 @@ export const FIELD_LABELS: Record<string, string> = {
   ip_entries: 'IPs/Netze',
   ip_lists: t('IP-Listen'),
   authelia: t('Login über Authelia'),
+  login: t('Host-Anmeldung'),
+  login_hours: t('Dauer der Anmeldung (Stunden)'),
+  login_password: t('Passwort der Host-Anmeldung'),
   bot_protection: t('Bot-Schutz (Anubis)'),
   bot_paths: t('Bot-Schutz: nur Pfade'),
   bot_exempt: t('Bot-Schutz: Ausnahme-Pfade'),
@@ -934,7 +952,7 @@ export const ENROLLMENT_STATUS: Record<Enrollment['status'], { label: string; to
 
 // ---------- Phase 5: Logs ----------
 
-export type LogReason = 'ok' | 'waf' | 'ip' | 'ban' | 'mtls' | 'internal' | 'websocket' | 'authelia' | 'bot';
+export type LogReason = 'ok' | 'waf' | 'ip' | 'ban' | 'mtls' | 'internal' | 'websocket' | 'authelia' | 'bot' | 'login';
 
 export interface LogEntry {
   id: number;
@@ -1048,7 +1066,8 @@ export const LOG_REASONS: Record<LogReason, { label: string; tone: 'ok' | 'waf' 
   mtls: { label: t('ohne Zertifikat'), tone: 'mtls' },
   websocket: { label: t('WebSocket gesperrt'), tone: 'bad' },
   authelia: { label: t('Authelia fehlt'), tone: 'bad' },
-  bot: { label: t('Bot-Schutz'), tone: 'waf' }
+  bot: { label: t('Bot-Schutz'), tone: 'waf' },
+  login: { label: t('nicht angemeldet'), tone: 'mtls' }
 };
 
 /** Land (ISO-Code) als Name auf Deutsch */

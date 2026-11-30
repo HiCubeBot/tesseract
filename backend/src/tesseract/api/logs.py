@@ -17,7 +17,7 @@ from tesseract.services import add_version, apply_node, diff, get_general, snaps
 
 router = APIRouter(prefix="/logs", tags=["logs"])
 
-_DENIED = ("waf", "ip", "ban", "mtls", "internal", "websocket", "authelia")
+_DENIED = ("waf", "ip", "ban", "mtls", "internal", "websocket", "authelia", "login")
 
 
 class LogOut(BaseModel):

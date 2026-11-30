@@ -49,6 +49,10 @@ SNAPSHOT_FIELDS = (
     "ip_entries",
     "ip_lists",
     "authelia",
+    "login",
+    "login_hours",
+    # Zeitpunkt der letzten Passwortänderung (nie der Hash)
+    "login_password",
     "tls_challenge",
     "internal",
     "custom_cert",
@@ -198,6 +202,7 @@ AREA_FIELDS = (
     "waf_mode",
     "waf_exclusions",
     "authelia",
+    "login",
     "ip_mode",
     "ip_entries",
 )
@@ -219,8 +224,10 @@ def area_snapshot(db: Session, area: HostArea) -> dict[str, Any]:
 
 
 def snapshot(host: Host) -> dict[str, Any]:
-    special = {"node", "paths", "grants", "ip_lists", "areas", "custom_cert"}
+    special = {"node", "paths", "grants", "ip_lists", "areas", "custom_cert", "login_password"}
     data = {f: getattr(host, f) for f in SNAPSHOT_FIELDS if f not in special}
+    changed = getattr(host, "login_password_changed_at", None)
+    data["login_password"] = changed.isoformat(timespec="seconds") if changed else None
     data["node"] = host.node.name
     data["paths"] = [p.path for p in host.paths]
     data["grants"] = grant_labels(host)
@@ -268,6 +275,8 @@ def apply_snapshot(db: Session, host: Host, snap: dict[str, Any]) -> list[str]:
     for f in SNAPSHOT_FIELDS:
         if f not in snap:
             continue
+        if f == "login_password":
+            continue  # das Passwort bleibt, wie es ist (es steht nicht in der Version)
         if f == "node":
             node = db.scalar(select(Node).where(Node.name == snap["node"]))
             if node is not None:
@@ -459,6 +468,7 @@ def host_spec(
         ip_mode=getattr(host, "ip_mode", "off"),
         ip_ranges=tuple(ip_ranges or ()),
         authelia=bool(getattr(host, "authelia", False)),
+        login=bool(getattr(host, "login", False)),
         tls_challenge=getattr(host, "tls_challenge", "http"),
         areas=tuple(areas or ()),
         internal=bool(getattr(host, "internal", False)),
@@ -492,6 +502,7 @@ def area_specs(
                 waf_mode=a.waf_mode,
                 waf_exclusions=tuple(a.waf_exclusions or ()),
                 authelia=a.authelia,
+                login=a.login,
                 ip_mode=a.ip_mode,
                 ip_ranges=tuple(resolve_ranges(db, a.ip_entries or [], a.ip_list_ids or [])),
             )
@@ -599,6 +610,15 @@ def node_config(db: Session, node: Node, settings: Settings, bans: bool = True) 
             resolve_ranges(db, general["trusted_proxies"], general["trusted_proxy_list_ids"])
         ),
         authelia_url=general["authelia_url"],
+        # Host-Anmeldung: lokal direkt zum Controller, Agent-Nodes über die Controller-Domain
+        hostauth_url=(
+            f"http://{settings.controller_upstream}"
+            if local and settings.controller_upstream
+            else f"https://{settings.controller_domain}"
+            if settings.controller_domain
+            else ""
+        ),
+        hostauth_host="" if local else settings.controller_domain,
         anubis_url=general["anubis_url"],
         bot_allow_agents=tuple(general["bot_allow_agents"] or ()),
         bot_skip_internal=bool(general["bot_skip_internal"]),

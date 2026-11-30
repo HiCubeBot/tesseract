@@ -42,6 +42,8 @@ export function emptyHost(nodeId = 0): HostInput {
     ip_entries: [],
     ip_list_ids: [],
     authelia: false,
+    login: false,
+    login_hours: 12,
     tls_challenge: 'http',
     internal: false,
     internal_no_cert: false,
@@ -89,6 +91,8 @@ export function toInput(h: Host): HostInput {
     ip_entries: [...h.ip_entries],
     ip_list_ids: [...h.ip_list_ids],
     authelia: h.authelia,
+    login: h.login,
+    login_hours: h.login_hours,
     tls_challenge: h.tls_challenge,
     internal: h.internal,
     internal_no_cert: h.internal_no_cert,
@@ -135,6 +139,7 @@ export function protectionLabel(h: Host): string {
   if (h.waf_mode === 'block') parts.push('WAF');
   if (h.waf_mode === 'detect') parts.push(t('WAF (Log)'));
   if (h.authelia) parts.push('Authelia');
+  if (h.login) parts.push(t('Anmeldung'));
   return parts.join(' · ') || '–';
 }
 

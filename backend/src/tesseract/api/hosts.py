@@ -9,9 +9,10 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from tesseract import audit, checks
+from tesseract import audit, checks, hostauth
 from tesseract import robots as robots_mod
 from tesseract.api.iplists import normalize_networks
+from tesseract.auth import hash_password
 from tesseract.caddy.config import covering_wildcard, host_route, is_public_name
 from tesseract.db.models import (
     CustomCert,
@@ -22,6 +23,7 @@ from tesseract.db.models import (
     IpList,
     Node,
     Person,
+    utcnow,
 )
 from tesseract.deps import DB, Actor, AppSettings, CurrentActor
 from tesseract.services import (
@@ -96,6 +98,8 @@ class AreaIn(BaseModel):
     waf_mode: Literal["off", "detect", "block"] | None = None
     waf_exclusions: list[int] = Field(default_factory=list, max_length=200)
     authelia: bool | None = None
+    # Host-Anmeldung: None = wie Host, False z. B. für /api/*
+    login: bool | None = None
     ip_mode: Literal["off", "block", "allow"] | None = None
     ip_entries: list[str] = Field(default_factory=list, max_length=500)
     ip_list_ids: list[int] = Field(default_factory=list, max_length=50)
@@ -157,6 +161,11 @@ class HostIn(BaseModel):
     ip_entries: list[str] = Field(default_factory=list, max_length=500)
     ip_list_ids: list[int] = Field(default_factory=list, max_length=50)
     authelia: bool = False
+    # Host-Anmeldung durch Tesseract (hostauth.py): an/aus, Dauer in Stunden
+    login: bool = False
+    login_hours: int = Field(12, ge=1, le=720)
+    # neues gemeinsames Passwort; leer/None = unverändert (wird nie ausgeliefert)
+    login_password: str | None = Field(None, max_length=256)
     tls_challenge: Literal["http", "dns"] = "http"
     internal: bool = False
     # mTLS: aus den internen Netzen auch ohne Zertifikat
@@ -191,6 +200,15 @@ class HostIn(BaseModel):
     @classmethod
     def _ip_entries(cls, v: list[str]) -> list[str]:
         return normalize_networks(v)
+
+    @field_validator("login_password")
+    @classmethod
+    def _login_password(cls, v: str | None) -> str | None:
+        if v and len(v) < hostauth.MIN_PASSWORD_LENGTH:
+            raise ValueError(
+                f"Das Passwort braucht mindestens {hostauth.MIN_PASSWORD_LENGTH} Zeichen"
+            )
+        return v or None
 
     @model_validator(mode="after")
     def _allow_needs_entries(self) -> "HostIn":
@@ -319,6 +337,13 @@ class HostOut(BaseModel):
     ip_entries: list[str]
     ip_list_ids: list[int]
     authelia: bool
+    login: bool = False
+    login_hours: int = 12
+    # Passwort gesetzt? (der Hash wird nie ausgeliefert)
+    login_password_set: bool = False
+    login_password_changed_at: datetime | None = None
+    # laufende Anmeldungen
+    login_sessions: int = 0
     tls_challenge: str
     internal: bool
     internal_no_cert: bool = False
@@ -400,6 +425,8 @@ _COMPUTED = {
     "allowed_devices",
     "areas",
     "wildcard_cert",
+    "login_password_set",
+    "login_sessions",
 }
 
 
@@ -434,6 +461,8 @@ def _out(db: Session, host: Host) -> HostOut:
         ],
         grants=grants,
         wildcard_cert=covering_wildcard(host.domain, get_general(db)["wildcard_certs"]),
+        login_password_set=bool(host.login_password_hash),
+        login_sessions=hostauth.active_sessions(db, host.id) if host.id else 0,
         granted_persons=len(granted_persons(db, host)),
         allowed_devices=len(allowed_devices(db, host)),
     )
@@ -516,7 +545,7 @@ def _check_grants(db: Session, body: HostIn) -> None:
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{what} {i} unbekannt")
 
 
-_RELATIONS = {"comment", "paths", "grant_group_ids", "grant_person_ids", "areas"}
+_RELATIONS = {"comment", "paths", "grant_group_ids", "grant_person_ids", "areas", "login_password"}
 
 
 def _assign(host: Host, body: HostIn, defaults: dict[str, Any] | None = None) -> None:
@@ -533,6 +562,14 @@ def _assign(host: Host, body: HostIn, defaults: dict[str, Any] | None = None) ->
     set_paths(host, body.paths)
     set_grants(host, body.grant_group_ids, body.grant_person_ids)
     host.areas = [HostArea(position=i, **a.model_dump()) for i, a in enumerate(body.areas)]
+    if body.login_password:
+        host.login_password_hash = hash_password(body.login_password)
+        host.login_password_changed_at = utcnow()
+    if (body.login or any(a.login for a in body.areas)) and not host.login_password_hash:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Für die Host-Anmeldung ein Passwort festlegen",
+        )
 
 
 def _get_host(db: Session, host_id: int) -> Host:
@@ -861,6 +898,9 @@ def update_host(
     db.flush()
     db.refresh(host, ["node", "paths", "grants", "areas"])
     changes = diff(before, snapshot(host))
+    if body.login_password or (before["login"] and not host.login):
+        # neues Passwort oder Anmeldung aus: alle Anmeldungen am Host beenden
+        hostauth.end_host_sessions(db, host.id)
     if not changes:
         db.rollback()
         # letzter DNS-Versuch fehlgeschlagen → beim erneuten Speichern noch einmal versuchen

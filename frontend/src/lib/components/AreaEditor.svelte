@@ -27,6 +27,7 @@
         waf_mode: null,
         waf_exclusions: [],
         authelia: null,
+        login: null,
         ip_mode: null,
         ip_entries: [],
         ip_list_ids: []
@@ -100,6 +101,18 @@
             <option value="">{t('wie Host')}</option>
             <option value="true" disabled={!autheliaAvailable}>{t('Login über Authelia')}</option>
             <option value="false">{t('ohne Login')}</option>
+          </select>
+        </label>
+        <label class="field">
+          {t('Host-Anmeldung')}
+          <select
+            class="input"
+            value={toSel(a.login)}
+            onchange={(e) => (a.login = fromSel(e.currentTarget.value, (s) => s === 'true'))}
+          >
+            <option value="">{t('wie Host')}</option>
+            <option value="true">{t('mit Anmeldung')}</option>
+            <option value="false">{t('ohne Anmeldung')}</option>
           </select>
         </label>
         <label class="field">

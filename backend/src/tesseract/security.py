@@ -40,6 +40,8 @@ LIMITS: list[tuple[str, bool, int]] = [
     ("/api/enroll/", False, 60),
     ("/e/", False, 60),
     ("/api/renew", False, 30),
+    # Host-Anmeldung: nur das Anmelden selbst (verify fragt Caddy bei jeder Anfrage)
+    ("/api/hostauth/", True, 30),
     ("/api/agent/join", False, 30),
     ("/metrics", False, 120),
 ]

@@ -49,7 +49,9 @@ der sich ausgehend beim Controller meldet und die Config abholt – siehe
    Reine Middleware für Hosts: Tesseract erzeugt nur die Caddy-Direktive, Nutzer und
    Zwei-Faktor verwaltet Authelia. Die Tesseract-Oberfläche nutzt diese Middleware **nicht**
    und hat ihre eigene Anmeldung (optionales Admin-SSO per OIDC steht im Backlog).
-5. **Reverse Proxy** zum Ziel
+5. **Host-Anmeldung** (optional, pro Host) – eingebaute Anmeldung durch Tesseract
+   (`forward_auth` an den Controller), siehe [host-anmeldung.md](host-anmeldung.md).
+6. **Reverse Proxy** zum Ziel
 
 ## Sicherheitsmodell
 
@@ -119,6 +121,17 @@ der sich ausgehend beim Controller meldet und die Config abholt – siehe
   an den Browser. Ist Authelia nicht erreichbar, bleibt der Host zu (502), ohne Adresse 503.
 - Reihenfolge: IP-Filter → Zertifikat → WAF → Authelia → Dienst.
 - Die Tesseract-Oberfläche nutzt Authelia nicht (Admin-SSO steht im Backlog).
+
+## Host-Anmeldung durch Tesseract (1.32)
+
+- Eingebaute Alternative zu Authelia: Caddy-`forward_auth` an den Controller
+  (`/api/hostauth/<id>/verify`), lokal direkt an `TESSERACT_CONTROLLER_UPSTREAM`, auf
+  Agent-Nodes über `https://<TESSERACT_DOMAIN>` (mit passendem Host-Header und SNI).
+- Anmeldeseite zentral unter der Controller-Domain (`/h/<id>`), zurück zum Host mit
+  Einmal-Code, den Caddy unter `/.tesseract/auth/callback` an den Controller weitergibt. Das
+  Cookie gehört so immer der Host-Domain.
+- Reihenfolge: … → Bot-Schutz → Authelia → Host-Anmeldung → Dienst. Details:
+  [host-anmeldung.md](host-anmeldung.md).
 
 ## Zertifikate per DNS-01 (Phase 3)
 

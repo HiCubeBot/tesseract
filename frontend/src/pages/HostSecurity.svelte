@@ -47,6 +47,10 @@
   let anubisUrl = $state('');
   let groups = $state<Group[]>([]);
   let persons = $state<Person[]>([]);
+  // Host-Anmeldung: neues Passwort (leer = unverändert), sichtbar nach „Erzeugen“
+  let newPassword = $state('');
+  let showPassword = $state(false);
+  const LOGIN_HOURS = [1, 12, 24, 168, 720];
 
   async function load() {
     try {
@@ -61,6 +65,8 @@
       autheliaUrl = general.authelia_url;
       anubisUrl = general.anubis_url;
       form = toInput(host);
+      newPassword = '';
+      showPassword = false;
       modeIndex = modes.indexOf(host.waf_mode);
       ipIndex = ipModes.indexOf(host.ip_mode);
       error = '';
@@ -85,6 +91,8 @@
     'ip_entries',
     'ip_list_ids',
     'authelia',
+    'login',
+    'login_hours',
     'areas',
     'robots',
     'robots_paths',
@@ -96,7 +104,22 @@
   ] as const;
   const areasInvalid = $derived(!!form && form.areas.some((a) => !a.paths.length));
   const pick = (o: Record<string, unknown>) => JSON.stringify(KEYS.map((k) => o[k]));
-  const dirty = $derived(!!host && !!form && pick(form) !== pick(toInput(host)));
+  const dirty = $derived(!!host && !!form && (pick(form) !== pick(toInput(host)) || newPassword !== ''));
+  const loginUsed = $derived(!!form && (form.login || form.areas.some((a) => a.login)));
+  const passwordShort = $derived(newPassword !== '' && newPassword.length < 8);
+  const passwordMissing = $derived(loginUsed && !host?.login_password_set && !newPassword);
+
+  function hoursLabel(h: number): string {
+    if (h % 24 === 0) return h === 24 ? t('1 Tag') : t('{0} Tage', h / 24);
+    return h === 1 ? t('1 Stunde') : t('{0} Stunden', h);
+  }
+
+  function generatePassword() {
+    const alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    newPassword = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+    showPassword = true;
+  }
   const ipEmpty = $derived(!!form && form.ip_mode === 'allow' && !form.ip_entries.length && !form.ip_list_ids.length);
 
   function addRule() {
@@ -111,7 +134,11 @@
     if (!form || !host) return;
     saving = true;
     try {
-      const r = await api.put<HostSaved>(`/hosts/${host.id}`, { ...form, comment: 'Sicherheit' });
+      const r = await api.put<HostSaved>(`/hosts/${host.id}`, {
+        ...form,
+        login_password: newPassword || null,
+        comment: 'Sicherheit'
+      });
       reportApply(r.apply, r.host.domain, r.dns);
       await load();
     } catch (e) {
@@ -138,6 +165,7 @@
             note: (form?.bot_protection ?? host.bot_protection) ? t('Anubis') : t('aus')
           },
           { label: t('Authelia'), on: form?.authelia ?? host.authelia, note: (form?.authelia ?? host.authelia) ? t('Login') : t('aus') },
+          { label: t('Anmeldung'), on: form?.login ?? host.login, note: (form?.login ?? host.login) ? t('Passwort') : t('aus') },
           { label: t('Dienst'), on: true, note: `${host.upstream_host}:${host.upstream_port}` }
         ]
       : []
@@ -308,6 +336,50 @@
       {/if}
     </section>
 
+    <section class="card" aria-labelledby="login-title">
+      <h2 id="login-title">{t('Host-Anmeldung')}</h2>
+      <Toggle
+        label={t('Anmeldung mit Passwort')}
+        description={t('Vor dem Dienst fragt Tesseract nach einem Passwort – ohne Authelia und ohne Gerätezertifikat. Gut, um eine Seite schnell mit jemandem zu teilen.')}
+        bind:checked={form.login}
+      />
+      {#if loginUsed}
+        <div class="grid2">
+          <label class="field">
+            {host.login_password_set ? t('Neues Passwort (leer = unverändert)') : t('Passwort')}
+            <span class="pw-row">
+              <input
+                class="input mono"
+                type={showPassword ? 'text' : 'password'}
+                autocomplete="new-password"
+                minlength="8"
+                maxlength="256"
+                bind:value={newPassword}
+              />
+              <Button variant="secondary" size="sm" label={t('Erzeugen')} onClick={generatePassword} />
+            </span>
+          </label>
+          <label class="field">
+            {t('Angemeldet bleiben')}
+            <select class="input" bind:value={form.login_hours}>
+              {#each LOGIN_HOURS as h (h)}<option value={h}>{hoursLabel(h)}</option>{/each}
+            </select>
+          </label>
+        </div>
+        {#if passwordShort}<p class="field-error">{t('Das Passwort braucht mindestens 8 Zeichen.')}</p>{/if}
+        {#if passwordMissing}<p class="field-error">{t('Für die Anmeldung ein Passwort festlegen.')}</p>{/if}
+        <p class="muted small">
+          {t('Das Passwort gilt nur für diesen Host und wird nur als Hash gespeichert. Ein neues Passwort beendet alle Anmeldungen. Nach 5 Fehlversuchen pro IP ist 15 Minuten Pause, Fehlversuche zählen für die Auto-Sperre.')}
+        </p>
+        {#if host.login}
+          <p class="muted small">
+            {t('Laufende Anmeldungen: {0}', host.login_sessions)} ·
+            {t('Abmelden über')} <code>https://{host.domain.replace('*.', 'name.')}/.tesseract/auth/logout</code>
+          </p>
+        {/if}
+      {/if}
+    </section>
+
     <section class="card" aria-labelledby="robots-title">
       <h2 id="robots-title">robots.txt</h2>
       <p class="muted small">
@@ -325,7 +397,11 @@
     </section>
 
     <div class="row sticky">
-      <Button label={saving ? t('Überträgt …') : t('Speichern & übertragen')} disabled={!dirty || saving || ipEmpty || areasInvalid || robotsInvalid} onClick={save} />
+      <Button
+        label={saving ? t('Überträgt …') : t('Speichern & übertragen')}
+        disabled={!dirty || saving || ipEmpty || areasInvalid || robotsInvalid || passwordShort || passwordMissing}
+        onClick={save}
+      />
       <Button variant="secondary" label={t('Verwerfen')} disabled={!dirty || saving} onClick={load} />
       {#if dirty}<span class="muted small">{t('Ungespeicherte Änderungen')}</span>{/if}
     </div>
@@ -333,6 +409,15 @@
 </AppShell>
 
 <style>
+  .pw-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .pw-row .input {
+    flex: 1;
+    min-width: 0;
+  }
   h2 {
     margin: 0;
     font-size: 16px;

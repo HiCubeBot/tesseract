@@ -40,6 +40,9 @@ CONTROLLER_PUBLIC_PATHS = (
     # Gäste verlängern ihr Gerät selbst (Ausweis: das Gerätezertifikat)
     "/v",
     "/api/renew",
+    # Host-Anmeldung durch Tesseract: Anmeldeseite und Schnittstelle für Caddy (hostauth.py)
+    "/h/*",
+    "/api/hostauth/*",
     # kurzlebiger Download-Link für eine hinterlegte .p12 (z. B. per QR-Code aufs Handy)
     "/api/dl/*",
     "/api/agent/*",
@@ -68,6 +71,8 @@ class AreaSpec:
     waf_mode: str | None = None
     waf_exclusions: tuple[int, ...] = ()
     authelia: bool | None = None
+    # Host-Anmeldung durch Tesseract (None = wie Host)
+    login: bool | None = None
     ip_mode: str | None = None
     ip_ranges: tuple[str, ...] = ()
 
@@ -110,6 +115,8 @@ class HostSpec:
     ip_ranges: tuple[str, ...] = ()
     # Login über Authelia (forward_auth); greift nur mit gesetzter Authelia-Adresse
     authelia: bool = False
+    # Eingebaute Host-Anmeldung durch Tesseract (forward_auth gegen den Controller)
+    login: bool = False
     # ACME-Prüfung: "http" (HTTP-01) oder "dns" (DNS-01 über Cloudflare)
     tls_challenge: str = "http"
     areas: tuple[AreaSpec, ...] = ()
@@ -178,6 +185,10 @@ class NodeSpec:
     trusted_proxies: tuple[str, ...] = ()
     # Authelia-Instanz, z. B. "http://authelia:9091" oder "https://auth.example.org"
     authelia_url: str = ""
+    # Host-Anmeldung: Controller vom Node aus (lokal "http://tesseract:8000", Agent-Nodes
+    # "https://<TESSERACT_DOMAIN>"); leer = nicht möglich. Host-Header für den Controller.
+    hostauth_url: str = ""
+    hostauth_host: str = ""
     # Bot-Schutz: Anubis vom Node aus (leer = aus), erwünschte Bots (User-Agent-Teilstrings),
     # interne Netze ohne Prüfung
     anubis_url: str = ""
@@ -576,6 +587,107 @@ def authelia_handler(url: str, headers: tuple[str, ...] | list[str]) -> JSON:
     return handler
 
 
+# ---------- Host-Anmeldung durch Tesseract (hostauth.py) ----------
+
+HOSTAUTH_PREFIX = "/.tesseract/auth"
+
+
+@dataclass(frozen=True)
+class LoginContext:
+    """Wie der Node den Controller für die Host-Anmeldung erreicht."""
+
+    url: str = ""
+    host: str = ""
+
+
+def _hostauth_proxy(ctx: LoginContext, extra: JSON) -> JSON:
+    dial, tls = _upstream_from_url(ctx.url)
+    h: JSON = {"handler": "reverse_proxy", "upstreams": [{"dial": dial}], **extra}
+    if ctx.host:
+        h.setdefault("headers", {"request": {"set": {}}})["request"]["set"]["Host"] = [ctx.host]
+    if tls:
+        h["transport"] = {"protocol": "http", "tls": {"server_name": ctx.host} if ctx.host else {}}
+    return h
+
+
+def hostauth_routes(host: HostSpec, ctx: LoginContext | None) -> list[JSON]:
+    """Anmeldung vor dem Dienst – wie Caddys `forward_auth`, nur gegen den Controller.
+
+    1. `/.tesseract/auth/callback` und `/logout` gehen direkt an den Controller (Cookie setzen
+       bzw. löschen – auf der Host-Domain).
+    2. Alle anderen Anfragen fragt Caddy an (`/api/hostauth/<id>/verify`): 2xx → weiter zum
+       Dienst, sonst die Antwort des Controllers (Weiterleitung zur Anmeldeseite samt
+       State-Cookie, 401) an den Client – im Log als Grund „login“."""
+    if not host.login:
+        return []
+    if ctx is None or not ctx.url:
+        # gewünscht, aber der Node erreicht den Controller nicht → lieber zu als offen
+        return [
+            {
+                "handle": [
+                    _tagged(
+                        {
+                            "handler": "static_response",
+                            "status_code": 503,
+                            "body": "Host-Anmeldung ist nicht eingerichtet (TESSERACT_DOMAIN)",
+                        },
+                        "login",
+                    )
+                ],
+                "terminal": True,
+            }
+        ]
+    base = f"/api/hostauth/{host.id}"
+    own = {
+        "match": [{"path": [f"{HOSTAUTH_PREFIX}/callback", f"{HOSTAUTH_PREFIX}/logout"]}],
+        "handle": [
+            _hostauth_proxy(
+                ctx,
+                {
+                    "rewrite": {
+                        "uri": base + "/{http.request.uri.path.file}?{http.request.uri.query}"
+                    }
+                },
+            )
+        ],
+        "terminal": True,
+    }
+    check = _hostauth_proxy(
+        ctx,
+        {
+            "rewrite": {"method": "GET", "uri": base + "/verify"},
+            "headers": {
+                "request": {
+                    "set": {
+                        "X-Tesseract-Auth-Host": ["{http.request.host}"],
+                        "X-Tesseract-Auth-Uri": ["{http.request.uri}"],
+                        "X-Tesseract-Auth-Method": ["{http.request.method}"],
+                    },
+                    # nie den Body an den Controller
+                    "delete": ["Content-Length", "Content-Type"],
+                }
+            },
+            "handle_response": [
+                # angemeldet: nichts tun – die Kette läuft weiter zum Dienst
+                {"match": {"status_code": [2]}, "routes": [{"handle": [{"handler": "vars"}]}]},
+                {
+                    # Weiterleitung (mit State-Cookie) oder Ablehnung an den Browser
+                    "match": {"status_code": [3, 4, 5]},
+                    "routes": [
+                        {
+                            "handle": [
+                                _tagged({"handler": "copy_response_headers"}, "login"),
+                                {"handler": "copy_response"},
+                            ]
+                        }
+                    ],
+                },
+            ],
+        },
+    )
+    return [own, {"handle": [check]}]
+
+
 # ---------- Bot-Schutz (Anubis) ----------
 
 ANUBIS_PREFIX = "/.within.website/"
@@ -725,6 +837,8 @@ def area_spec(host: HostSpec, area: AreaSpec) -> HostSpec:
         changes["waf_exclusions"] = tuple(sorted({*host.waf_exclusions, *area.waf_exclusions}))
     if area.authelia is not None:
         changes["authelia"] = area.authelia
+    if area.login is not None:
+        changes["login"] = area.login
     if area.ip_mode is not None:
         changes["ip_mode"] = area.ip_mode
         changes["ip_ranges"] = area.ip_ranges
@@ -732,10 +846,13 @@ def area_spec(host: HostSpec, area: AreaSpec) -> HostSpec:
 
 
 def host_handlers(
-    host: HostSpec, authelia: JSON | None = None, bot: BotContext | None = None
+    host: HostSpec,
+    authelia: JSON | None = None,
+    bot: BotContext | None = None,
+    login: LoginContext | None = None,
 ) -> list[JSON]:
     """Die Handler-Kette eines Hosts (ohne Host-Matcher):
-    IP-Filter → Zertifikat → WAF → Bot-Schutz → Authelia → Dienst."""
+    IP-Filter → Zertifikat → WAF → Bot-Schutz → Authelia → Host-Anmeldung → Dienst."""
     routes: list[JSON] = []
     # Bereiche zuerst: eigene, vollständige Kette für ihre Pfade
     for area in host.areas:
@@ -744,7 +861,7 @@ def host_handlers(
         routes.append(
             {
                 "match": [{"path": path_patterns(area.paths)}],
-                "handle": host_handlers(area_spec(host, area), authelia, bot),
+                "handle": host_handlers(area_spec(host, area), authelia, bot, login),
                 "terminal": True,
             }
         )
@@ -776,6 +893,7 @@ def host_handlers(
                 "terminal": True,
             }
         )
+    routes += hostauth_routes(host, login)
     if not host.websockets:
         routes.append(
             {
@@ -838,8 +956,9 @@ def host_route(
     authelia: JSON | None = None,
     internal: tuple[str, ...] = (),
     bot: BotContext | None = None,
+    login: LoginContext | None = None,
 ) -> JSON:
-    handle = host_handlers(host, authelia, bot)
+    handle = host_handlers(host, authelia, bot, login)
     if host.robots:
         handle[0]["routes"].insert(0, robots_route(host.robots))
     if host.internal:
@@ -1076,10 +1195,13 @@ def build_config(spec: NodeSpec) -> JSON:
     )
     nets = spec.internal_networks
     bot = bot_context(spec)
+    login = LoginContext(url=spec.hostauth_url, host=spec.hostauth_host)
     for host in hosts:
-        https_routes.append(host_route(host, authelia, nets, bot))
-        # Geschützte Hosts nie unverschlüsselt ausliefern (über HTTP gibt es kein Zertifikat)
-        if host.force_https or host.needs_client_auth or host.internal:
+        https_routes.append(host_route(host, authelia, nets, bot, login))
+        # Geschützte Hosts nie unverschlüsselt ausliefern (über HTTP gibt es kein Zertifikat,
+        # das Anmelde-Cookie gibt es nur über HTTPS)
+        needs_login = host.login or any(a.login for a in host.areas)
+        if host.force_https or host.needs_client_auth or host.internal or needs_login:
             redirect = _redirect_route(host.domain)
             if host.internal:
                 # auch die Umleitung verrät von außen nichts
@@ -1091,7 +1213,7 @@ def build_config(spec: NodeSpec) -> JSON:
                 ]
             http_routes.append(redirect)
         else:
-            route = host_route(host, authelia, nets, bot)
+            route = host_route(host, authelia, nets, bot, login)
             route["@id"] = f"host-{host.id}-http"
             http_routes.append(route)
 

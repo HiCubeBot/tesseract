@@ -4,6 +4,29 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.32.0] – 2026-11-30
+
+### Hinzugefügt
+- **Host-Anmeldung durch Tesseract** ([#40](https://github.com/HiCubeBot/tesseract/issues/40)):
+  Ein Host lässt sich mit einem gemeinsamen Passwort schützen – ohne Authelia und ohne
+  Gerätezertifikat (Host › Sicherheit › Host-Anmeldung).
+  - Caddy fragt per `forward_auth` beim Controller nach. Ohne Anmeldung geht es auf eine
+    schlichte Anmeldeseite unter der Controller-Domain (`/h/<id>`) und danach mit einem
+    Einmal-Code zurück zum Host. Agent-Nodes erreichen den Controller über `TESSERACT_DOMAIN`.
+  - Sitzungs-Cookie nur für die Host-Domain (`__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`),
+    Dauer 1 Stunde bis 30 Tage, Abmelden unter `/.tesseract/auth/logout`. Ein neues Passwort
+    beendet alle Anmeldungen.
+  - Gegen CSRF und Login-CSRF: Origin-Prüfung beim Anmelden, Einmal-Code an ein State-Cookie
+    des Browsers gebunden. Zurück geht es nur auf Pfade des Hosts (keine offene Weiterleitung).
+  - Bremse (5 Fehlversuche pro IP und Host in 15 Minuten), Fehlversuche zählen für die
+    Auto-Sperre, Audit-Log `host_login`/`host_login_failed`/`host_logout`.
+  - Pro Bereich ein- oder abschaltbar, z. B. `/api` ohne Anmeldung; neuer Log-Grund
+    „nicht angemeldet“.
+
+### Upgrade
+- Datenbank-Migration `0033` (läuft beim Start). Die Anmeldeseite `/h/*` und `/api/hostauth/*`
+  sind auf der Controller-Domain öffentlich, auch mit `TESSERACT_ADMIN_NETWORKS`.
+
 ## [1.31.1] – 2026-11-29
 
 ### Behoben

@@ -16,7 +16,7 @@ from tesseract.caddy.config import ANUBIS_PASS
 from tesseract.db.models import Device, LogEntry, Node, Person, utcnow
 
 RANGES = {"24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta(days=30)}
-DENIED_REASONS = ("waf", "ip", "ban", "mtls", "internal", "websocket", "authelia", "bot")
+DENIED_REASONS = ("waf", "ip", "ban", "mtls", "internal", "websocket", "authelia", "bot", "login")
 # Angriffsarten nach CRS-Regelbereich
 ATTACK_FAMILIES = [
     (913, "Scanner"),
