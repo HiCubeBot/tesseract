@@ -157,6 +157,20 @@ export interface Host {
   ip_entries: string[];
   ip_list_ids: number[];
   authelia: boolean;
+  /** Host-Anmeldung durch Tesseract (gemeinsames Passwort) */
+  login: boolean;
+  /** Dauer einer Anmeldung in Stunden */
+  login_hours: number;
+  /** gemeinsames Passwort nötig? */
+  login_password_required: boolean;
+  /** zweiter Faktor der Person */
+  login_factor: LoginFactor;
+  /** Passkey: nur gerätegebundene Schlüssel (Hardware-Token) */
+  login_passkey_hardware: boolean;
+  login_password_set: boolean;
+  login_password_changed_at: string | null;
+  /** laufende Anmeldungen */
+  login_sessions: number;
   tls_challenge: 'http' | 'dns';
   internal: boolean;
   /** mTLS: aus den internen Netzen auch ohne Zertifikat */
@@ -180,6 +194,10 @@ export interface Host {
   custom_cert_id: number | null;
   wildcard_cert: string | null;
   areas: (AreaInput & { id: number })[];
+  /** eigene Netze und Sicherheit je nach Netz (Erweitert) */
+  networks: HostNetwork[];
+  net_rules_enabled: boolean;
+  net_rules: (NetRuleInput & { id: number; name: string })[];
   paths: string[];
   grants: GrantRef[];
   granted_persons: number;
@@ -205,6 +223,45 @@ export interface Host {
 
 export type WafMode = 'off' | 'detect' | 'block';
 
+/** Netz nur für einen Host */
+export interface HostNetwork {
+  name: string;
+  entries: string[];
+  note: string;
+}
+
+/** Sicherheit je nach Netz: null = wie beim Host */
+export interface NetRuleInput {
+  /** zentrale Netze */
+  list_ids: number[];
+  /** eigene Netze des Hosts (Namen) */
+  own_networks: string[];
+  access: 'public' | 'mtls' | 'deny' | null;
+  grant_group_ids: number[];
+  grant_person_ids: number[];
+  waf_mode: WafMode | null;
+  waf_paranoia: number | null;
+  login: boolean | null;
+  authelia: boolean | null;
+}
+export type LoginFactor = 'none' | 'totp' | 'passkey' | 'any';
+export const LOGIN_FACTORS: Record<LoginFactor, string> = {
+  none: t('keiner'),
+  totp: t('TOTP'),
+  passkey: t('Passkey / Hardware-Token'),
+  any: t('TOTP oder Passkey')
+};
+
+/** Passkey bzw. Hardware-Token einer Person (Host-Anmeldung) */
+export interface PersonPasskey {
+  id: number;
+  name: string;
+  /** "single_device" = gerätegebunden (Hardware-Token), "multi_device" = synchronisiert */
+  device_type: 'single_device' | 'multi_device';
+  created_at: string;
+  last_used_at: string | null;
+}
+
 /** Host-Bereich: null = wie beim Host */
 export interface AreaInput {
   name: string;
@@ -215,6 +272,8 @@ export interface AreaInput {
   waf_mode: WafMode | null;
   waf_exclusions: number[];
   authelia: boolean | null;
+  /** Host-Anmeldung: null = wie Host */
+  login: boolean | null;
   ip_mode: 'off' | 'block' | 'allow' | null;
   ip_entries: string[];
   ip_list_ids: number[];
@@ -273,9 +332,11 @@ export const IP_MODES: Record<IpMode, string> = {
   allow: t('Nur erlauben')
 };
 
+/** Zentrales Netz (früher „IP-Liste“): Name, Bereiche, Notiz (Feld description) */
 export interface IpList {
   id: number;
   name: string;
+  /** Notiz, z. B. „VLAN 20, Switch im Keller“ */
   description: string;
   entries: string[];
   used_by: string[];
@@ -347,13 +408,20 @@ export type HostInput = Omit<
   | 'source_disabled'
   | 'dns_records'
   | 'dns_error'
+  | 'login_password_set'
+  | 'login_password_changed_at'
+  | 'login_sessions'
   | 'waf_mode'
   | 'waf_paranoia'
   | 'areas'
+  | 'net_rules'
   | 'robots'
 > & {
+  net_rules: NetRuleInput[];
   /** null = Standard aus den Einstellungen (nur beim Anlegen) */
   robots: RobotsMode | null;
+  /** neues gemeinsames Passwort der Host-Anmeldung; leer = unverändert */
+  login_password?: string | null;
   node_id: number;
   grant_group_ids: number[];
   grant_person_ids: number[];
@@ -637,8 +705,17 @@ export const FIELD_LABELS: Record<string, string> = {
   waf_exclusions: t('Regel-Ausnahmen'),
   ip_mode: t('IP-Filter'),
   ip_entries: 'IPs/Netze',
-  ip_lists: t('IP-Listen'),
+  ip_lists: t('Netze'),
+  networks: t('Eigene Netze'),
+  net_rules_enabled: t('Sicherheit je nach Netz'),
+  net_rules: t('Netz-Regeln'),
   authelia: t('Login über Authelia'),
+  login: t('Host-Anmeldung'),
+  login_hours: t('Dauer der Anmeldung (Stunden)'),
+  login_password_required: t('Host-Anmeldung: Passwort nötig'),
+  login_factor: t('Host-Anmeldung: zweiter Faktor'),
+  login_passkey_hardware: t('Host-Anmeldung: nur Hardware-Token'),
+  login_password: t('Passwort der Host-Anmeldung'),
   bot_protection: t('Bot-Schutz (Anubis)'),
   bot_paths: t('Bot-Schutz: nur Pfade'),
   bot_exempt: t('Bot-Schutz: Ausnahme-Pfade'),
@@ -829,6 +906,13 @@ export interface Person {
   ldap: boolean;
   /** Zugriff auf Tesseract per Gerätezertifikat */
   ui_role: UiRole;
+  /** Host-Anmeldung: Passkeys/Hardware-Token, TOTP eingerichtet */
+  passkeys: PersonPasskey[];
+  totp: boolean;
+  totp_since: string | null;
+  recovery_left: number;
+  /** offener Einrichtungslink bis */
+  setup_link_expires_at: string | null;
 }
 
 export interface IssuedDevice {
@@ -934,7 +1018,7 @@ export const ENROLLMENT_STATUS: Record<Enrollment['status'], { label: string; to
 
 // ---------- Phase 5: Logs ----------
 
-export type LogReason = 'ok' | 'waf' | 'ip' | 'ban' | 'mtls' | 'internal' | 'websocket' | 'authelia' | 'bot';
+export type LogReason = 'ok' | 'waf' | 'ip' | 'ban' | 'mtls' | 'internal' | 'websocket' | 'authelia' | 'bot' | 'login';
 
 export interface LogEntry {
   id: number;
@@ -951,6 +1035,8 @@ export interface LogEntry {
   device: string | null;
   person: string | null;
   reason: LogReason;
+  /** greifende Netz-Regel („Sicherheit je nach Netz“), "*" = alle anderen */
+  net?: string | null;
   waf_rules: number[];
   waf_msg: string | null;
   waf_score: number | null;
@@ -1048,7 +1134,8 @@ export const LOG_REASONS: Record<LogReason, { label: string; tone: 'ok' | 'waf' 
   mtls: { label: t('ohne Zertifikat'), tone: 'mtls' },
   websocket: { label: t('WebSocket gesperrt'), tone: 'bad' },
   authelia: { label: t('Authelia fehlt'), tone: 'bad' },
-  bot: { label: t('Bot-Schutz'), tone: 'waf' }
+  bot: { label: t('Bot-Schutz'), tone: 'waf' },
+  login: { label: t('nicht angemeldet'), tone: 'mtls' }
 };
 
 /** Land (ISO-Code) als Name auf Deutsch */

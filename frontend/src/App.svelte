@@ -9,6 +9,8 @@
   import EnrollPage from './pages/Enroll.svelte';
   import RenewPage from './pages/Renew.svelte';
   import StatusPage from './pages/StatusPublic.svelte';
+  import HostLoginPage from './pages/HostLogin.svelte';
+  import AccountSetupPage from './pages/AccountSetup.svelte';
   import { homeFor, pageAllowed } from './lib/permissions';
 
   // Öffentliche Einladungsseite /e/<token> – ohne Anmeldung, ohne Hash-Router
@@ -20,7 +22,13 @@
   // Öffentliche Statusseite des Uptime-Monitors: /status – ohne Anmeldung
   const statusPage = /^\/status\/?$/.test(window.location.pathname);
 
-  if (!enrollToken && !renewPage && !statusPage) session.check();
+  // Anmeldeseite der Host-Anmeldung: /h/<host-id> – ohne Admin-Anmeldung
+  const hostLoginId = Number(window.location.pathname.match(/^\/h\/(\d{1,9})\/?$/)?.[1] ?? 0) || null;
+
+  // Einrichtungslink der Personen (TOTP für die Host-Anmeldung): /a/<token>
+  const accountToken = window.location.pathname.match(/^\/a\/([A-Za-z0-9_-]{16,128})\/?$/)?.[1] ?? null;
+
+  if (!enrollToken && !renewPage && !statusPage && !hostLoginId && !accountToken) session.check();
 
   const path = $derived(aliases[router.path] ?? router.path);
   const designPath = $derived(path.startsWith('design/') ? path.slice('design/'.length) : null);
@@ -38,7 +46,11 @@
   });
 
   $effect(() => {
-    document.title = statusPage
+    document.title = accountToken
+      ? t('Anmeldung einrichten – Tesseract')
+      : hostLoginId
+      ? t('Anmeldung – Tesseract')
+      : statusPage
       ? t('Status')
       : enrollToken
         ? t('Einladung – Tesseract')
@@ -48,7 +60,11 @@
   });
 </script>
 
-{#if statusPage}
+{#if accountToken}
+  <AccountSetupPage token={accountToken} />
+{:else if hostLoginId}
+  <HostLoginPage hostId={hostLoginId} />
+{:else if statusPage}
   <StatusPage />
 {:else if enrollToken}
   <EnrollPage token={enrollToken} />

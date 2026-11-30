@@ -118,6 +118,8 @@ def sel_from_query(q: str, filter_name: str = "all") -> Sel:
                 s.add("ip", "eq", value)
         elif key == "reason":
             s.add("reason", "eq", value.lower())
+        elif key == "net":
+            s.add("net", "eq", value)
         elif key == "rule":
             if not value.isdigit():
                 raise QueryError("rule: Regel-ID als Zahl")
@@ -136,7 +138,7 @@ def sel_from_query(q: str, filter_name: str = "all") -> Sel:
     return s
 
 
-DENIED = ("waf", "ip", "ban", "mtls", "internal", "websocket", "authelia")
+DENIED = ("waf", "ip", "ban", "mtls", "internal", "websocket", "authelia", "login")
 
 
 def denied() -> Cond:
@@ -199,6 +201,7 @@ def entry_from(fields: dict[str, Any], ts: datetime) -> dict[str, Any]:
         "device": fields.get("device") or None,
         "person": fields.get("person") or None,
         "reason": fields.get("reason") or "ok",
+        "net": fields.get("net") or None,
         "waf_rules": [int(r) for r in rules if str(r).isdigit()],
         "waf_msg": fields.get("waf_msg") or None,
         "waf_score": int(_num(score)) if score not in (None, "") else None,

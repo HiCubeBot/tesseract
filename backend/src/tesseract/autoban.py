@@ -89,8 +89,11 @@ class AutoBan:
         self.hits: dict[str, deque[float]] = defaultdict(deque)
         self.clock = clock
 
-    def feed(self, db: Session, violations: list[tuple[str, str]]) -> list[Ban]:
-        """Zählt Treffer und legt Sperren an. Commit macht der Aufrufer."""
+    def feed(
+        self, db: Session, violations: list[tuple[str, str]], what: str = "WAF-Treffer"
+    ) -> list[Ban]:
+        """Zählt Treffer (WAF, Fehlanmeldungen) und legt Sperren an. Commit macht der
+        Aufrufer."""
         g = get_general(db)
         if not g["autoban_enabled"] or not violations:
             return []
@@ -109,7 +112,7 @@ class AutoBan:
             ban = Ban(
                 ip=ip,
                 expires_at=utcnow() + timedelta(hours=int(g["autoban_hours"])),
-                reason=f"{len(q)} WAF-Treffer in {g['autoban_window_minutes']} Min.",
+                reason=f"{len(q)} {what} in {g['autoban_window_minutes']} Min.",
                 hits=len(q),
                 host=host,
             )

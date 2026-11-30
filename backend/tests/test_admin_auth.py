@@ -207,9 +207,11 @@ def test_password_login_can_be_disabled_only_with_alternative(
 class Authenticator:
     """Erzeugt echte WebAuthn-Antworten (Attestation „none“, ECDSA P-256)."""
 
-    def __init__(self) -> None:
+    def __init__(self, synced: bool = False, cred_id: bytes | None = None) -> None:
         self.key = ec.generate_private_key(ec.SECP256R1())
-        self.cred_id = b"\x01\x02" + bytes(range(30))
+        self.cred_id = cred_id or b"\x01\x02" + bytes(range(30))
+        # synchronisierter Passkey: Flags BE (backup eligible) und BS (backed up)
+        self.flags = 0x18 if synced else 0
         self.count = 0
         self.user_handle = b""
 
@@ -225,7 +227,7 @@ class Authenticator:
         )
         auth_data = (
             hashlib.sha256(RP_ID.encode()).digest()
-            + bytes([0x45])
+            + bytes([0x45 | self.flags])
             + struct.pack(">I", 0)
             + bytes(16)
             + struct.pack(">H", len(self.cred_id))
@@ -249,7 +251,9 @@ class Authenticator:
     def get(self, options: dict, origin: str = ORIGIN) -> dict:
         self.count += 1
         auth_data = (
-            hashlib.sha256(RP_ID.encode()).digest() + bytes([0x05]) + struct.pack(">I", self.count)
+            hashlib.sha256(RP_ID.encode()).digest()
+            + bytes([0x05 | self.flags])
+            + struct.pack(">I", self.count)
         )
         cd = self._client_data("webauthn.get", options["challenge"], origin)
         sig = self.key.sign(auth_data + hashlib.sha256(cd).digest(), ec.ECDSA(hashes.SHA256()))

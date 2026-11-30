@@ -49,7 +49,9 @@ der sich ausgehend beim Controller meldet und die Config abholt – siehe
    Reine Middleware für Hosts: Tesseract erzeugt nur die Caddy-Direktive, Nutzer und
    Zwei-Faktor verwaltet Authelia. Die Tesseract-Oberfläche nutzt diese Middleware **nicht**
    und hat ihre eigene Anmeldung (optionales Admin-SSO per OIDC steht im Backlog).
-5. **Reverse Proxy** zum Ziel
+5. **Host-Anmeldung** (optional, pro Host) – eingebaute Anmeldung durch Tesseract
+   (`forward_auth` an den Controller), siehe [host-anmeldung.md](host-anmeldung.md).
+6. **Reverse Proxy** zum Ziel
 
 ## Sicherheitsmodell
 
@@ -108,6 +110,25 @@ der sich ausgehend beim Controller meldet und die Config abholt – siehe
   Proxys** (`trusted_proxies` am Server, z. B. Liste „Cloudflare“ aus der Vorlage).
 - Ändert sich eine Liste, werden alle Nodes neu übertragen; benutzte Listen lassen sich
   nicht löschen.
+- Seit 1.35 heißen die Listen „Netze“ (Tabelle `ip_lists`, Beschreibung = Notiz). „Interne
+  Netze“ baut darauf auf: einzelne Bereiche plus ausgewählte Netze. Netze nur für einen Host
+  stehen am Host (`hosts.networks`).
+
+## Sicherheit je nach Netz (1.35)
+
+- Pro Host optional Regeln in fester Reihenfolge (`host_net_rules`): Netze → Zugriff
+  (öffentlich / Zertifikat mit eigenen Freigaben / gesperrt), WAF-Modus und Paranoia-Level,
+  Host-Anmeldung, Authelia; `null` = wie Host.
+- Caddy: Im Host eine Subroute mit einer Route pro Regel (`client_ip`-Matcher, also hinter
+  vertrauenswürdigen Proxys die weitergereichte IP), darin die vollständige Kette des Hosts
+  mit den Abweichungen der Regel; die letzte Route ohne Matcher ist „Alle anderen“. „Nur
+  intern“ und robots.txt laufen davor, Bereiche gelten innerhalb jeder Regel weiter.
+- mTLS: Caddy entscheidet beim Handshake nach SNI, nicht nach IP. Hat ein Netz keine
+  Zertifikatspflicht, wird die TLS-Richtlinie `verify_if_given` und die Prüfung läuft pro
+  Anfrage (403). Den strengen Handshake-Abbruch gibt es nur, wenn kein Netz öffentlich ist.
+  Verlangt nur ein Netz ein Zertifikat, fragt Caddy auch beim öffentlichen Host danach.
+- Log: `log_append` mit `tesseract_net` = Name der Regel (ihre Netze), `*` = alle anderen;
+  in der Log-Ansicht als „Netz-Regel“, Suche `net:Heimnetz`.
 
 ## Authelia als Host-Middleware (Phase 3)
 
@@ -119,6 +140,17 @@ der sich ausgehend beim Controller meldet und die Config abholt – siehe
   an den Browser. Ist Authelia nicht erreichbar, bleibt der Host zu (502), ohne Adresse 503.
 - Reihenfolge: IP-Filter → Zertifikat → WAF → Authelia → Dienst.
 - Die Tesseract-Oberfläche nutzt Authelia nicht (Admin-SSO steht im Backlog).
+
+## Host-Anmeldung durch Tesseract (1.32)
+
+- Eingebaute Alternative zu Authelia: Caddy-`forward_auth` an den Controller
+  (`/api/hostauth/<id>/verify`), lokal direkt an `TESSERACT_CONTROLLER_UPSTREAM`, auf
+  Agent-Nodes über `https://<TESSERACT_DOMAIN>` (mit passendem Host-Header und SNI).
+- Anmeldeseite zentral unter der Controller-Domain (`/h/<id>`), zurück zum Host mit
+  Einmal-Code, den Caddy unter `/.tesseract/auth/callback` an den Controller weitergibt. Das
+  Cookie gehört so immer der Host-Domain.
+- Reihenfolge: … → Bot-Schutz → Authelia → Host-Anmeldung → Dienst. Details:
+  [host-anmeldung.md](host-anmeldung.md).
 
 ## Zertifikate per DNS-01 (Phase 3)
 

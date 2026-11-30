@@ -206,6 +206,22 @@ class Host(Base):
     ip_list_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
     # Login über Authelia vor dem Dienst (forward_auth)
     authelia: Mapped[bool] = mapped_column(default=False)
+    # Eigene Netze nur für diesen Host: [{"name", "entries", "note"}]
+    networks: Mapped[list[dict]] = mapped_column(JSON, default=list, server_default="[]")
+    # Sicherheit je nach Netz (Erweitert) – Regeln in host_net_rules
+    net_rules_enabled: Mapped[bool] = mapped_column(default=False, server_default="0")
+    # Eingebaute Host-Anmeldung durch Tesseract (forward_auth gegen den Controller, hostauth.py)
+    login: Mapped[bool] = mapped_column(default=False, server_default="0")
+    # gemeinsames Passwort des Hosts (argon2), gilt nur für diesen Host
+    login_password_hash: Mapped[str | None] = mapped_column(String(255))
+    login_password_changed_at: Mapped[datetime | None]
+    # Dauer einer Anmeldung in Stunden
+    login_hours: Mapped[int] = mapped_column(default=12, server_default="12")
+    # Passwort nötig? Zweiter Faktor der Person: "none" | "totp" | "passkey" | "any"
+    login_password_required: Mapped[bool] = mapped_column(default=True, server_default="1")
+    login_factor: Mapped[str] = mapped_column(String(16), default="none", server_default="none")
+    # Passkey: nur gerätegebundene Schlüssel (Hardware-Token), keine synchronisierten Passkeys
+    login_passkey_hardware: Mapped[bool] = mapped_column(default=False, server_default="0")
     # ACME-Prüfung: "http" (HTTP-01, Port 80) oder "dns" (DNS-01 über Cloudflare, auch Wildcards)
     tls_challenge: Mapped[str] = mapped_column(String(8), default="http")
     # Nur aus internen Netzen (LAN/VPN) erreichbar – alle anderen: Verbindung abbrechen
@@ -266,6 +282,9 @@ class Host(Base):
     grants: Mapped[list["HostGrant"]] = relationship(cascade="all, delete-orphan")
     areas: Mapped[list["HostArea"]] = relationship(
         cascade="all, delete-orphan", order_by="HostArea.position"
+    )
+    net_rules: Mapped[list["HostNetRule"]] = relationship(
+        cascade="all, delete-orphan", order_by="HostNetRule.position"
     )
 
 
@@ -372,12 +391,24 @@ class Person(Base):
     ldap_dn: Mapped[str | None] = mapped_column(String(1024), unique=True)
     # Zugriff auf Tesseract nur per Gerätezertifikat: none | read | own | admin (uiaccess.py)
     ui_role: Mapped[str] = mapped_column(String(8), default="none", server_default="none")
+    # TOTP für die Host-Anmeldung (hostauth.py): Geheimnis verschlüsselt (secretbox), beim
+    # Einrichten erst „pending“, letzter benutzter Zeitschritt gegen Wiederverwendung,
+    # Wiederherstellungscodes nur als SHA-256
+    totp_secret_enc: Mapped[str | None] = mapped_column(Text)
+    totp_pending_enc: Mapped[str | None] = mapped_column(Text)
+    totp_enabled_at: Mapped[datetime | None]
+    totp_last_step: Mapped[int | None]
+    totp_recovery: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
 
     groups: Mapped[list[Group]] = relationship(
         secondary="person_groups", back_populates="persons", order_by="Group.name"
     )
     devices: Mapped[list["Device"]] = relationship(
         back_populates="person", cascade="all, delete-orphan", order_by="Device.created_at"
+    )
+    # Passkeys/Hardware-Token für die Host-Anmeldung
+    passkeys: Mapped[list["PersonPasskey"]] = relationship(
+        cascade="all, delete-orphan", order_by="PersonPasskey.id"
     )
 
 
@@ -530,9 +561,120 @@ class HostArea(Base):
     # zusätzliche Regel-Ausnahmen nur für diesen Bereich
     waf_exclusions: Mapped[list[int]] = mapped_column(JSON, default=list)
     authelia: Mapped[bool | None]
+    # Host-Anmeldung: None = wie Host, False = z. B. für /api/* abschalten
+    login: Mapped[bool | None]
     ip_mode: Mapped[str | None] = mapped_column(String(16))
     ip_entries: Mapped[list[str]] = mapped_column(JSON, default=list)
     ip_list_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
+
+
+# ---------- Host-Anmeldung (hostauth.py) ----------
+
+
+class HostLoginSession(Base):
+    """Anmeldung an einem Host. Das Token steht nur im Cookie auf der Host-Domain."""
+
+    __tablename__ = "host_login_sessions"
+
+    # SHA-256 des Tokens
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    host_id: Mapped[int] = mapped_column(ForeignKey("hosts.id", ondelete="CASCADE"), index=True)
+    # angemeldete Person (TOTP/Passkey) – bei gemeinsamem Passwort leer
+    person_id: Mapped[int | None] = mapped_column(ForeignKey("persons.id", ondelete="CASCADE"))
+    method: Mapped[str] = mapped_column(String(32), default="password")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    expires_at: Mapped[datetime]
+    ip: Mapped[str | None] = mapped_column(String(64))
+    user_agent: Mapped[str | None] = mapped_column(String(255))
+
+
+class PersonPasskey(Base):
+    """Passkey bzw. Hardware-Token (WebAuthn) einer Person für die Host-Anmeldung.
+    Relying Party ist die Controller-Domain – wie bei den Passkeys der Admins."""
+
+    __tablename__ = "person_passkeys"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    person_id: Mapped[int] = mapped_column(ForeignKey("persons.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(64))
+    credential_id: Mapped[str] = mapped_column(String(1024), unique=True)
+    public_key: Mapped[bytes]
+    sign_count: Mapped[int] = mapped_column(default=0)
+    transports: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # "single_device" (gerätegebunden, z. B. YubiKey) oder "multi_device" (synchronisiert)
+    device_type: Mapped[str] = mapped_column(String(16), default="single_device")
+    # AAGUID des Authenticators (Hersteller/Modell, falls der Browser ihn verrät)
+    aaguid: Mapped[str] = mapped_column(String(36), default="")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    last_used_at: Mapped[datetime | None]
+
+
+class PersonSetupLink(Base):
+    """Link, mit dem eine Person TOTP (und Passkeys) für die Host-Anmeldung einrichtet."""
+
+    __tablename__ = "person_setup_links"
+
+    # SHA-256 des Tokens
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    person_id: Mapped[int] = mapped_column(ForeignKey("persons.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    expires_at: Mapped[datetime]
+    created_by: Mapped[str] = mapped_column(String(64), default="")
+
+
+class PersonLoginSession(Base):
+    """Anmeldung einer Person auf der Anmeldeseite (Controller-Domain) – damit gelten ihre
+    Faktoren (TOTP, Passkey) für weitere Hosts ohne neue Eingabe („Gerät merken“)."""
+
+    __tablename__ = "person_login_sessions"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    person_id: Mapped[int] = mapped_column(ForeignKey("persons.id", ondelete="CASCADE"))
+    # bestätigte Faktoren, z. B. ["totp"]
+    factors: Mapped[list[str]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    expires_at: Mapped[datetime]
+    ip: Mapped[str | None] = mapped_column(String(64))
+    user_agent: Mapped[str | None] = mapped_column(String(255))
+
+
+class HostLoginCode(Base):
+    """Einmal-Code von der Anmeldeseite (Controller-Domain) zurück zum Host – 60 s gültig."""
+
+    __tablename__ = "host_login_codes"
+
+    # SHA-256 des Codes
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    host_id: Mapped[int] = mapped_column(ForeignKey("hosts.id", ondelete="CASCADE"))
+    # SHA-256 des State-Cookies auf der Host-Domain (gegen Login-CSRF)
+    state_hash: Mapped[str] = mapped_column(String(64))
+    # Name, unter dem der Host aufgerufen wurde (bei Wildcards der konkrete)
+    hostname: Mapped[str] = mapped_column(String(253))
+    person_id: Mapped[int | None] = mapped_column(ForeignKey("persons.id", ondelete="CASCADE"))
+    method: Mapped[str] = mapped_column(String(32), default="password")
+    expires_at: Mapped[datetime]
+
+
+class HostNetRule(Base):
+    """Sicherheit je nach Netz: aus diesen Netzen gelten abweichende Einstellungen.
+    None = wie beim Host. Die erste passende Regel gewinnt."""
+
+    __tablename__ = "host_net_rules"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    host_id: Mapped[int] = mapped_column(ForeignKey("hosts.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(default=0)
+    # zentrale Netze (ip_lists) und eigene Netze des Hosts (Namen aus hosts.networks)
+    list_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
+    own_networks: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # Zugriff: None | "public" | "mtls" | "deny"
+    access: Mapped[str | None] = mapped_column(String(16))
+    grant_group_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
+    grant_person_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
+    waf_mode: Mapped[str | None] = mapped_column(String(16))
+    waf_paranoia: Mapped[int | None]
+    login: Mapped[bool | None]
+    authelia: Mapped[bool | None]
 
 
 # ---------- Phase 3: Auto-Sperre ----------
@@ -610,8 +752,10 @@ class LogEntry(Base):
     device_id: Mapped[int | None] = mapped_column(
         ForeignKey("devices.id", ondelete="SET NULL"), index=True
     )
-    # ok | waf | ip | ban | mtls | internal | websocket | authelia
+    # ok | waf | ip | ban | mtls | internal | websocket | authelia | bot | login
     reason: Mapped[str] = mapped_column(String(16), default="ok", index=True)
+    # greifende Netz-Regel (Sicherheit je nach Netz), "*" = alle anderen, leer = keine Regeln
+    net: Mapped[str | None] = mapped_column(String(64))
     # WAF: ausgelöste Regeln (auch im Modus „nur protokollieren“), Meldung, Anomalie-Score
     waf_rules: Mapped[list[int]] = mapped_column(JSON, default=list)
     waf_msg: Mapped[str | None] = mapped_column(String(255))

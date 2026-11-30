@@ -9,12 +9,12 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from tesseract import audit, pki
-from tesseract.db.models import Device, Group, Person
+from tesseract.db.models import Device, Group, Person, PersonSetupLink, utcnow
 from tesseract.deps import DB, AppSettings, Box, CurrentActor
 from tesseract.identity import (
     CAError,
@@ -113,6 +113,25 @@ class PersonOut(BaseModel):
     ldap: bool = False
     # Zugriff auf Tesseract per Gerätezertifikat: none | read | own | admin
     ui_role: str = "none"
+    # Host-Anmeldung: Passkeys, TOTP eingerichtet, verbleibende Wiederherstellungscodes,
+    # offener Link
+    passkeys: list["PersonPasskeyOut"] = Field(default_factory=list)
+    totp: bool = False
+    totp_since: datetime | None = None
+    recovery_left: int = 0
+    setup_link_expires_at: datetime | None = None
+
+
+class PersonPasskeyOut(BaseModel):
+    id: int
+    name: str
+    # "single_device" = gerätegebunden (Hardware-Token), "multi_device" = synchronisiert
+    device_type: str
+    created_at: datetime
+    last_used_at: datetime | None
+
+
+PersonOut.model_rebuild()
 
 
 class IssueIn(BaseModel):
@@ -176,6 +195,15 @@ def person_out(db: Session, p: Person) -> PersonOut:
         email=p.email,
         ldap=p.ldap_dn is not None,
         ui_role=p.ui_role or "none",
+        passkeys=[PersonPasskeyOut.model_validate(k, from_attributes=True) for k in p.passkeys],
+        totp=p.totp_secret_enc is not None,
+        totp_since=p.totp_enabled_at,
+        recovery_left=len(p.totp_recovery or []),
+        setup_link_expires_at=db.scalar(
+            select(func.max(PersonSetupLink.expires_at)).where(
+                PersonSetupLink.person_id == p.id, PersonSetupLink.expires_at > utcnow()
+            )
+        ),
     )
 
 

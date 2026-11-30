@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from tesseract.api import (
     access,
+    accounts,
     admin_auth,
     agent,
     audit,
@@ -15,6 +16,7 @@ from tesseract.api import (
     customcerts,
     devicecert,
     health,
+    hostauth,
     hosts,
     invites,
     iplists,
@@ -50,6 +52,9 @@ api_router.include_router(access.router)
 api_router.include_router(invites.admin)
 api_router.include_router(invites.public)
 api_router.include_router(renew.public)
+api_router.include_router(hostauth.public)
+api_router.include_router(accounts.admin)
+api_router.include_router(accounts.public)
 api_router.include_router(iplists.router)
 api_router.include_router(bans.router)
 api_router.include_router(certificates.router)

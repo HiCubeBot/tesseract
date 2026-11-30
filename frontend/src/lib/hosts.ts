@@ -42,6 +42,11 @@ export function emptyHost(nodeId = 0): HostInput {
     ip_entries: [],
     ip_list_ids: [],
     authelia: false,
+    login: false,
+    login_hours: 12,
+    login_password_required: true,
+    login_factor: 'none',
+    login_passkey_hardware: false,
     tls_challenge: 'http',
     internal: false,
     internal_no_cert: false,
@@ -58,6 +63,9 @@ export function emptyHost(nodeId = 0): HostInput {
     bot_exempt: [],
     custom_cert_id: null,
     areas: [],
+    networks: [],
+    net_rules_enabled: false,
+    net_rules: [],
     paths: [],
     grant_group_ids: [],
     grant_person_ids: [],
@@ -89,6 +97,11 @@ export function toInput(h: Host): HostInput {
     ip_entries: [...h.ip_entries],
     ip_list_ids: [...h.ip_list_ids],
     authelia: h.authelia,
+    login: h.login,
+    login_hours: h.login_hours,
+    login_password_required: h.login_password_required,
+    login_factor: h.login_factor,
+    login_passkey_hardware: h.login_passkey_hardware,
     tls_challenge: h.tls_challenge,
     internal: h.internal,
     internal_no_cert: h.internal_no_cert,
@@ -105,6 +118,9 @@ export function toInput(h: Host): HostInput {
     bot_exempt: [...h.bot_exempt],
     custom_cert_id: h.custom_cert_id,
     areas: h.areas.map(({ id: _id, ...a }) => structuredClone(a)),
+    networks: h.networks.map((n) => ({ ...n, entries: [...n.entries] })),
+    net_rules_enabled: h.net_rules_enabled,
+    net_rules: h.net_rules.map(({ id: _id, name: _name, ...r }) => JSON.parse(JSON.stringify(r))),
     paths: [...h.paths],
     grant_group_ids: h.grants.filter((g) => g.kind === 'group').map((g) => g.id),
     grant_person_ids: h.grants.filter((g) => g.kind === 'person').map((g) => g.id),
@@ -135,6 +151,7 @@ export function protectionLabel(h: Host): string {
   if (h.waf_mode === 'block') parts.push('WAF');
   if (h.waf_mode === 'detect') parts.push(t('WAF (Log)'));
   if (h.authelia) parts.push('Authelia');
+  if (h.login) parts.push(t('Anmeldung'));
   return parts.join(' · ') || '–';
 }
 

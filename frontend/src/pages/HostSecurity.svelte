@@ -8,6 +8,7 @@
   import ChipInput from '../lib/components/ChipInput.svelte';
   import Toggle from '../lib/components/Toggle.svelte';
   import AreaEditor from '../lib/components/AreaEditor.svelte';
+  import NetRuleEditor from '../lib/components/NetRuleEditor.svelte';
   import HostHeader from '../lib/components/HostHeader.svelte';
   import RobotsEditor from '../lib/components/RobotsEditor.svelte';
   import {
@@ -18,6 +19,7 @@
     type HostInput,
     type HostSaved,
     IP_MODES,
+    LOGIN_FACTORS,
     type IpList,
     type IpMode,
     type Person,
@@ -47,6 +49,10 @@
   let anubisUrl = $state('');
   let groups = $state<Group[]>([]);
   let persons = $state<Person[]>([]);
+  // Host-Anmeldung: neues Passwort (leer = unverändert), sichtbar nach „Erzeugen“
+  let newPassword = $state('');
+  let showPassword = $state(false);
+  const LOGIN_HOURS = [1, 12, 24, 168, 720];
 
   async function load() {
     try {
@@ -61,6 +67,8 @@
       autheliaUrl = general.authelia_url;
       anubisUrl = general.anubis_url;
       form = toInput(host);
+      newPassword = '';
+      showPassword = false;
       modeIndex = modes.indexOf(host.waf_mode);
       ipIndex = ipModes.indexOf(host.ip_mode);
       error = '';
@@ -85,7 +93,15 @@
     'ip_entries',
     'ip_list_ids',
     'authelia',
+    'login',
+    'login_hours',
+    'login_password_required',
+    'login_factor',
+    'login_passkey_hardware',
     'areas',
+    'networks',
+    'net_rules_enabled',
+    'net_rules',
     'robots',
     'robots_paths',
     'robots_sitemap',
@@ -95,8 +111,42 @@
     'bot_exempt'
   ] as const;
   const areasInvalid = $derived(!!form && form.areas.some((a) => !a.paths.length));
+  // Sicherheit je nach Netz: jedes eigene Netz mit Name und Bereich, jede Regel mit Netz
+  const netsInvalid = $derived(
+    !!form &&
+      (form.networks.some((n) => !n.name.trim() || !n.entries.length) ||
+        new Set(form.networks.map((n) => n.name.trim())).size !== form.networks.length ||
+        (form.net_rules_enabled && form.net_rules.some((r) => !r.list_ids.length && !r.own_networks.length)))
+  );
   const pick = (o: Record<string, unknown>) => JSON.stringify(KEYS.map((k) => o[k]));
-  const dirty = $derived(!!host && !!form && pick(form) !== pick(toInput(host)));
+  const dirty = $derived(!!host && !!form && (pick(form) !== pick(toInput(host)) || newPassword !== ''));
+  const loginUsed = $derived(!!form && (form.login || form.areas.some((a) => a.login)));
+  const passwordShort = $derived(newPassword !== '' && newPassword.length < 8);
+  const passwordMissing = $derived(
+    loginUsed && !!form?.login_password_required && !host?.login_password_set && !newPassword
+  );
+  // Anmeldeweg: gemeinsames Passwort und/oder ein Faktor der Person (TOTP, Passkey)
+  const loginFactorInvalid = $derived(!!form && loginUsed && !form.login_password_required && form.login_factor === 'none');
+  const usesPasskey = $derived(!!form && (form.login_factor === 'passkey' || form.login_factor === 'any'));
+  const loginSummary = $derived(
+    !form
+      ? ''
+      : [form.login_password_required ? t('Passwort') : '', form.login_factor !== 'none' ? LOGIN_FACTORS[form.login_factor] : '']
+          .filter(Boolean)
+          .join(' + ')
+  );
+
+  function hoursLabel(h: number): string {
+    if (h % 24 === 0) return h === 24 ? t('1 Tag') : t('{0} Tage', h / 24);
+    return h === 1 ? t('1 Stunde') : t('{0} Stunden', h);
+  }
+
+  function generatePassword() {
+    const alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    newPassword = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+    showPassword = true;
+  }
   const ipEmpty = $derived(!!form && form.ip_mode === 'allow' && !form.ip_entries.length && !form.ip_list_ids.length);
 
   function addRule() {
@@ -111,7 +161,11 @@
     if (!form || !host) return;
     saving = true;
     try {
-      const r = await api.put<HostSaved>(`/hosts/${host.id}`, { ...form, comment: 'Sicherheit' });
+      const r = await api.put<HostSaved>(`/hosts/${host.id}`, {
+        ...form,
+        login_password: newPassword || null,
+        comment: 'Sicherheit'
+      });
       reportApply(r.apply, r.host.domain, r.dns);
       await load();
     } catch (e) {
@@ -125,6 +179,11 @@
     host
       ? [
           { label: t('Intern'), on: host.internal, note: host.internal ? t('nur LAN/VPN') : t('aus') },
+          {
+            label: t('Netz-Regeln'),
+            on: form?.net_rules_enabled ?? host.net_rules_enabled,
+            note: (form?.net_rules_enabled ?? host.net_rules_enabled) ? t('{0} + alle anderen', (form?.net_rules ?? host.net_rules).length) : t('aus')
+          },
           { label: t('IP-Filter'), on: (form?.ip_mode ?? host.ip_mode) !== 'off', note: IP_MODES[form?.ip_mode ?? host.ip_mode] },
           {
             label: t('Zertifikat'),
@@ -138,6 +197,11 @@
             note: (form?.bot_protection ?? host.bot_protection) ? t('Anubis') : t('aus')
           },
           { label: t('Authelia'), on: form?.authelia ?? host.authelia, note: (form?.authelia ?? host.authelia) ? t('Login') : t('aus') },
+          {
+            label: t('Anmeldung'),
+            on: form?.login ?? host.login,
+            note: (form?.login ?? host.login) ? loginSummary : t('aus')
+          },
           { label: t('Dienst'), on: true, note: `${host.upstream_host}:${host.upstream_port}` }
         ]
       : []
@@ -245,7 +309,7 @@
         </div>
         {#if ipLists.length}
           <fieldset>
-            <legend>{t('IP-Listen')}</legend>
+            <legend>{t('Netze')}</legend>
             <div class="chips">
               {#each ipLists as l (l.id)}
                 <label class="chip" class:on={form.ip_list_ids.includes(l.id)}>
@@ -256,7 +320,7 @@
             </div>
           </fieldset>
         {/if}
-        <span class="muted small">{t('Listen verwaltest du unter')} <a href="#/settings-integrations">{t('Einstellungen › Integrationen')}</a>.</span>
+        <span class="muted small">{t('Netze verwaltest du unter')} <a href="#/settings-integrations">{t('Einstellungen › Integrationen')}</a>.</span>
         {#if ipEmpty}<p class="field-error">{t('„Nur erlauben“ braucht mindestens einen Eintrag.')}</p>{/if}
       {/if}
     </section>
@@ -308,12 +372,109 @@
       {/if}
     </section>
 
+    <section class="card" aria-labelledby="login-title">
+      <h2 id="login-title">{t('Host-Anmeldung')}</h2>
+      <Toggle
+        label={t('Anmeldung durch Tesseract')}
+        description={t('Vor dem Dienst fragt Tesseract nach einem Passwort und/oder einem Faktor der Person (TOTP, Passkey, Hardware-Token) – ohne Authelia und ohne Gerätezertifikat. Gut, um eine Seite schnell mit jemandem zu teilen.')}
+        bind:checked={form.login}
+      />
+      {#if loginUsed}
+        <div class="grid2">
+          <label class="check">
+            <input type="checkbox" bind:checked={form.login_password_required} />
+            {t('Gemeinsames Passwort verlangen')}
+          </label>
+          <label class="field">
+            {t('Faktor der Person')}
+            <select class="input" bind:value={form.login_factor}>
+              {#each Object.entries(LOGIN_FACTORS) as [k, v] (k)}<option value={k}>{v}</option>{/each}
+            </select>
+          </label>
+        </div>
+        {#if loginFactorInvalid}<p class="field-error">{t('Passwort oder einen Faktor der Person wählen.')}</p>{/if}
+        {#if form.login_factor !== 'none'}
+          <p class="muted small">
+            {t('TOTP und Passkeys gehören zur Person und gelten für alle Hosts. Anmelden dürfen die Personen, die für diesen Host freigegeben sind (Host › Zugriff, derzeit {0}); sie richten ihre Faktoren über einen Einrichtungslink unter Nutzer › Person ein. Wer sich einmal mit einem Faktor angemeldet hat, kommt auf diesem Gerät auch an anderen Hosts mit diesem Faktor ohne neue Eingabe weiter.', host.granted_persons)}
+          </p>
+          {#if !host.granted_persons}<p class="field-error">{t('Noch keine Person freigegeben – dann kann sich niemand anmelden.')}</p>{/if}
+          {#if !form.login_password_required && form.login_factor !== 'passkey'}
+            <p class="muted small">{t('Ohne Passwort reicht der Code allein. Besser zusätzlich ein Passwort verlangen.')}</p>
+          {/if}
+        {/if}
+        {#if usesPasskey}
+          <label class="check">
+            <input type="checkbox" bind:checked={form.login_passkey_hardware} />
+            {t('Nur Hardware-Token (gerätegebundene Schlüssel wie YubiKey, keine synchronisierten Passkeys)')}
+          </label>
+        {/if}
+        <div class="grid2">
+          {#if form.login_password_required}
+          <label class="field">
+            {host.login_password_set ? t('Neues Passwort (leer = unverändert)') : t('Passwort')}
+            <span class="pw-row">
+              <input
+                class="input mono"
+                type={showPassword ? 'text' : 'password'}
+                autocomplete="new-password"
+                minlength="8"
+                maxlength="256"
+                bind:value={newPassword}
+              />
+              <Button variant="secondary" size="sm" label={t('Erzeugen')} onClick={generatePassword} />
+            </span>
+          </label>
+          {/if}
+          <label class="field">
+            {t('Angemeldet bleiben')}
+            <select class="input" bind:value={form.login_hours}>
+              {#each LOGIN_HOURS as h (h)}<option value={h}>{hoursLabel(h)}</option>{/each}
+            </select>
+          </label>
+        </div>
+        {#if passwordShort}<p class="field-error">{t('Das Passwort braucht mindestens 8 Zeichen.')}</p>{/if}
+        {#if passwordMissing}<p class="field-error">{t('Für die Anmeldung ein Passwort festlegen.')}</p>{/if}
+        <p class="muted small">
+          {t('Das Passwort gilt nur für diesen Host und wird nur als Hash gespeichert. Ein neues Passwort beendet alle Anmeldungen. Nach 5 Fehlversuchen pro IP ist 15 Minuten Pause, Fehlversuche zählen für die Auto-Sperre.')}
+        </p>
+        {#if host.login}
+          <p class="muted small">
+            {t('Laufende Anmeldungen: {0}', host.login_sessions)} ·
+            {t('Abmelden über')} <code>https://{host.domain.replace('*.', 'name.')}/.tesseract/auth/logout</code>
+          </p>
+        {/if}
+      {/if}
+    </section>
+
     <section class="card" aria-labelledby="robots-title">
       <h2 id="robots-title">robots.txt</h2>
       <p class="muted small">
         {t('Caddy beantwortet')} <code>/robots.txt</code> {t('selbst – noch vor Zertifikat und WAF, der Dienst muss nichts dafür tun. Crawler müssen sich nicht daran halten; gegen hartnäckige Bots helfen WAF, IP-Filter und Zertifikat.')}
       </p>
       <RobotsEditor bind:value={form} {hostId} bind:invalid={robotsInvalid} />
+    </section>
+
+    <section class="card" aria-labelledby="nets-title">
+      <h2 id="nets-title">{t('Sicherheit je nach Netz')}</h2>
+      <Toggle
+        label={t('Je nach Netz unterschiedlich (Erweitert)')}
+        description={t('Z. B. aus dem Heimnetz ohne Zertifikat und WAF nur protokollierend, aus dem Gäste-VLAN nur mit Zertifikat, aus dem Internet mit Zertifikat und WAF blockierend. Maßgeblich ist die Client-IP (hinter vertrauenswürdigen Proxys die weitergereichte).')}
+        bind:checked={form.net_rules_enabled}
+      />
+      {#if form.net_rules_enabled}
+        <NetRuleEditor
+          bind:rules={form.net_rules}
+          bind:networks={form.networks}
+          lists={ipLists}
+          {groups}
+          {persons}
+          autheliaAvailable={!!autheliaUrl}
+          loginAvailable={form.login_password_required ? host.login_password_set || newPassword.length >= 8 : form.login_factor !== 'none'}
+        />
+        <p class="muted small">
+          {t('Ohne Zertifikatspflicht in einem Netz fragt Caddy beim Verbindungsaufbau nur noch nach einem Zertifikat und prüft es pro Anfrage („403“ statt Abbruch). Bereiche gelten in jeder Regel weiter. Im Log steht, welche Regel gegriffen hat.')}
+        </p>
+      {/if}
     </section>
 
     <section class="card" aria-labelledby="areas-title">
@@ -325,7 +486,11 @@
     </section>
 
     <div class="row sticky">
-      <Button label={saving ? t('Überträgt …') : t('Speichern & übertragen')} disabled={!dirty || saving || ipEmpty || areasInvalid || robotsInvalid} onClick={save} />
+      <Button
+        label={saving ? t('Überträgt …') : t('Speichern & übertragen')}
+        disabled={!dirty || saving || ipEmpty || areasInvalid || netsInvalid || robotsInvalid || passwordShort || passwordMissing || loginFactorInvalid}
+        onClick={save}
+      />
       <Button variant="secondary" label={t('Verwerfen')} disabled={!dirty || saving} onClick={load} />
       {#if dirty}<span class="muted small">{t('Ungespeicherte Änderungen')}</span>{/if}
     </div>
@@ -333,6 +498,15 @@
 </AppShell>
 
 <style>
+  .pw-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .pw-row .input {
+    flex: 1;
+    min-width: 0;
+  }
   h2 {
     margin: 0;
     font-size: 16px;

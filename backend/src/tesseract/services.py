@@ -7,7 +7,14 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from tesseract.caddy.client import CaddyClient, CaddyError
-from tesseract.caddy.config import AreaSpec, HostSpec, NodeSpec, build_config, config_hash
+from tesseract.caddy.config import (
+    AreaSpec,
+    HostSpec,
+    NetRuleSpec,
+    NodeSpec,
+    build_config,
+    config_hash,
+)
 from tesseract.config import Settings
 from tesseract.db.models import (
     Ban,
@@ -17,6 +24,7 @@ from tesseract.db.models import (
     Host,
     HostArea,
     HostGrant,
+    HostNetRule,
     HostPath,
     HostVersion,
     IpList,
@@ -49,6 +57,13 @@ SNAPSHOT_FIELDS = (
     "ip_entries",
     "ip_lists",
     "authelia",
+    "login",
+    "login_hours",
+    "login_password_required",
+    "login_factor",
+    "login_passkey_hardware",
+    # Zeitpunkt der letzten Passwortänderung (nie der Hash)
+    "login_password",
     "tls_challenge",
     "internal",
     "custom_cert",
@@ -70,6 +85,9 @@ SNAPSHOT_FIELDS = (
     "dns_type",
     "dns_target",
     "dns_proxied",
+    "networks",
+    "net_rules_enabled",
+    "net_rules",
 )
 
 GENERAL_DEFAULTS: dict[str, Any] = {
@@ -198,6 +216,7 @@ AREA_FIELDS = (
     "waf_mode",
     "waf_exclusions",
     "authelia",
+    "login",
     "ip_mode",
     "ip_entries",
 )
@@ -218,15 +237,52 @@ def area_snapshot(db: Session, area: HostArea) -> dict[str, Any]:
     return data
 
 
+NET_RULE_FIELDS = (
+    "own_networks",
+    "access",
+    "waf_mode",
+    "waf_paranoia",
+    "login",
+    "authelia",
+)
+
+
+def net_rule_snapshot(db: Session, rule: HostNetRule) -> dict[str, Any]:
+    data = {f: getattr(rule, f) for f in NET_RULE_FIELDS}
+    data["lists"] = _names(db, IpList, rule.list_ids or [])
+    data["grants"] = [
+        f"Gruppe {n}" for n in _names(db, Group, rule.grant_group_ids or [])
+    ] + _names(db, Person, rule.grant_person_ids or [])
+    return data
+
+
+def net_rule_name(db: Session, rule: HostNetRule) -> str:
+    """Anzeigename einer Netz-Regel (ihre Netze) – so steht sie auch im Zugriffs-Log."""
+    names = _names(db, IpList, rule.list_ids or []) + list(rule.own_networks or [])
+    return (", ".join(names) or "?")[:64]
+
+
 def snapshot(host: Host) -> dict[str, Any]:
-    special = {"node", "paths", "grants", "ip_lists", "areas", "custom_cert"}
+    special = {
+        "node",
+        "paths",
+        "grants",
+        "ip_lists",
+        "areas",
+        "custom_cert",
+        "login_password",
+        "net_rules",
+    }
     data = {f: getattr(host, f) for f in SNAPSHOT_FIELDS if f not in special}
+    changed = getattr(host, "login_password_changed_at", None)
+    data["login_password"] = changed.isoformat(timespec="seconds") if changed else None
     data["node"] = host.node.name
     data["paths"] = [p.path for p in host.paths]
     data["grants"] = grant_labels(host)
     session = Session.object_session(host)
     data["ip_lists"] = ip_list_names(session, list(host.ip_list_ids or [])) if session else []
     data["areas"] = [area_snapshot(session, a) for a in host.areas] if session else []
+    data["net_rules"] = [net_rule_snapshot(session, r) for r in host.net_rules] if session else []
     cert = session.get(CustomCert, host.custom_cert_id) if session and host.custom_cert_id else None
     data["custom_cert"] = cert.name if cert else None
     return {f: data[f] for f in SNAPSHOT_FIELDS}
@@ -267,6 +323,38 @@ def apply_snapshot(db: Session, host: Host, snap: dict[str, Any]) -> list[str]:
     missing: list[str] = []
     for f in SNAPSHOT_FIELDS:
         if f not in snap:
+            continue
+        if f == "login_password":
+            continue  # das Passwort bleibt, wie es ist (es steht nicht in der Version)
+        if f == "net_rules":
+            rules = []
+            for i, r in enumerate(snap["net_rules"]):
+                groups, persons = [], []
+                for label in r.get("grants", []):
+                    if label.startswith("Gruppe "):
+                        gid = db.scalar(select(Group.id).where(Group.name == label[7:]))
+                        groups += [gid] if gid else []
+                    else:
+                        pid = db.scalar(select(Person.id).where(Person.name == label))
+                        persons += [pid] if pid else []
+                lists = [
+                    lid
+                    for n in r.get("lists", [])
+                    if (lid := db.scalar(select(IpList.id).where(IpList.name == n)))
+                ]
+                missing += [
+                    f"Netz {n}" for n in r.get("lists", []) if n not in _names(db, IpList, lists)
+                ]
+                rules.append(
+                    HostNetRule(
+                        position=i,
+                        **{k: r.get(k) for k in NET_RULE_FIELDS},
+                        list_ids=lists,
+                        grant_group_ids=groups,
+                        grant_person_ids=persons,
+                    )
+                )
+            host.net_rules = rules
             continue
         if f == "node":
             node = db.scalar(select(Node).where(Node.name == snap["node"]))
@@ -414,6 +502,41 @@ def allowed_devices(db: Session, host: Host) -> list[Device]:
 # ---------- Caddy ----------
 
 
+def net_rule_specs(
+    db: Session, host: Host, controller: tuple[str, str] | None = None
+) -> list[NetRuleSpec]:
+    """Regeln „je nach Netz“ mit aufgelösten Netzen (zentral + eigene des Hosts)."""
+    if not host.net_rules_enabled:
+        return []
+    own = {n["name"]: n.get("entries", []) for n in host.networks or []}
+    out = []
+    for r in host.net_rules:
+        ranges = resolve_ranges(db, [], r.list_ids or [])
+        for name in r.own_networks or []:
+            ranges += own.get(name, [])
+        allowed = None
+        if r.access == "mtls" and (r.grant_group_ids or r.grant_person_ids):
+            devices = _active_devices_of(
+                db, persons_for(db, r.grant_group_ids or [], r.grant_person_ids or [])
+            )
+            allowed = tuple((d.fingerprint, d.cert_pem) for d in devices)
+            if controller:
+                allowed += (controller,)
+        out.append(
+            NetRuleSpec(
+                name=net_rule_name(db, r),
+                ranges=tuple(dict.fromkeys(ranges)),
+                access=r.access,
+                allowed=allowed,
+                waf_mode=r.waf_mode,
+                waf_paranoia=r.waf_paranoia,
+                login=r.login,
+                authelia=r.authelia,
+            )
+        )
+    return out
+
+
 def host_spec(
     host: Host | Any,
     host_id: int = 0,
@@ -425,6 +548,7 @@ def host_spec(
     controller: tuple[str, str] | None = None,
     robots: str | None = None,
     waf_exceptions: list[tuple[int, int, str, str]] | None = None,
+    net_rules: list[NetRuleSpec] | None = None,
 ) -> HostSpec:
     """`controller`: (Fingerabdruck, PEM) des Controller-Zertifikats, falls der Host es zulässt.
     `robots`: fertiger Inhalt der robots.txt (None = aus den Host-Feldern, ohne Einstellungen)."""
@@ -459,6 +583,7 @@ def host_spec(
         ip_mode=getattr(host, "ip_mode", "off"),
         ip_ranges=tuple(ip_ranges or ()),
         authelia=bool(getattr(host, "authelia", False)),
+        login=bool(getattr(host, "login", False)),
         tls_challenge=getattr(host, "tls_challenge", "http"),
         areas=tuple(areas or ()),
         internal=bool(getattr(host, "internal", False)),
@@ -467,6 +592,7 @@ def host_spec(
         if getattr(host, "internal_no_cert", False)
         else (),
         robots=robots,
+        net_rules=tuple(net_rules or ()),
     )
 
 
@@ -492,6 +618,7 @@ def area_specs(
                 waf_mode=a.waf_mode,
                 waf_exclusions=tuple(a.waf_exclusions or ()),
                 authelia=a.authelia,
+                login=a.login,
                 ip_mode=a.ip_mode,
                 ip_ranges=tuple(resolve_ranges(db, a.ip_entries or [], a.ip_list_ids or [])),
             )
@@ -570,6 +697,7 @@ def node_config(db: Session, node: Node, settings: Settings, bans: bool = True) 
                 allowed=allowed_devices(db, h),
                 ip_ranges=resolve_ranges(db, h.ip_entries or [], h.ip_list_ids or []),
                 areas=area_specs(db, h, ctl if h.allow_controller else None),
+                net_rules=net_rule_specs(db, h, ctl if h.allow_controller else None),
                 internal_networks=internal_nets,
                 controller=ctl if h.allow_controller else None,
                 robots=robots_body(h, general),
@@ -599,6 +727,15 @@ def node_config(db: Session, node: Node, settings: Settings, bans: bool = True) 
             resolve_ranges(db, general["trusted_proxies"], general["trusted_proxy_list_ids"])
         ),
         authelia_url=general["authelia_url"],
+        # Host-Anmeldung: lokal direkt zum Controller, Agent-Nodes über die Controller-Domain
+        hostauth_url=(
+            f"http://{settings.controller_upstream}"
+            if local and settings.controller_upstream
+            else f"https://{settings.controller_domain}"
+            if settings.controller_domain
+            else ""
+        ),
+        hostauth_host="" if local else settings.controller_domain,
         anubis_url=general["anubis_url"],
         bot_allow_agents=tuple(general["bot_allow_agents"] or ()),
         bot_skip_internal=bool(general["bot_skip_internal"]),

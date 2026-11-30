@@ -4,6 +4,88 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.35.0] – 2026-11-30
+
+### Hinzugefügt
+- **Netze und Sicherheit je nach Netz** ([#39](https://github.com/HiCubeBot/tesseract/issues/39)):
+  - Die IP-Listen heißen jetzt **Netze** und haben eine optionale Notiz (z. B. „VLAN 20,
+    Switch im Keller“); ein Netz kann mehrere Bereiche haben. Alle bisherigen Listen bleiben
+    erhalten, „Interne Netze“ und vertrauenswürdige Proxys nutzen sie weiter.
+  - **Eigene Netze pro Host** zusätzlich zu den zentralen.
+  - Host › Sicherheit › **Je nach Netz unterschiedlich (Erweitert)**, standardmäßig aus:
+    Regeln in fester Reihenfolge Netz → Zugriff (öffentlich, nur mit Zertifikat, gesperrt),
+    Freigaben, WAF-Modus und Paranoia-Level, Host-Anmeldung, Authelia – plus „Alle anderen“
+    mit den Einstellungen des Hosts. Die erste passende Regel gilt, Bereiche gelten weiter.
+  - Netze ohne Zertifikatspflicht: Caddy fragt beim Handshake nur noch nach dem Zertifikat
+    und prüft pro Anfrage.
+  - Die greifende Netz-Regel steht im Zugriffs-Log (auch Loki/VictoriaLogs) und ist mit
+    `net:` suchbar.
+
+### Upgrade
+- Datenbank-Migration `0036`.
+
+## [1.34.0] – 2026-11-30
+
+### Hinzugefügt
+- **Host-Anmeldung mit Passkey / Hardware-Token** ([#42](https://github.com/HiCubeBot/tesseract/issues/42)):
+  - WebAuthn-Schlüssel gehören zur Person, mehrere möglich (z. B. Haupt- und Ersatz-Token).
+    Registrieren über den Einrichtungslink („Sicherheitsschlüssel hinzufügen“ oder „Passkey
+    dieses Geräts“), entfernen durch die Person oder den Admin.
+  - Pro Host: gemeinsames Passwort an/aus und Faktor der Person – keiner, TOTP, Passkey oder
+    „TOTP oder Passkey“. Damit geht der Token als zweiter Faktor nach dem Passwort oder
+    passwortlos.
+  - Option „nur Hardware-Token“: Synchronisierte Passkeys zählen dann nicht (Flag „backup
+    eligible“).
+  - Gleiche WebAuthn-Grundlage wie die Admin-Passkeys; RP-ID ist die Controller-Domain. Weil
+    die Anmeldeseite dort läuft, gilt ein Passkey für Hosts unter allen Domains.
+  - Audit-Log für hinzugefügte und entfernte Schlüssel, Anmeldungen mit `passkey`/`passkey_hw`.
+
+### Upgrade
+- Datenbank-Migration `0035`.
+
+## [1.33.0] – 2026-11-30
+
+### Hinzugefügt
+- **Host-Anmeldung mit TOTP** ([#41](https://github.com/HiCubeBot/tesseract/issues/41)):
+  - TOTP gehört zur Person und gilt für alle Hosts. Einrichten über einen Einrichtungslink
+    (Nutzer › Person, 7 Tage, mit QR-Code): Die Person scannt den QR-Code mit ihrer
+    Authenticator-App und bekommt 10 Wiederherstellungscodes. Zurücksetzen durch den Admin.
+  - Pro Host wählbar: Passwort, Passwort + TOTP oder nur TOTP. Anmelden dürfen die für den
+    Host freigegebenen Personen (Name oder E-Mail + Code).
+  - Geheimnis verschlüsselt in der Datenbank, jeder Code nur einmal gültig, Bremse pro Person
+    (10 Fehlversuche in 15 Minuten) zusätzlich zur Bremse pro IP und Host.
+  - „Dieses Gerät 30 Tage merken“: weitere Hosts mit TOTP fragen auf diesem Gerät keinen Code
+    mehr; das Passwort eines Hosts gilt weiter nur für ihn.
+  - Der Dienst bekommt die Person als `Remote-User`/`Remote-Email`.
+  - Audit-Log mit Person, Wiederherstellungscodes und Änderungen an TOTP.
+
+### Upgrade
+- Datenbank-Migration `0034`. Der Einrichtungslink `/a/*` und `/api/account/*` sind auf der
+  Controller-Domain öffentlich.
+
+## [1.32.0] – 2026-11-30
+
+### Hinzugefügt
+- **Host-Anmeldung durch Tesseract** ([#40](https://github.com/HiCubeBot/tesseract/issues/40)):
+  Ein Host lässt sich mit einem gemeinsamen Passwort schützen – ohne Authelia und ohne
+  Gerätezertifikat (Host › Sicherheit › Host-Anmeldung).
+  - Caddy fragt per `forward_auth` beim Controller nach. Ohne Anmeldung geht es auf eine
+    schlichte Anmeldeseite unter der Controller-Domain (`/h/<id>`) und danach mit einem
+    Einmal-Code zurück zum Host. Agent-Nodes erreichen den Controller über `TESSERACT_DOMAIN`.
+  - Sitzungs-Cookie nur für die Host-Domain (`__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`),
+    Dauer 1 Stunde bis 30 Tage, Abmelden unter `/.tesseract/auth/logout`. Ein neues Passwort
+    beendet alle Anmeldungen.
+  - Gegen CSRF und Login-CSRF: Origin-Prüfung beim Anmelden, Einmal-Code an ein State-Cookie
+    des Browsers gebunden. Zurück geht es nur auf Pfade des Hosts (keine offene Weiterleitung).
+  - Bremse (5 Fehlversuche pro IP und Host in 15 Minuten), Fehlversuche zählen für die
+    Auto-Sperre, Audit-Log `host_login`/`host_login_failed`/`host_logout`.
+  - Pro Bereich ein- oder abschaltbar, z. B. `/api` ohne Anmeldung; neuer Log-Grund
+    „nicht angemeldet“.
+
+### Upgrade
+- Datenbank-Migration `0033` (läuft beim Start). Die Anmeldeseite `/h/*` und `/api/hostauth/*`
+  sind auf der Controller-Domain öffentlich, auch mit `TESSERACT_ADMIN_NETWORKS`.
+
 ## [1.31.1] – 2026-11-29
 
 ### Behoben

@@ -288,6 +288,7 @@
           <dt>{t('Client')}</dt>
           <dd><span class="mono">{d.ip}</span>{#if d.country} · {countryName(d.country)}{/if}</dd>
           {#if d.device}<dt>{t('Gerät')}</dt><dd>{d.device} · {d.person}</dd>{/if}
+          {#if d.net}<dt>{t('Netz-Regel')}</dt><dd>{d.net === '*' ? t('Alle anderen') : d.net}</dd>{/if}
           {#if d.user_agent}<dt>{t('Browser')}</dt><dd class="small">{d.user_agent}</dd>{/if}
           {#if d.proto}<dt>{t('Protokoll')}</dt><dd>{`HTTP/${d.proto}`}</dd>{/if}
           <dt>{t('Diese IP (24 h)')}</dt>
@@ -318,7 +319,7 @@
   </div>
 
   <p class="muted small">
-    {t('Suche:')} <span class="mono">{t('host:git status:403 status:5xx ip:198.51.100.7 ip:198.51.100.0/24 reason:waf rule:942100 node:pi method:POST device:iphone country:DE')}</span>
+    {t('Suche:')} <span class="mono">{t('host:git status:403 status:5xx ip:198.51.100.7 ip:198.51.100.0/24 reason:waf rule:942100 node:pi method:POST device:iphone country:DE net:Heimnetz')}</span>
     {t('und freier Text (Teil der Adresse).')} {#if !geoip}{t('Länder: TESSERACT_GEOIP_AUTO=dbip (automatisch) oder TESSERACT_GEOIP_DB setzen.')}{/if}
     {#if store !== 'local'}{t('Quelle: {0} (Einstellungen › Metriken).', store === 'loki' ? t('Loki') : t('VictoriaLogs'))}{/if}
     {#if sources.length}{t('Letzter Eintrag: {0}', sources.map((s) => `${s.node} ${formatAgo(s.last_entry_at)}`).join(' · '))}{/if}
