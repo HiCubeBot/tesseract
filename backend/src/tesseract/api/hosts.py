@@ -19,6 +19,7 @@ from tesseract.db.models import (
     Group,
     Host,
     HostArea,
+    HostNetRule,
     HostVersion,
     IpList,
     Node,
@@ -35,6 +36,7 @@ from tesseract.services import (
     get_general,
     granted_persons,
     host_spec,
+    net_rule_name,
     set_grants,
     set_paths,
     snapshot,
@@ -136,6 +138,56 @@ class AreaOut(AreaIn):
     id: int
 
 
+class HostNetworkIn(BaseModel):
+    """Eigenes Netz nur für diesen Host (mit Notiz)."""
+
+    name: str = Field(min_length=1, max_length=64)
+    entries: list[str] = Field(min_length=1, max_length=500)
+    note: str = Field("", max_length=255)
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("Name darf nicht leer sein")
+        return v
+
+    @field_validator("entries")
+    @classmethod
+    def _entries(cls, v: list[str]) -> list[str]:
+        out = normalize_networks(v)
+        if not out:
+            raise ValueError("Ein Netz braucht mindestens einen Bereich")
+        return out
+
+
+class NetRuleIn(BaseModel):
+    """Sicherheit je nach Netz: abweichende Einstellungen für diese Netze. None = wie Host."""
+
+    list_ids: list[int] = Field(default_factory=list, max_length=20)
+    own_networks: list[str] = Field(default_factory=list, max_length=20)
+    access: Literal["public", "mtls", "deny"] | None = None
+    grant_group_ids: list[int] = Field(default_factory=list)
+    grant_person_ids: list[int] = Field(default_factory=list)
+    waf_mode: Literal["off", "detect", "block"] | None = None
+    waf_paranoia: int | None = Field(None, ge=1, le=4)
+    login: bool | None = None
+    authelia: bool | None = None
+
+    @model_validator(mode="after")
+    def _needs_network(self) -> "NetRuleIn":
+        if not self.list_ids and not self.own_networks:
+            raise ValueError("Eine Netz-Regel braucht mindestens ein Netz")
+        return self
+
+
+class NetRuleOut(NetRuleIn):
+    id: int
+    # Anzeigename (Netze der Regel) – so steht sie auch im Zugriffs-Log
+    name: str = ""
+
+
 class HostIn(BaseModel):
     domain: str
     node_id: int
@@ -192,6 +244,10 @@ class HostIn(BaseModel):
     bot_exempt: list[str] = Field(default_factory=list, max_length=MAX_PATHS)
     custom_cert_id: int | None = None
     areas: list[AreaIn] = Field(default_factory=list, max_length=20)
+    # Eigene Netze und Sicherheit je nach Netz (Erweitert)
+    networks: list[HostNetworkIn] = Field(default_factory=list, max_length=50)
+    net_rules_enabled: bool = False
+    net_rules: list[NetRuleIn] = Field(default_factory=list, max_length=20)
     enabled: bool = True
     draft: bool = False
     # DNS-Eintrag bei Cloudflare: None = keiner, "cname" oder "address" (A/AAAA)
@@ -219,6 +275,17 @@ class HostIn(BaseModel):
     def _allow_needs_entries(self) -> "HostIn":
         if self.ip_mode == "allow" and not self.ip_entries and not self.ip_list_ids:
             raise ValueError("„Nur erlauben“ braucht mindestens eine IP, ein Netz oder eine Liste")
+        return self
+
+    @model_validator(mode="after")
+    def _networks(self) -> "HostIn":
+        names = [n.name for n in self.networks]
+        if len(set(names)) != len(names):
+            raise ValueError("Jedes eigene Netz braucht einen eigenen Namen")
+        for rule in self.net_rules:
+            for name in rule.own_networks:
+                if name not in names:
+                    raise ValueError(f"Netz-Regel: eigenes Netz „{name}“ gibt es nicht")
         return self
 
     @field_validator("robots_paths")
@@ -370,6 +437,9 @@ class HostOut(BaseModel):
     # Geteiltes Wildcard-Zertifikat, das diesen Host abdeckt (sonst None)
     wildcard_cert: str | None
     areas: list[AreaOut]
+    networks: list[HostNetworkIn] = Field(default_factory=list)
+    net_rules_enabled: bool = False
+    net_rules: list[NetRuleOut] = Field(default_factory=list)
     paths: list[str]
     grants: list[GrantRef]
     granted_persons: int
@@ -432,6 +502,8 @@ _COMPUTED = {
     "granted_persons",
     "allowed_devices",
     "areas",
+    "networks",
+    "net_rules",
     "wildcard_cert",
     "login_password_set",
     "login_sessions",
@@ -468,6 +540,21 @@ def _out(db: Session, host: Host) -> HostOut:
             for a in host.areas
         ],
         grants=grants,
+        networks=[HostNetworkIn.model_validate(n) for n in host.networks or []],
+        net_rules=[
+            NetRuleOut.model_validate(
+                {
+                    **{k: getattr(r, k) for k in NetRuleIn.model_fields},
+                    "id": r.id,
+                    "list_ids": r.list_ids or [],
+                    "own_networks": r.own_networks or [],
+                    "grant_group_ids": r.grant_group_ids or [],
+                    "grant_person_ids": r.grant_person_ids or [],
+                    "name": net_rule_name(db, r),
+                }
+            )
+            for r in host.net_rules
+        ],
         wildcard_cert=covering_wildcard(host.domain, get_general(db)["wildcard_certs"]),
         login_password_set=bool(host.login_password_hash),
         login_sessions=hostauth.active_sessions(db, host.id) if host.id else 0,
@@ -500,6 +587,24 @@ def _check_ip_lists(db: Session, body: HostIn) -> None:
     for i in body.ip_list_ids:
         if db.get(IpList, i) is None:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"IP-Liste {i} unbekannt")
+    for rule in body.net_rules:
+        for i in rule.list_ids:
+            if db.get(IpList, i) is None:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Netz {i} unbekannt")
+        for model, ids, what in (
+            (Group, rule.grant_group_ids, "Gruppe"),
+            (Person, rule.grant_person_ids, "Person"),
+        ):
+            for i in ids:
+                if db.get(model, i) is None:
+                    raise HTTPException(
+                        status.HTTP_422_UNPROCESSABLE_CONTENT, f"{what} {i} unbekannt"
+                    )
+        if body.net_rules_enabled and rule.authelia and not get_general(db)["authelia_url"]:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "Erst unter Einstellungen › Integrationen die Authelia-Adresse eintragen",
+            )
 
 
 def _check_grants(db: Session, body: HostIn) -> None:
@@ -553,7 +658,16 @@ def _check_grants(db: Session, body: HostIn) -> None:
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{what} {i} unbekannt")
 
 
-_RELATIONS = {"comment", "paths", "grant_group_ids", "grant_person_ids", "areas", "login_password"}
+_RELATIONS = {
+    "comment",
+    "paths",
+    "grant_group_ids",
+    "grant_person_ids",
+    "areas",
+    "login_password",
+    "networks",
+    "net_rules",
+}
 
 
 def _assign(host: Host, body: HostIn, defaults: dict[str, Any] | None = None) -> None:
@@ -570,10 +684,15 @@ def _assign(host: Host, body: HostIn, defaults: dict[str, Any] | None = None) ->
     set_paths(host, body.paths)
     set_grants(host, body.grant_group_ids, body.grant_person_ids)
     host.areas = [HostArea(position=i, **a.model_dump()) for i, a in enumerate(body.areas)]
+    host.networks = [n.model_dump() for n in body.networks]
+    host.net_rules = [
+        HostNetRule(position=i, **r.model_dump()) for i, r in enumerate(body.net_rules)
+    ]
     if body.login_password:
         host.login_password_hash = hash_password(body.login_password)
         host.login_password_changed_at = utcnow()
-    if body.login or any(a.login for a in body.areas):
+    rule_login = body.net_rules_enabled and any(r.login for r in body.net_rules)
+    if body.login or any(a.login for a in body.areas) or rule_login:
         if not body.login_password_required and body.login_factor == "none":
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -986,7 +1105,7 @@ def list_versions(host_id: int, db: DB, actor: CurrentActor) -> list[VersionOut]
 
 def _route_for(snap: dict[str, Any], host_id: int) -> dict[str, Any]:
     """Route eines alten Stands (ohne Geräteliste – die ändert sich laufend)."""
-    skip = {"node", "enabled", "draft", "grants", "ip_lists", "areas"}
+    skip = {"node", "enabled", "draft", "grants", "ip_lists", "areas", "networks", "net_rules"}
     fields = {k: snap[k] for k in snap if k not in skip}
     if fields.get("waf_mode") is None:
         fields.pop("waf_mode", None)

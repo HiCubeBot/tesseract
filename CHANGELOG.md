@@ -4,6 +4,26 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.35.0] – 2026-11-30
+
+### Hinzugefügt
+- **Netze und Sicherheit je nach Netz** ([#39](https://github.com/HiCubeBot/tesseract/issues/39)):
+  - Die IP-Listen heißen jetzt **Netze** und haben eine optionale Notiz (z. B. „VLAN 20,
+    Switch im Keller“); ein Netz kann mehrere Bereiche haben. Alle bisherigen Listen bleiben
+    erhalten, „Interne Netze“ und vertrauenswürdige Proxys nutzen sie weiter.
+  - **Eigene Netze pro Host** zusätzlich zu den zentralen.
+  - Host › Sicherheit › **Je nach Netz unterschiedlich (Erweitert)**, standardmäßig aus:
+    Regeln in fester Reihenfolge Netz → Zugriff (öffentlich, nur mit Zertifikat, gesperrt),
+    Freigaben, WAF-Modus und Paranoia-Level, Host-Anmeldung, Authelia – plus „Alle anderen“
+    mit den Einstellungen des Hosts. Die erste passende Regel gilt, Bereiche gelten weiter.
+  - Netze ohne Zertifikatspflicht: Caddy fragt beim Handshake nur noch nach dem Zertifikat
+    und prüft pro Anfrage.
+  - Die greifende Netz-Regel steht im Zugriffs-Log (auch Loki/VictoriaLogs) und ist mit
+    `net:` suchbar.
+
+### Upgrade
+- Datenbank-Migration `0036`.
+
 ## [1.34.0] – 2026-11-30
 
 ### Hinzugefügt

@@ -188,7 +188,7 @@
         {#if lists.length}
           <div class="row">
             {#each lists as l (l.id)}
-              <label class="check"><input type="checkbox" checked={cfg.metrics_list_ids.includes(l.id)} onchange={() => toggleList(l.id)} /> {t('Liste „{0}“', l.name)}</label>
+              <label class="check"><input type="checkbox" checked={cfg.metrics_list_ids.includes(l.id)} onchange={() => toggleList(l.id)} /> {t('Netz „{0}“', l.name)}</label>
             {/each}
           </div>
         {/if}

@@ -206,6 +206,10 @@ class Host(Base):
     ip_list_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
     # Login über Authelia vor dem Dienst (forward_auth)
     authelia: Mapped[bool] = mapped_column(default=False)
+    # Eigene Netze nur für diesen Host: [{"name", "entries", "note"}]
+    networks: Mapped[list[dict]] = mapped_column(JSON, default=list, server_default="[]")
+    # Sicherheit je nach Netz (Erweitert) – Regeln in host_net_rules
+    net_rules_enabled: Mapped[bool] = mapped_column(default=False, server_default="0")
     # Eingebaute Host-Anmeldung durch Tesseract (forward_auth gegen den Controller, hostauth.py)
     login: Mapped[bool] = mapped_column(default=False, server_default="0")
     # gemeinsames Passwort des Hosts (argon2), gilt nur für diesen Host
@@ -278,6 +282,9 @@ class Host(Base):
     grants: Mapped[list["HostGrant"]] = relationship(cascade="all, delete-orphan")
     areas: Mapped[list["HostArea"]] = relationship(
         cascade="all, delete-orphan", order_by="HostArea.position"
+    )
+    net_rules: Mapped[list["HostNetRule"]] = relationship(
+        cascade="all, delete-orphan", order_by="HostNetRule.position"
     )
 
 
@@ -648,6 +655,28 @@ class HostLoginCode(Base):
     expires_at: Mapped[datetime]
 
 
+class HostNetRule(Base):
+    """Sicherheit je nach Netz: aus diesen Netzen gelten abweichende Einstellungen.
+    None = wie beim Host. Die erste passende Regel gewinnt."""
+
+    __tablename__ = "host_net_rules"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    host_id: Mapped[int] = mapped_column(ForeignKey("hosts.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(default=0)
+    # zentrale Netze (ip_lists) und eigene Netze des Hosts (Namen aus hosts.networks)
+    list_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
+    own_networks: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # Zugriff: None | "public" | "mtls" | "deny"
+    access: Mapped[str | None] = mapped_column(String(16))
+    grant_group_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
+    grant_person_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
+    waf_mode: Mapped[str | None] = mapped_column(String(16))
+    waf_paranoia: Mapped[int | None]
+    login: Mapped[bool | None]
+    authelia: Mapped[bool | None]
+
+
 # ---------- Phase 3: Auto-Sperre ----------
 
 
@@ -725,6 +754,8 @@ class LogEntry(Base):
     )
     # ok | waf | ip | ban | mtls | internal | websocket | authelia | bot | login
     reason: Mapped[str] = mapped_column(String(16), default="ok", index=True)
+    # greifende Netz-Regel (Sicherheit je nach Netz), "*" = alle anderen, leer = keine Regeln
+    net: Mapped[str | None] = mapped_column(String(64))
     # WAF: ausgelöste Regeln (auch im Modus „nur protokollieren“), Meldung, Anomalie-Score
     waf_rules: Mapped[list[int]] = mapped_column(JSON, default=list)
     waf_msg: Mapped[str | None] = mapped_column(String(255))

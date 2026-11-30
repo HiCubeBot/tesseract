@@ -186,7 +186,7 @@
         <div class="chips">
           {#each ipLists as l (l.id)}
             <label class="chip" class:on={general.internal_list_ids.includes(l.id)}>
-              <input type="checkbox" value={l.id} bind:group={general.internal_list_ids} />{t('Liste „{0}“', l.name)}
+              <input type="checkbox" value={l.id} bind:group={general.internal_list_ids} />{t('Netz „{0}“', l.name)}
             </label>
           {/each}
         </div>
@@ -197,8 +197,8 @@
     <BansCard />
 
     <section class="card" aria-labelledby="lists-title">
-      <h2 id="lists-title">{t('IP-Listen')}</h2>
-      <p class="muted small">{t('Benannte Listen nutzt du im IP-Filter der Hosts und für vertrauenswürdige Proxys.')}</p>
+      <h2 id="lists-title">{t('Netze')}</h2>
+      <p class="muted small">{t('Benannte Netze mit Notiz, z. B. „Heimnetz“, „IoT“ oder „WireGuard“ – ein Netz kann mehrere Bereiche haben. Du nutzt sie im IP-Filter der Hosts, für vertrauenswürdige Proxys, interne Netze und „Sicherheit je nach Netz“. Netze nur für einen Host legst du am Host an.')}</p>
       <IpListEditor lists={ipLists} onChange={load} />
     </section>
 
@@ -214,11 +214,11 @@
       </div>
       {#if ipLists.length}
         <fieldset>
-          <legend>{t('IP-Listen')}</legend>
+          <legend>{t('Netze')}</legend>
           <div class="chips">
             {#each ipLists as l (l.id)}
               <label class="chip" class:on={general.trusted_proxy_list_ids.includes(l.id)}>
-                <input type="checkbox" value={l.id} bind:group={general.trusted_proxy_list_ids} />{t('Liste „{0}“', l.name)}
+                <input type="checkbox" value={l.id} bind:group={general.trusted_proxy_list_ids} />{t('Netz „{0}“', l.name)}
               </label>
             {/each}
           </div>

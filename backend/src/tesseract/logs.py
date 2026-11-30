@@ -283,6 +283,8 @@ def parse_access(line: str) -> dict[str, Any] | None:
         "encoding": _header(entry.get("resp_headers") or {}, "Content-Encoding")[:16] or None,
         "ip": ip,
         "reason": str(entry.get("tesseract_reason") or "ok")[:16],
+        # greifende Netz-Regel („Sicherheit je nach Netz“), "*" = alle anderen
+        "net": str(entry.get("tesseract_net") or "")[:64] or None,
         "user_agent": _header(req.get("headers") or {}, "User-Agent")[:255] or None,
         "client_serial": str(tls.get("client_serial") or ""),
     }
@@ -354,6 +356,7 @@ def ingest(
                 as_org=where["as_org"],
                 device_id=device.id if device else None,
                 reason=reason if reason in REASONS else "ok",
+                net=p["net"],
                 waf_rules=ev.rules if ev else [],
                 waf_msg=(ev.msgs[0] if ev and ev.msgs else None),
                 waf_score=ev.score if ev else None,
@@ -368,6 +371,7 @@ def ingest(
                     "node": node.name,
                     "host": p["host"],
                     "reason": reason if reason in REASONS else "ok",
+                    "net": p["net"],
                     "method": p["method"],
                     "uri": p["uri"],
                     "status": p["status"],
@@ -415,7 +419,18 @@ FILTERS = {
     "waf": ["waf"],
     "ip": ["ip", "ban", "internal"],
 }
-SEARCH_KEYS = ("host", "node", "status", "ip", "reason", "rule", "method", "device", "country")
+SEARCH_KEYS = (
+    "host",
+    "node",
+    "status",
+    "ip",
+    "reason",
+    "rule",
+    "method",
+    "device",
+    "country",
+    "net",
+)
 
 
 class QueryError(ValueError):
@@ -466,6 +481,9 @@ def apply_query(stmt: Select, q: str) -> Select:
                 stmt = stmt.where(LogEntry.ip == value)
         elif key == "reason":
             stmt = stmt.where(LogEntry.reason == value.lower())
+        elif key == "net":
+            # Netz-Regel („Sicherheit je nach Netz“): Name oder * für „alle anderen“
+            stmt = stmt.where(LogEntry.net == value)
         elif key == "rule":
             if not value.isdigit():
                 raise QueryError("rule: Regel-ID als Zahl")

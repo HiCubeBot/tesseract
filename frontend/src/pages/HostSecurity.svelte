@@ -8,6 +8,7 @@
   import ChipInput from '../lib/components/ChipInput.svelte';
   import Toggle from '../lib/components/Toggle.svelte';
   import AreaEditor from '../lib/components/AreaEditor.svelte';
+  import NetRuleEditor from '../lib/components/NetRuleEditor.svelte';
   import HostHeader from '../lib/components/HostHeader.svelte';
   import RobotsEditor from '../lib/components/RobotsEditor.svelte';
   import {
@@ -98,6 +99,9 @@
     'login_factor',
     'login_passkey_hardware',
     'areas',
+    'networks',
+    'net_rules_enabled',
+    'net_rules',
     'robots',
     'robots_paths',
     'robots_sitemap',
@@ -107,6 +111,13 @@
     'bot_exempt'
   ] as const;
   const areasInvalid = $derived(!!form && form.areas.some((a) => !a.paths.length));
+  // Sicherheit je nach Netz: jedes eigene Netz mit Name und Bereich, jede Regel mit Netz
+  const netsInvalid = $derived(
+    !!form &&
+      (form.networks.some((n) => !n.name.trim() || !n.entries.length) ||
+        new Set(form.networks.map((n) => n.name.trim())).size !== form.networks.length ||
+        (form.net_rules_enabled && form.net_rules.some((r) => !r.list_ids.length && !r.own_networks.length)))
+  );
   const pick = (o: Record<string, unknown>) => JSON.stringify(KEYS.map((k) => o[k]));
   const dirty = $derived(!!host && !!form && (pick(form) !== pick(toInput(host)) || newPassword !== ''));
   const loginUsed = $derived(!!form && (form.login || form.areas.some((a) => a.login)));
@@ -168,6 +179,11 @@
     host
       ? [
           { label: t('Intern'), on: host.internal, note: host.internal ? t('nur LAN/VPN') : t('aus') },
+          {
+            label: t('Netz-Regeln'),
+            on: form?.net_rules_enabled ?? host.net_rules_enabled,
+            note: (form?.net_rules_enabled ?? host.net_rules_enabled) ? t('{0} + alle anderen', (form?.net_rules ?? host.net_rules).length) : t('aus')
+          },
           { label: t('IP-Filter'), on: (form?.ip_mode ?? host.ip_mode) !== 'off', note: IP_MODES[form?.ip_mode ?? host.ip_mode] },
           {
             label: t('Zertifikat'),
@@ -293,7 +309,7 @@
         </div>
         {#if ipLists.length}
           <fieldset>
-            <legend>{t('IP-Listen')}</legend>
+            <legend>{t('Netze')}</legend>
             <div class="chips">
               {#each ipLists as l (l.id)}
                 <label class="chip" class:on={form.ip_list_ids.includes(l.id)}>
@@ -304,7 +320,7 @@
             </div>
           </fieldset>
         {/if}
-        <span class="muted small">{t('Listen verwaltest du unter')} <a href="#/settings-integrations">{t('Einstellungen › Integrationen')}</a>.</span>
+        <span class="muted small">{t('Netze verwaltest du unter')} <a href="#/settings-integrations">{t('Einstellungen › Integrationen')}</a>.</span>
         {#if ipEmpty}<p class="field-error">{t('„Nur erlauben“ braucht mindestens einen Eintrag.')}</p>{/if}
       {/if}
     </section>
@@ -438,6 +454,29 @@
       <RobotsEditor bind:value={form} {hostId} bind:invalid={robotsInvalid} />
     </section>
 
+    <section class="card" aria-labelledby="nets-title">
+      <h2 id="nets-title">{t('Sicherheit je nach Netz')}</h2>
+      <Toggle
+        label={t('Je nach Netz unterschiedlich (Erweitert)')}
+        description={t('Z. B. aus dem Heimnetz ohne Zertifikat und WAF nur protokollierend, aus dem Gäste-VLAN nur mit Zertifikat, aus dem Internet mit Zertifikat und WAF blockierend. Maßgeblich ist die Client-IP (hinter vertrauenswürdigen Proxys die weitergereichte).')}
+        bind:checked={form.net_rules_enabled}
+      />
+      {#if form.net_rules_enabled}
+        <NetRuleEditor
+          bind:rules={form.net_rules}
+          bind:networks={form.networks}
+          lists={ipLists}
+          {groups}
+          {persons}
+          autheliaAvailable={!!autheliaUrl}
+          loginAvailable={form.login_password_required ? host.login_password_set || newPassword.length >= 8 : form.login_factor !== 'none'}
+        />
+        <p class="muted small">
+          {t('Ohne Zertifikatspflicht in einem Netz fragt Caddy beim Verbindungsaufbau nur noch nach einem Zertifikat und prüft es pro Anfrage („403“ statt Abbruch). Bereiche gelten in jeder Regel weiter. Im Log steht, welche Regel gegriffen hat.')}
+        </p>
+      {/if}
+    </section>
+
     <section class="card" aria-labelledby="areas-title">
       <h2 id="areas-title">{t('Bereiche')}</h2>
       <p class="muted small">
@@ -449,7 +488,7 @@
     <div class="row sticky">
       <Button
         label={saving ? t('Überträgt …') : t('Speichern & übertragen')}
-        disabled={!dirty || saving || ipEmpty || areasInvalid || robotsInvalid || passwordShort || passwordMissing || loginFactorInvalid}
+        disabled={!dirty || saving || ipEmpty || areasInvalid || netsInvalid || robotsInvalid || passwordShort || passwordMissing || loginFactorInvalid}
         onClick={save}
       />
       <Button variant="secondary" label={t('Verwerfen')} disabled={!dirty || saving} onClick={load} />

@@ -81,6 +81,24 @@ class AreaSpec:
 
 
 @dataclass(frozen=True)
+class NetRuleSpec:
+    """Regel „je nach Netz“: aus diesen Netzen gelten abweichende Einstellungen.
+    None = wie beim Host. Die erste passende Regel gewinnt, sonst gilt der Host („Alle
+    anderen“)."""
+
+    name: str
+    ranges: tuple[str, ...]
+    # "public" | "mtls" | "deny"
+    access: str | None = None
+    # eigene Freigaben bei "mtls" (None = die des Hosts)
+    allowed: tuple[tuple[str, str], ...] | None = None
+    waf_mode: str | None = None
+    waf_paranoia: int | None = None
+    login: bool | None = None
+    authelia: bool | None = None
+
+
+@dataclass(frozen=True)
 class HostSpec:
     """Alles, was die Config für einen Host braucht (entkoppelt vom DB-Modell)."""
 
@@ -132,11 +150,16 @@ class HostSpec:
     custom_cert: int | None = None
     # robots.txt direkt von Caddy (leer = Anfrage geht an den Dienst)
     robots: str = ""
+    # Sicherheit je nach Netz (Erweitert): Regeln in fester Reihenfolge
+    net_rules: tuple[NetRuleSpec, ...] = ()
 
     @property
     def needs_client_auth(self) -> bool:
         return (
-            self.access == "mtls" or bool(self.paths) or any(a.access == "mtls" for a in self.areas)
+            self.access == "mtls"
+            or bool(self.paths)
+            or any(a.access == "mtls" for a in self.areas)
+            or any(r.access == "mtls" for r in self.net_rules)
         )
 
     @property
@@ -145,6 +168,9 @@ class HostSpec:
         seen = dict(self.allowed)
         for a in self.areas:
             for fp, pem in a.allowed or ():
+                seen.setdefault(fp, pem)
+        for r in self.net_rules:
+            for fp, pem in r.allowed or ():
                 seen.setdefault(fp, pem)
         return tuple(seen.items())
 
@@ -162,6 +188,8 @@ class HostSpec:
             and not any(a.access == "public" for a in self.areas)
             # aus internen Netzen ohne Zertifikat → Handshake muss ohne gehen
             and not self.cert_free_networks
+            # Netze ohne Zertifikatspflicht → Handshake muss ohne gehen, Prüfung pro Anfrage
+            and not any(r.access == "public" for r in self.net_rules)
         )
 
 
@@ -392,6 +420,8 @@ def path_patterns(paths: tuple[str, ...] | list[str]) -> list[str]:
 # Grund einer Ablehnung fürs Zugriffs-Log (Phase 5). Der Marker wird in build_config entweder
 # durch einen `log_append`-Handler ersetzt (Feld `tesseract_reason`) oder entfernt.
 REASON_KEY = "_tesseract_reason"
+# Name der greifenden Netz-Regel fürs Zugriffs-Log (Feld `tesseract_net`)
+NET_KEY = "_tesseract_net"
 ACCESS_LOGGER = "tesseract_access"
 
 
@@ -406,6 +436,13 @@ def _apply_reasons(node: Any, enabled: bool) -> None:
             if key == "handle" and isinstance(value, list):
                 out = []
                 for h in value:
+                    if isinstance(h, dict) and NET_KEY in h:
+                        net = h.pop(NET_KEY)
+                        if enabled:
+                            out.append(
+                                {"handler": "log_append", "key": "tesseract_net", "value": net}
+                            )
+                        continue
                     reason = h.pop(REASON_KEY, None) if isinstance(h, dict) else None
                     if reason and enabled:
                         out.append(
@@ -861,6 +898,67 @@ def area_spec(host: HostSpec, area: AreaSpec) -> HostSpec:
     return replace(host, **changes)
 
 
+def net_rule_spec(host: HostSpec, rule: NetRuleSpec) -> HostSpec:
+    """Host-Einstellungen mit den Abweichungen der Netz-Regel (Bereiche gelten weiter)."""
+    changes: dict = {"net_rules": ()}
+    if rule.access in ("public", "mtls"):
+        changes["access"] = rule.access
+        # die Regel entscheidet für das ganze Netz – keine Pfad-Ausnahmen, kein „intern ohne
+        # Zertifikat“
+        changes["paths"] = ()
+        changes["cert_free_networks"] = ()
+        if rule.allowed is not None:
+            changes["allowed"] = rule.allowed
+    if rule.waf_mode is not None:
+        changes["waf_mode"] = rule.waf_mode
+    if rule.waf_paranoia is not None:
+        changes["waf_paranoia"] = rule.waf_paranoia
+    if rule.login is not None:
+        changes["login"] = rule.login
+    if rule.authelia is not None:
+        changes["authelia"] = rule.authelia
+    return replace(host, **changes)
+
+
+def _net_rule_routes(
+    host: HostSpec,
+    authelia: JSON | None,
+    bot: BotContext | None,
+    login: LoginContext | None,
+) -> list[JSON]:
+    """Pro Regel eine Route mit `client_ip`-Matcher (echte Verbindungs-IP bzw. Client-IP
+    hinter vertrauenswürdigen Proxys) und eigener Kette; danach „Alle anderen“ (der Host)."""
+    routes: list[JSON] = []
+    for rule in host.net_rules:
+        if not rule.ranges:
+            continue
+        marker = {"handler": "vars", NET_KEY: rule.name}
+        if rule.access == "deny":
+            handle: list[JSON] = [
+                marker,
+                _tagged(
+                    {
+                        "handler": "static_response",
+                        "status_code": 403,
+                        "body": "Aus diesem Netz gesperrt",
+                    },
+                    "ip",
+                ),
+            ]
+        else:
+            handle = [marker, *host_handlers(net_rule_spec(host, rule), authelia, bot, login)]
+        routes.append(
+            {
+                "match": [{"client_ip": {"ranges": list(rule.ranges)}}],
+                "handle": handle,
+                "terminal": True,
+            }
+        )
+    rest = host_handlers(replace(host, net_rules=()), authelia, bot, login)
+    routes.append({"handle": [{"handler": "vars", NET_KEY: "*"}, *rest]})
+    return routes
+
+
 def host_handlers(
     host: HostSpec,
     authelia: JSON | None = None,
@@ -868,7 +966,10 @@ def host_handlers(
     login: LoginContext | None = None,
 ) -> list[JSON]:
     """Die Handler-Kette eines Hosts (ohne Host-Matcher):
-    IP-Filter → Zertifikat → WAF → Bot-Schutz → Authelia → Host-Anmeldung → Dienst."""
+    [Netz-Regel →] IP-Filter → Zertifikat → WAF → Bot-Schutz → Authelia → Host-Anmeldung →
+    Dienst."""
+    if host.net_rules:
+        return [{"handler": "subroute", "routes": _net_rule_routes(host, authelia, bot, login)}]
     routes: list[JSON] = []
     # Bereiche zuerst: eigene, vollständige Kette für ihre Pfade
     for area in host.areas:
@@ -1216,7 +1317,9 @@ def build_config(spec: NodeSpec) -> JSON:
         https_routes.append(host_route(host, authelia, nets, bot, login))
         # Geschützte Hosts nie unverschlüsselt ausliefern (über HTTP gibt es kein Zertifikat,
         # das Anmelde-Cookie gibt es nur über HTTPS)
-        needs_login = host.login or any(a.login for a in host.areas)
+        needs_login = (
+            host.login or any(a.login for a in host.areas) or any(r.login for r in host.net_rules)
+        )
         if host.force_https or host.needs_client_auth or host.internal or needs_login:
             redirect = _redirect_route(host.domain)
             if host.internal:

@@ -1,4 +1,6 @@
-"""Benannte IP-Listen (für IP-Filter und vertrauenswürdige Proxys)."""
+"""Netze (früher „IP-Listen“): benannte Bereiche mit Notiz – für IP-Filter, vertrauenswürdige
+Proxys, interne Netze und „Sicherheit je nach Netz“ der Hosts. Netze nur für einen Host
+stehen am Host selbst (`hosts.networks`)."""
 
 import ipaddress
 from datetime import datetime
@@ -63,6 +65,8 @@ def _used_by(db, lst: IpList) -> list[str]:
         h.domain
         for h in db.scalars(select(Host).order_by(Host.domain))
         if lst.id in (h.ip_list_ids or [])
+        or any(lst.id in (a.ip_list_ids or []) for a in h.areas)
+        or any(lst.id in (r.list_ids or []) for r in h.net_rules)
     ]
     g = get_general(db)
     if lst.id in g["trusted_proxy_list_ids"]:

@@ -151,6 +151,8 @@ Abmelden: `https://<host>/.tesseract/auth/logout`.
 
 - **Reihenfolge:** Nur intern → IP-Filter → Zertifikat → WAF → Bot-Schutz → Authelia →
   Host-Anmeldung → Dienst. Mit Zertifikatspflicht braucht man beides.
+- **Je nach Netz (1.35):** Mit „Sicherheit je nach Netz“ lässt sich die Anmeldung pro Netz
+  ein- oder abschalten, z. B. aus dem Heimnetz ohne Anmeldung, aus dem Internet mit.
 - **Bereiche:** Pro Bereich „wie Host“, „mit Anmeldung“ oder „ohne Anmeldung“ – z. B. `/api`
   ohne Anmeldung für Apps. Ein Bereich kann die Anmeldung auch nur für einzelne Pfade
   einschalten.

@@ -35,6 +35,8 @@ class LogOut(BaseModel):
     device: str | None
     person: str | None
     reason: str
+    # greifende Netz-Regel („Sicherheit je nach Netz“), "*" = alle anderen
+    net: str | None = None
     waf_rules: list[int]
     waf_msg: str | None
     waf_score: int | None
@@ -87,6 +89,7 @@ def _out(e: LogEntry, nodes: dict[int, str], devices: dict[int, Device]) -> LogO
         device=d.name if d else None,
         person=d.person.name if d else None,
         reason=e.reason,
+        net=e.net,
         waf_rules=list(e.waf_rules or []),
         waf_msg=e.waf_msg,
         waf_score=e.waf_score,

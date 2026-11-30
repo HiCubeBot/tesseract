@@ -194,6 +194,10 @@ export interface Host {
   custom_cert_id: number | null;
   wildcard_cert: string | null;
   areas: (AreaInput & { id: number })[];
+  /** eigene Netze und Sicherheit je nach Netz (Erweitert) */
+  networks: HostNetwork[];
+  net_rules_enabled: boolean;
+  net_rules: (NetRuleInput & { id: number; name: string })[];
   paths: string[];
   grants: GrantRef[];
   granted_persons: number;
@@ -218,6 +222,28 @@ export interface Host {
 }
 
 export type WafMode = 'off' | 'detect' | 'block';
+
+/** Netz nur für einen Host */
+export interface HostNetwork {
+  name: string;
+  entries: string[];
+  note: string;
+}
+
+/** Sicherheit je nach Netz: null = wie beim Host */
+export interface NetRuleInput {
+  /** zentrale Netze */
+  list_ids: number[];
+  /** eigene Netze des Hosts (Namen) */
+  own_networks: string[];
+  access: 'public' | 'mtls' | 'deny' | null;
+  grant_group_ids: number[];
+  grant_person_ids: number[];
+  waf_mode: WafMode | null;
+  waf_paranoia: number | null;
+  login: boolean | null;
+  authelia: boolean | null;
+}
 export type LoginFactor = 'none' | 'totp' | 'passkey' | 'any';
 export const LOGIN_FACTORS: Record<LoginFactor, string> = {
   none: t('keiner'),
@@ -306,9 +332,11 @@ export const IP_MODES: Record<IpMode, string> = {
   allow: t('Nur erlauben')
 };
 
+/** Zentrales Netz (früher „IP-Liste“): Name, Bereiche, Notiz (Feld description) */
 export interface IpList {
   id: number;
   name: string;
+  /** Notiz, z. B. „VLAN 20, Switch im Keller“ */
   description: string;
   entries: string[];
   used_by: string[];
@@ -386,8 +414,10 @@ export type HostInput = Omit<
   | 'waf_mode'
   | 'waf_paranoia'
   | 'areas'
+  | 'net_rules'
   | 'robots'
 > & {
+  net_rules: NetRuleInput[];
   /** null = Standard aus den Einstellungen (nur beim Anlegen) */
   robots: RobotsMode | null;
   /** neues gemeinsames Passwort der Host-Anmeldung; leer = unverändert */
@@ -675,7 +705,10 @@ export const FIELD_LABELS: Record<string, string> = {
   waf_exclusions: t('Regel-Ausnahmen'),
   ip_mode: t('IP-Filter'),
   ip_entries: 'IPs/Netze',
-  ip_lists: t('IP-Listen'),
+  ip_lists: t('Netze'),
+  networks: t('Eigene Netze'),
+  net_rules_enabled: t('Sicherheit je nach Netz'),
+  net_rules: t('Netz-Regeln'),
   authelia: t('Login über Authelia'),
   login: t('Host-Anmeldung'),
   login_hours: t('Dauer der Anmeldung (Stunden)'),
@@ -1002,6 +1035,8 @@ export interface LogEntry {
   device: string | null;
   person: string | null;
   reason: LogReason;
+  /** greifende Netz-Regel („Sicherheit je nach Netz“), "*" = alle anderen */
+  net?: string | null;
   waf_rules: number[];
   waf_msg: string | null;
   waf_score: number | null;

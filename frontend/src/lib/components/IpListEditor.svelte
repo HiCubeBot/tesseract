@@ -35,7 +35,7 @@
       const body = { name, description, entries };
       if (editId === 'new') await api.post('/ip-lists', body);
       else await api.put(`/ip-lists/${editId}`, body);
-      toasts.show('ok', t('Liste „{0}“ gespeichert.', name));
+      toasts.show('ok', t('Netz „{0}“ gespeichert.', name));
       editId = null;
       onChange();
     } catch (err) {
@@ -46,7 +46,7 @@
   }
 
   async function remove(l: IpList) {
-    if (!confirm(t('Liste „{0}“ löschen?', l.name))) return;
+    if (!confirm(t('Netz „{0}“ löschen?', l.name))) return;
     try {
       await api.del(`/ip-lists/${l.id}`);
       onChange();
@@ -62,7 +62,7 @@
       <span class="stack">
         <strong>{l.name}</strong>
         <span class="muted small">
-          {t('{0} Einträge{1} {2}', l.entries.length, l.description ? ` · ${l.description}` : '', l.used_by.length ? t(' · genutzt von {0}', l.used_by.join(', ')) : '')}
+          {t('{0} Bereiche{1} {2}', l.entries.length, l.description ? ` · ${l.description}` : '', l.used_by.length ? t(' · genutzt von {0}', l.used_by.join(', ')) : '')}
         </span>
       </span>
       <span class="spacer"></span>
@@ -70,7 +70,7 @@
       <Button variant="ghost" size="sm" label={t('Löschen')} disabled={l.used_by.length > 0} onClick={() => remove(l)} />
     </li>
   {:else}
-    <li class="muted small">{t('Noch keine Listen.')}</li>
+    <li class="muted small">{t('Noch keine Netze.')}</li>
   {/each}
 </ul>
 
@@ -78,11 +78,11 @@
   <form class="card editor" onsubmit={save}>
     <div class="grid">
       <label class="field">{t('Name')}<input class="input" required maxlength="64" bind:value={name} /></label>
-      <label class="field">{t('Beschreibung')}<input class="input" maxlength="255" bind:value={description} /></label>
+      <label class="field">{t('Notiz (optional)')}<input class="input" maxlength="255" placeholder={t('z. B. VLAN 20, Switch im Keller')} bind:value={description} /></label>
     </div>
     <div class="field">
-      {t('Einträge (IP oder Netz)')}
-      <ChipInput bind:values={entries} label={t('Eintrag hinzufügen')} placeholder="198.51.100.0/24" />
+      {t('Bereiche (IP oder Netz)')}
+      <ChipInput bind:values={entries} label={t('Bereich hinzufügen')} placeholder="198.51.100.0/24" />
     </div>
     {#if error}<p class="field-error" role="alert">{error}</p>{/if}
     <div class="row">
@@ -92,7 +92,7 @@
   </form>
 {:else}
   <div class="row">
-    <Button variant="secondary" size="sm" icon="plus" label={t('Neue Liste')} onClick={() => open(null)} />
+    <Button variant="secondary" size="sm" icon="plus" label={t('Neues Netz')} onClick={() => open(null)} />
     {#if !lists.some((l) => l.name === 'Cloudflare')}
       <Button variant="ghost" size="sm" label={t('Vorlage: Cloudflare')} onClick={() => open(null, 'cloudflare')} />
     {/if}
