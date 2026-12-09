@@ -92,9 +92,14 @@ def geo(
     node: str = "",
     which: Literal["all", "denied", "allowed"] = "all",
     country: Annotated[str, Query(pattern=r"^([A-Za-z]{2})?$")] = "",
+    host: Annotated[str, Query(max_length=255)] = "",
+    city: Annotated[str, Query(max_length=64)] = "",
+    asn: Annotated[int | None, Query(ge=0, le=4_294_967_295)] = None,
 ) -> dict[str, Any]:
-    """Herkunft für die Karte: Länder, Städte (mit Stadt-Datenbank), Netzbetreiber (mit ASN).
-    Mit `country` (ISO-Code) nur Städte und Netzbetreiber dieses Landes plus Zusammenfassung."""
+    """Herkunft für die Karte: Länder, Städte (mit Stadt-Datenbank), Netzbetreiber (mit ASN),
+    je mit Anteil der Abgelehnten; wahlweise nur für einen Host.
+    Mit `country` (ISO-Code) nur Städte und Netzbetreiber dieses Landes plus Zusammenfassung,
+    mit `city` bzw. `asn` zusätzlich die häufigsten Adressen dieser Stadt bzw. dieses Netzes."""
     from tesseract.geoip import status as geoip_status
 
     data = _run(
@@ -104,6 +109,9 @@ def geo(
         node or None,
         which,
         country.upper() or None,
+        host.strip().lower() or None,
+        city.strip() or None,
+        asn,
     )
     g = request.app.state.logs.geo
     return {

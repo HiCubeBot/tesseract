@@ -224,14 +224,14 @@
         <div class="row">
           <h2>{t('Herkunft')}</h2>
           <span class="spacer"></span>
-          <a class="small" href="#/stats-map">{t('Karte öffnen')}</a>
+          <a class="small" href={`#/stats-map?host=${encodeURIComponent(d.host)}`}>{t('Karte öffnen')}</a>
         </div>
         {#if d.countries.length}
           <ul class="bars">
             {#each d.countries as c (c.country)}
               <li>
                 <div class="bar-top">
-                  <a class="plain-link" href={`#/stats-map?country=${c.country}`}>{countryName(c.country)}</a>
+                  <a class="plain-link" href={`#/stats-map?country=${c.country}&host=${encodeURIComponent(d.host)}`}>{countryName(c.country)}</a>
                   <span class="val">
                     {#if c.denied}<span class="warn-text">{t('{0} abgelehnt', fmt(c.denied))}</span>{/if}
                     {fmt(c.count)}

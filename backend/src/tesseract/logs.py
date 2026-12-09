@@ -490,6 +490,8 @@ SEARCH_KEYS = (
     "device",
     "country",
     "net",
+    "city",
+    "asn",
 )
 
 
@@ -560,6 +562,13 @@ def apply_query(stmt: Select, q: str) -> Select:
             stmt = stmt.where(LogEntry.method == value.upper())
         elif key == "country":
             stmt = stmt.where(LogEntry.country == value.upper())
+        elif key == "city":
+            stmt = stmt.where(LogEntry.city == value)
+        elif key == "asn":
+            num = value.upper().removeprefix("AS")
+            if not num.isdigit():
+                raise QueryError("asn: Nummer, z. B. AS3320")
+            stmt = stmt.where(LogEntry.asn == int(num))
         elif key == "device":
             ids = select(Device.id).where(Device.name.ilike(f"%{value}%"))
             stmt = stmt.where(LogEntry.device_id.in_(ids))

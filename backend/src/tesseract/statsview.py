@@ -462,13 +462,24 @@ def records(db: Session) -> dict[str, Any]:
 
 
 def geo(
-    store, range_: str, node: str | None, which: str = "all", country: str | None = None
+    store,
+    range_: str,
+    node: str | None,
+    which: str = "all",
+    country: str | None = None,
+    host: str | None = None,
+    city: str | None = None,
+    asn: int | None = None,
 ) -> dict[str, Any]:
-    """Herkunft für die Karte. Mit `country`: Städte und Netzbetreiber nur dieses Landes und
-    eine Zusammenfassung (Anfragen, abgelehnt, häufigste Hosts)."""
+    """Herkunft für die Karte, je Land und Stadt mit Anteil der Abgelehnten.
+
+    Mit `country`: Städte und Netzbetreiber nur dieses Landes und eine Zusammenfassung
+    (Anfragen, abgelehnt, häufigste Hosts). Mit `city` (zusammen mit `country`) oder `asn`:
+    Zusammenfassung dieser Stadt bzw. dieses Netzbetreibers mit den häufigsten Adressen
+    (`focus`) – für den Sprung in die Logs und zum Sperren."""
     start, end, _, _ = _window(range_)
     chosen = country
-    sel = _base(node)
+    sel = _base(node, host)
     if chosen:
         sel = _with(sel, Cond("country", "eq", chosen))
     if which == "denied":
@@ -476,47 +487,94 @@ def geo(
     elif which == "allowed":
         sel = _with(sel, Cond("reason", "eq", "ok"))
     countries: Counter[str] = Counter()
+    countries_denied: Counter[str] = Counter()
     unknown = 0
     cities: Counter[tuple] = Counter()
-    for (country, city, lat, lon), _, n in store.count(
-        sel, start, end, ["country", "city", "lat", "lon"]
+    cities_denied: Counter[tuple] = Counter()
+    for (country_, city_, lat, lon, reason), _, n in store.count(
+        sel, start, end, ["country", "city", "lat", "lon", "reason"]
     ):
         n = int(n)
-        if not country:
+        if not country_:
             unknown += n
             continue
-        countries[country] += n
-        if city and lat not in (None, "") and lon not in (None, ""):
-            cities[(country, city, round(float(lat), 2), round(float(lon), 2))] += n
+        bad = reason not in (None, "", "ok")
+        countries[country_] += n
+        if bad:
+            countries_denied[country_] += n
+        if city_ and lat not in (None, "") and lon not in (None, ""):
+            key = (country_, city_, round(float(lat), 2), round(float(lon), 2))
+            cities[key] += n
+            if bad:
+                cities_denied[key] += n
     asns: Counter[tuple] = Counter()
-    for (asn, org), _, n in store.count(sel, start, end, ["asn", "as_org"]):
-        if asn not in (None, "", "0"):
-            asns[(int(float(asn)), org or "")] += int(n)
+    for (asn_, org), _, n in store.count(sel, start, end, ["asn", "as_org"]):
+        if asn_ not in (None, "", "0"):
+            asns[(int(float(asn_)), org or "")] += int(n)
     selected = None
     if chosen:
-        base = _base(node)
+        base = _base(node, host)
         base.add("country", "eq", chosen)
-        hosts: Counter[str] = Counter()
-        denied_n = 0
-        for (h, reason), _, n in store.count(base, start, end, ["host", "reason"]):
-            hosts[h or "-"] += int(n)
-            if reason != "ok":
-                denied_n += int(n)
-        selected = {
-            "country": chosen,
-            "requests": sum(hosts.values()),
-            "denied": denied_n,
-            "hosts": [{"host": h, "count": n} for h, n in hosts.most_common(5)],
+        selected = {"country": chosen, **_summary(store, base, start, end)}
+    focus = None
+    if asn is not None or (city and chosen):
+        base = _base(node, host)
+        if asn is not None:
+            base.add("asn", "eq", asn)
+        else:
+            base.add("country", "eq", chosen).add("city", "eq", city)
+        ips: Counter[str] = Counter()
+        ips_denied: Counter[str] = Counter()
+        for (ip, reason), _, n in store.count(base, start, end, ["ip", "reason"]):
+            if not ip:
+                continue
+            ips[ip] += int(n)
+            if reason not in (None, "", "ok"):
+                ips_denied[ip] += int(n)
+        focus = {
+            "asn": asn,
+            "city": city if asn is None else None,
+            "country": chosen if asn is None else None,
+            **_summary(store, base, start, end),
+            "ips": [
+                {"ip": ip, "count": n, "denied": ips_denied[ip]} for ip, n in ips.most_common(20)
+            ],
         }
     return {
         "since": start,
         "which": which,
-        "countries": [{"country": c, "count": n} for c, n in countries.most_common(200)],
+        "countries": [
+            {"country": c, "count": n, "denied": countries_denied[c]}
+            for c, n in countries.most_common(250)
+        ],
         "cities": [
-            {"country": c, "city": ci, "lat": la, "lon": lo, "count": n}
+            {
+                "country": c,
+                "city": ci,
+                "lat": la,
+                "lon": lo,
+                "count": n,
+                "denied": cities_denied[(c, ci, la, lo)],
+            }
             for (c, ci, la, lo), n in cities.most_common(500)
         ],
         "asns": [{"asn": a, "org": o, "count": n} for (a, o), n in asns.most_common(50)],
         "unknown": unknown,
         "selected": selected,
+        "focus": focus,
+    }
+
+
+def _summary(store, base, start, end) -> dict[str, Any]:
+    """Anfragen, davon abgelehnt, und die häufigsten Hosts."""
+    hosts: Counter[str] = Counter()
+    denied_n = 0
+    for (h, reason), _, n in store.count(base, start, end, ["host", "reason"]):
+        hosts[h or "-"] += int(n)
+        if reason not in (None, "", "ok"):
+            denied_n += int(n)
+    return {
+        "requests": sum(hosts.values()),
+        "denied": denied_n,
+        "hosts": [{"host": h, "count": n} for h, n in hosts.most_common(5)],
     }

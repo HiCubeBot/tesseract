@@ -4,6 +4,22 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.37.0] – 2026-12-09
+
+### Hinzugefügt
+- **Karte überarbeitet** ([#50](https://github.com/HiCubeBot/tesseract/issues/50)):
+  - Ab Zoom 3 lädt die Karte genauere Grenzen (Natural Earth 50m) nach – kleine Länder wie
+    Luxemburg, Malta oder Singapur sind sichtbar und anklickbar, Punkte ebenfalls.
+  - **Länder eingefärbt** nach Anzahl (logarithmisch, mit Legende); Darstellung Punkte,
+    Länder oder beides.
+  - Bei „Alle“ zeigt ein **roter Ring** den Anteil der Abgelehnten je Punkt.
+  - **Filter nach Host**; Host › Statistik verlinkt direkt auf die Karte des Hosts.
+  - **Stadt oder Netzbetreiber anklicken:** Anfragen, Abgelehnte und die häufigsten Adressen,
+    je mit Link zu den Logs und „Sperren“ (die IP oder ihr /24 bzw. /64, 24 Stunden).
+  - Neue Suchbegriffe in den Logs: `city:Karlsruhe`, `asn:AS3320`.
+  - Vollbild, Bedienung per Tastatur (Pfeile, +/−, 0, Esc), Tabelle als barrierefreie
+    Alternative, besserer Kontrast im dunklen Design, kompakte Bedienelemente auf dem Handy.
+
 ## [1.36.0] – 2026-12-09
 
 ### Hinzugefügt
