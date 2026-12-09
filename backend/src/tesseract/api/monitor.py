@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi import status as http
 from sqlalchemy import func, select
 
+from tesseract import maintenance as maint
 from tesseract import monitor
 from tesseract.db.models import Host, Incident, Node, StatsDaily, utcnow
 from tesseract.deps import DB, AppSettings, CurrentActor
@@ -151,15 +152,27 @@ def status_page(db: DB) -> dict[str, Any]:
     states = monitor.states(db)
     av = monitor.availability(db, "host", [h.domain for h in hosts], 90)
     services = []
+    now = utcnow()
     for h in hosts:
         st = states.get(("host", h.domain))
         paused = not h.enabled or not h.monitor
         status = "paused" if paused else (st.status if st else "unknown")
+        if monitor.in_maintenance(h) and h.enabled:
+            status = "maintenance"
+        elif status == "maint":
+            status = "unknown"
+        m = h.maintenance or {}
+        planned = None
+        start = maint.start_of(m) if m else None
+        if m and not m.get("paths") and (status == "maintenance" or (start and start > now)):
+            planned = {"start": start, "end": maint.end_of(m)}
         a = av[h.domain]
         services.append(
             {
                 "name": h.status_name or h.domain,
                 "status": status,
+                # Wartung: laufend (Ende) oder geplant (Beginn und Ende)
+                "maintenance": planned,
                 "since": st.since if st and not paused else None,
                 "pct": a["pct"],
                 "days": [
@@ -169,13 +182,16 @@ def status_page(db: DB) -> dict[str, Any]:
             }
         )
     down = sum(1 for s in services if s["status"] == "down")
-    checked = sum(1 for s in services if s["status"] in ("up", "down"))
+    maintenance = sum(1 for s in services if s["status"] == "maintenance")
+    checked = sum(1 for s in services if s["status"] in ("up", "down", "maintenance"))
     if not services:
         overall = "none"
     elif not checked:
         overall = "pending"
     elif down == len(services):
         overall = "down"
+    elif down:
+        overall = "partial"
     else:
-        overall = "partial" if down else "ok"
+        overall = "maintenance" if maintenance else "ok"
     return {"checked_at": utcnow(), "overall": overall, "services": services}

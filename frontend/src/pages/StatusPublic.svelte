@@ -8,14 +8,16 @@
 
   interface Service {
     name: string;
-    status: 'up' | 'down' | 'unknown' | 'paused';
+    status: 'up' | 'down' | 'unknown' | 'paused' | 'maintenance';
+    /** laufende (Ende) oder geplante Wartung (Beginn und Ende) */
+    maintenance: { start: string | null; end: string | null } | null;
     since: string | null;
     pct: number | null;
     days: { day: string; pct: number | null; down_minutes: number }[];
   }
   interface Status {
     checked_at: string;
-    overall: 'ok' | 'partial' | 'down' | 'none' | 'pending';
+    overall: 'ok' | 'partial' | 'down' | 'none' | 'pending' | 'maintenance';
     services: Service[];
   }
 
@@ -42,9 +44,25 @@
     partial: { text: t('Einzelne Dienste sind gestört'), tone: 'warn' },
     down: { text: t('Alle Dienste sind gestört'), tone: 'bad' },
     none: { text: t('Keine Dienste freigegeben'), tone: 'none' },
-    pending: { text: t('Noch nicht geprüft'), tone: 'none' }
+    pending: { text: t('Noch nicht geprüft'), tone: 'none' },
+    maintenance: { text: t('Wartungsarbeiten an einzelnen Diensten'), tone: 'maint' }
   } as const;
-  const LABEL = { up: t('läuft'), down: t('gestört'), unknown: 'unbekannt', paused: 'pausiert' } as const;
+  const LABEL = {
+    up: t('läuft'),
+    down: t('gestört'),
+    unknown: t('unbekannt'),
+    paused: t('pausiert'),
+    maintenance: t('Wartung')
+  } as const;
+  const when = (iso: string) =>
+    new Date(iso).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  function maintText(s: Service): string {
+    const m = s.maintenance;
+    if (!m) return '';
+    if (s.status === 'maintenance') return m.end ? t('Wartung bis voraussichtlich {0}', when(m.end)) : t('Wartung läuft');
+    if (m.start) return m.end ? t('Geplante Wartung: {0} – {1}', when(m.start), when(m.end)) : t('Geplante Wartung ab {0}', when(m.start));
+    return '';
+  }
   const pct = (v: number | null) => (v === null ? '–' : `${v.toLocaleString(locale, { maximumFractionDigits: 2 })} %`);
 </script>
 
@@ -71,6 +89,7 @@
               <span class="name">{s.name}</span>
               <span class="state {s.status}">{LABEL[s.status]}</span>
             </div>
+            {#if maintText(s)}<p class="maint-note">{maintText(s)}</p>{/if}
             <UptimeBars days={s.days} label={t('Erreichbarkeit von {0} in den letzten 90 Tagen', s.name)} height={28} />
             <div class="bottom">
               <span>{t('vor 90 Tagen')}</span>
@@ -182,6 +201,18 @@
   }
   .state.down {
     color: var(--bad-text);
+  }
+  .state.maintenance {
+    color: #4f7cff;
+  }
+  .banner.maint {
+    border-color: rgba(79, 124, 255, 0.5);
+    background: rgba(79, 124, 255, 0.1);
+  }
+  .maint-note {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-muted);
   }
   .bottom {
     font-size: 11px;

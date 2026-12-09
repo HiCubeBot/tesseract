@@ -14,6 +14,7 @@
     { href: '#/settings-ca', label: t('Zertifizierungsstelle') },
     { href: '#/settings-integrations', label: t('Integrationen') },
     { href: '#/settings-notify', label: t('Benachrichtigungen') },
+    { href: '#/settings-maintenance', label: t('Wartungsseiten') },
     { href: '#/settings-metrics', label: t('Metriken') },
     { href: '#/settings-backup', label: t('Backup') }
   ];

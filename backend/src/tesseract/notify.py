@@ -57,7 +57,17 @@ EVENTS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "node_update_done": ("Node aktualisiert", "info", ("node_update_done",)),
     "node_update_failed": ("Update eines Nodes fehlgeschlagen", "warn", ("node_update_failed",)),
     "node_outdated": ("Node veraltet", "warn", ("node_outdated",)),
+    "maintenance_started": ("Wartung begonnen", "info", ("maintenance_started",)),
+    "maintenance_ended": ("Wartung beendet", "info", ("maintenance_ended",)),
 }
+# Ereignisse, die erst nach Einschalten (Kanal wählen) melden
+OPTIONAL_EVENTS = {"maintenance_started", "maintenance_ended"}
+
+
+def _default_rule(ev: str, level: str) -> dict[str, Any]:
+    return {"level": level, "channels": [] if ev in OPTIONAL_EVENTS else ["ntfy"]}
+
+
 ACTION_EVENT = {a: ev for ev, (_, _, actions) in EVENTS.items() for a in actions}
 
 DEFAULTS: dict[str, Any] = {
@@ -74,7 +84,7 @@ DEFAULTS: dict[str, Any] = {
     },
     "webhook": {"enabled": False, "url": "", "secret_enc": ""},
     # Ereignis → Kanäle (leer = aus); Stufe pro Ereignis anpassbar
-    "rules": {ev: {"level": lvl, "channels": ["ntfy"]} for ev, (_, lvl, _) in EVENTS.items()},
+    "rules": {ev: _default_rule(ev, lvl) for ev, (_, lvl, _) in EVENTS.items()},
     "quiet": {"enabled": True, "start": 22, "end": 7, "timezone": "Europe/Berlin"},
     "bundle_minutes": 15,
     # Sprache der Meldungen: de | en
@@ -95,7 +105,7 @@ def get_config(db: Session) -> dict[str, Any]:
             cfg[k] = v
     # neue Ereignisse späterer Versionen ergänzen
     for ev, (_, lvl, _) in EVENTS.items():
-        cfg["rules"].setdefault(ev, {"level": lvl, "channels": ["ntfy"]})
+        cfg["rules"].setdefault(ev, _default_rule(ev, lvl))
     return cfg
 
 
@@ -191,6 +201,13 @@ def describe(e: AuditEntry, lang: str = "de") -> str:
             d.get("version") or "?",
             d.get("controller") or "?",
         )
+    if a == "maintenance_started":
+        end = d.get("end")
+        if end:
+            return _("{0} ist in Wartung bis {1} UTC", e.target, str(end)[:16].replace("T", " "))
+        return _("{0} ist in Wartung", e.target)
+    if a == "maintenance_ended":
+        return _("{0} ist wieder erreichbar (Wartung beendet)", e.target)
     if a == "backup_failed":
         return _("Sicherung fehlgeschlagen: {0}", d.get("error", "?"))
     if a == "enrollment_code_wrong":

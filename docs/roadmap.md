@@ -25,6 +25,7 @@ für sich nutzbar ist. Details zu den einzelnen Features: [features.md](features
 | 1.10 | Nodes über DNS | Node-Schnittstelle wahlweise von den Admin-Netzen ausgenommen, DNS-Eintrag für die Tesseract-Domain – **fertig** |
 | 1.11 | Herkunftskarte | Karte zeigt alle Anfragen, Filter Abgelehnt / Angenommen – **fertig** |
 | 1.12 | Intern ohne Zertifikat | mTLS-Hosts wahlweise aus den internen Netzen ohne Zertifikat – **fertig** |
+| 1.39 | Wartungsmodus | Wartung pro Host oder für viele Hosts, sofort oder geplant, eigene Wartungsseiten mit Vorlagen, Ausnahmen für Geräte/Netze/Pfade, Monitor und Statusseite kennen die Wartung ([#48](https://github.com/HiCubeBot/tesseract/issues/48)) – **fertig** |
 | 1.38 | Nodes aktualisieren | Update verfügbar, Aktualisieren aus dem Controller über einen Updater-Dienst, gestaffelt mit Zurückrollen ([#30](https://github.com/HiCubeBot/tesseract/issues/30)) – **fertig** |
 | 1.37 | Karte überarbeitet | Genauere Grenzen beim Zoomen, eingefärbte Länder mit Legende, Anteil Abgelehnter, Filter nach Host, Stadt/Netzbetreiber → Logs und Sperren, Vollbild, Tastatur, Tabelle ([#50](https://github.com/HiCubeBot/tesseract/issues/50)) – **fertig** |
 | 1.36 | Grafana-Dashboards | Dashboards für Prometheus, Loki und VictoriaLogs im Repository, Provisioning, Grafana im Compose-Stack, Sankey für die Wege der Anfragen ([#49](https://github.com/HiCubeBot/tesseract/issues/49)) – **fertig** |

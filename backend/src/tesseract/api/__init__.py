@@ -22,6 +22,7 @@ from tesseract.api import (
     iplists,
     ldap,
     logs,
+    maintenance,
     metrics,
     monitor,
     nodes,
@@ -69,3 +70,4 @@ api_router.include_router(monitor.public)
 api_router.include_router(notify.router)
 api_router.include_router(backups.router)
 api_router.include_router(waf.router)
+api_router.include_router(maintenance.router)

@@ -258,6 +258,10 @@ class Host(Base):
     custom_cert_id: Mapped[int | None] = mapped_column(
         ForeignKey("custom_certs.id", ondelete="SET NULL")
     )
+    # Wartungsmodus (#48, maintenance.py): Plan (sofort/geplant, Pfade, Ausnahmen, Seite) und
+    # ob er gerade gilt – nur der Zeitplan und Starten/Beenden ändern maintenance_active
+    maintenance: Mapped[dict | None] = mapped_column(JSON)
+    maintenance_active: Mapped[bool] = mapped_column(default=False, server_default="0")
     # Entwürfe werden gespeichert, aber nicht an Caddy übertragen
     draft: Mapped[bool] = mapped_column(default=False)
     enabled: Mapped[bool] = mapped_column(default=True)
@@ -296,6 +300,18 @@ class Host(Base):
     net_rules: Mapped[list["HostNetRule"]] = relationship(
         cascade="all, delete-orphan", order_by="HostNetRule.position"
     )
+
+
+class MaintenanceTemplate(Base):
+    """Vorlage für Wartungsseiten (#48) – Inhalt wie maintenance.DEFAULT_PAGE."""
+
+    __tablename__ = "maintenance_templates"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), unique=True)
+    page: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
 
 
 class HostVersion(Base):

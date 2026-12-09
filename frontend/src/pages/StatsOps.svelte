@@ -20,7 +20,7 @@
     outages: number;
   }
   interface Row {
-    status: 'up' | 'down' | 'unknown';
+    status: 'up' | 'down' | 'unknown' | 'maint';
     since: string | null;
     error: string | null;
     ms: number | null;
@@ -105,6 +105,7 @@
   function summary(r: Row): string {
     if (r.status === 'down') return t('nicht erreichbar seit {0}{1}', formatAgo(r.since), r.error ? ` · ${r.error}` : '');
     if (r.status === 'unknown') return r.error ?? t('noch nicht geprüft');
+    if (r.status === 'maint') return t('in Wartung seit {0} – zählt nicht als Ausfall', formatAgo(r.since));
     if (!r.outages) return t('kein Ausfall');
     return r.outages === 1
       ? t('1 Ausfall ({0} Min.)', r.down_minutes)
@@ -397,6 +398,9 @@
   }
   .dot.down {
     background: #d9604a;
+  }
+  .dot.maint {
+    background: #4f7cff;
   }
   .pct {
     text-align: right;

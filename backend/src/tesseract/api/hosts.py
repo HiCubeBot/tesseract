@@ -457,6 +457,9 @@ class HostOut(BaseModel):
     # bei Cloudflare von Tesseract angelegte Einträge und letzter Fehler
     dns_records: list[dict[str, Any]] = Field(default_factory=list)
     dns_error: str | None = None
+    # Wartungsmodus (#48): Plan ohne Seiteninhalt (der steht unter /hosts/{id}/maintenance)
+    maintenance: dict[str, Any] | None = None
+    maintenance_active: bool = False
     version: int
     created_at: datetime
     updated_at: datetime
@@ -507,6 +510,7 @@ _COMPUTED = {
     "wildcard_cert",
     "login_password_set",
     "login_sessions",
+    "maintenance",
 }
 
 
@@ -521,6 +525,10 @@ def _out(db: Session, host: Host) -> HostOut:
     grants.sort(key=lambda g: (g.kind != "group", g.name.lower()))
     data = {c: getattr(host, c) for c in HostOut.model_fields if c not in _COMPUTED}
     data["dns_records"] = list(host.dns_records or [])
+    if host.maintenance:
+        m = dict(host.maintenance)
+        m["own_page"] = bool(m.pop("page", None))
+        data["maintenance"] = m
     return HostOut(
         **data,
         node=NodeRef(id=host.node.id, name=host.node.name),

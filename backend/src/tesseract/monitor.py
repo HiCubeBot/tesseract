@@ -8,6 +8,8 @@
   Beginn und Ende eines Ausfalls landen im Audit-Log (→ Benachrichtigungen) und als Vorfall.
 - Je Tag: Anzahl Prüfungen, davon erreichbar, Ausfallzeit – für Statistik › Betrieb und die
   öffentliche Statusseite.
+- Wartung (#48, ganzer Host): keine Prüfung, Stand „maint“, zählt nicht als Ausfall und meldet
+  nichts; ein offener Ausfall endet still. Danach zählt erst wieder ein bestätigter Ausfall.
 """
 
 import asyncio
@@ -41,6 +43,13 @@ class Result:
     ok: bool | None  # None = nicht prüfbar (z. B. alter Agent)
     ms: float | None = None
     error: str | None = None
+    # Host in Wartung – nicht geprüft
+    maint: bool = False
+
+
+def in_maintenance(h: Host) -> bool:
+    """Ganzer Host in Wartung (nur einzelne Pfade zählen nicht)."""
+    return h.maintenance_active and not (h.maintenance or {}).get("paths")
 
 
 def tcp_check(host: str, port: int, timeout: float = 3.0) -> tuple[bool, float | None, str | None]:
@@ -76,15 +85,17 @@ async def check_all(app, now: datetime | None = None) -> list[Result]:
             )
         )
         node_info = {n.id: (n, *_node_up(n, now)) for n in nodes}
+        maint = [h.domain for h in hosts if in_maintenance(h)]
         targets = [
             (h.domain, h.node_id, h.upstream_host, h.upstream_port)
             for h in hosts
-            if h.node_id in node_info
+            if h.node_id in node_info and h.domain not in maint
         ]
         tasks_ok = {n.id: supports_tasks(n) for n in nodes}
         local = {n.id for n in nodes if not n.is_agent}
 
     results = [Result("node", n.name, up, error=err) for n, up, err in node_info.values()]
+    results += [Result("host", d, None, maint=True) for d in maint]
     sem = asyncio.Semaphore(PARALLEL)
 
     async def one(domain: str, node_id: int, host: str, port: int) -> Result:
@@ -106,6 +117,17 @@ async def check_all(app, now: datetime | None = None) -> list[Result]:
     return results
 
 
+def _close_incident(db: Session, kind: str, ref: str, now: datetime) -> None:
+    inc = db.scalar(
+        select(Incident)
+        .where(Incident.kind == kind, Incident.ref == ref)
+        .where(Incident.ended_at.is_(None))
+        .order_by(Incident.started_at.desc())
+    )
+    if inc is not None:
+        inc.ended_at = now
+
+
 def record(
     db: Session,
     results: list[Result],
@@ -119,13 +141,21 @@ def record(
     fails = fails if fails is not None else {}
     changes = []
     for r in results:
-        if r.ok is None:
+        if r.ok is None and not r.maint:
             continue
         key = (r.kind, r.ref)
         st = db.get(MonitorState, key)
         if st is None:
             st = MonitorState(kind=r.kind, ref=r.ref, status="unknown", since=now)
             db.add(st)
+        if r.maint:
+            fails[key] = 0
+            if st.status == "down":
+                _close_incident(db, r.kind, r.ref, now)
+            if st.status != "maint":
+                st.status, st.since = "maint", now
+            st.checked_at, st.ms, st.error = now, None, None
+            continue
         fails[key] = 0 if r.ok else fails.get(key, 0) + 1
         # erst nach CONFIRM Fehlschlägen als Ausfall werten
         new = "up" if r.ok else ("down" if fails[key] >= CONFIRM else st.status)
@@ -150,14 +180,7 @@ def record(
                 db.add(Incident(kind=r.kind, ref=r.ref, started_at=now, error=r.error))
                 changes.append((r.kind, r.ref, "down"))
             elif st.status == "down":
-                inc = db.scalar(
-                    select(Incident)
-                    .where(Incident.kind == r.kind, Incident.ref == r.ref)
-                    .where(Incident.ended_at.is_(None))
-                    .order_by(Incident.started_at.desc())
-                )
-                if inc is not None:
-                    inc.ended_at = now
+                _close_incident(db, r.kind, r.ref, now)
                 changes.append((r.kind, r.ref, "up"))
             st.status = new
             st.since = now

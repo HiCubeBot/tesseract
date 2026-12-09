@@ -312,6 +312,41 @@ Controller für Auto-Sperre, Benachrichtigungen und „zuletzt gesehen“ der Ge
   geschrieben hat (`query_ingesters_within`, Standard 3 Stunden); im laufenden Betrieb fällt
   das nicht auf.
 
+## Wartungsmodus
+
+Ein Host (oder mehrere, ausgewählt in der Host-Liste) lässt sich in Wartung setzen: Kopf der
+Host-Seite › **Wartung …**. Besucher bekommen dann statt des Dienstes eine Wartungsseite mit
+Status `503`, `Retry-After` (Ende der Wartung, sonst 10 Minuten) und `Cache-Control: no-store` –
+Suchmaschinen und Monitore werten das als vorübergehend.
+
+- **Wann:** sofort oder geplant mit Beginn und optionalem Ende. Ohne Ende läuft die Wartung, bis
+  sie jemand beendet. Der Controller prüft alle 20 Sekunden, ob eine Wartung beginnt oder endet,
+  und überträgt die Konfiguration. **Agent-Nodes brauchen dafür den Controller:** ist er zum
+  geplanten Zeitpunkt nicht erreichbar, beginnt bzw. endet die Wartung erst, wenn er wieder läuft.
+- **Bereich:** ganzer Host oder nur bestimmte Pfade (z. B. `/admin/*`). Nur eine Wartung für den
+  ganzen Host zählt für Uptime-Monitor und Statusseite.
+- **Ausnahmen** erreichen den Dienst weiter: Geräte mit Zugriff auf Tesseract (Admin-Geräte,
+  Standard), freigegebene Geräte des Hosts, interne Netze, IP-Listen und Pfade ohne Wartung
+  (z. B. `/api/health`). Für die Geräte-Ausnahmen fragt der Host ein Client-Zertifikat an, ohne es
+  zu verlangen – Besucher ohne Zertifikat merken davon nichts.
+- **Wartungsseite:** eine Vorlage (Einstellungen › Wartungsseiten, drei sind vorhanden) oder eine
+  eigene Seite für den Host. Einfach (Titel, Markdown-Text, Logo, Farbe, hell/dunkel, Countdown,
+  Link zur Statusseite) oder eigenes HTML. Platzhalter `{{host}}`, `{{ende}}`, `{{grund}}`,
+  `{{kontakt}}`, `{{status}}`, im HTML dazu `{{countdown}}` und `{{datei:NAME}}`. Mit englischer
+  Fassung bekommen Browser, die nicht Deutsch bevorzugen, die englische Seite.
+- **Sicherheit der Seite:** Logo und Dateien werden als `data:`-Adressen in die Seite eingebettet
+  (zusammen höchstens 1 MB). Die Seite läuft mit einer strengen Content-Security-Policy: keine
+  externen Inhalte, keine Formulare, nur das eigene Countdown-Skript. Eigene `<script>`-Blöcke im
+  HTML führt der Browser deshalb nicht aus. Die Vorschau im Editor gilt mit derselben Policy.
+- **Uptime-Monitor:** prüft Hosts in Wartung nicht, meldet keinen Ausfall und schließt einen
+  offenen Vorfall ohne Benachrichtigung. Die öffentliche Statusseite zeigt „Wartung“, auch eine
+  geplante Wartung mit Zeitraum.
+- **Benachrichtigungen** „Wartung begonnen“ und „Wartung beendet“ gibt es, sie sind aber anfangs
+  keinem Kanal zugeordnet (Einstellungen › Benachrichtigungen).
+- **Audit-Log:** Planen, Beginn, Ende, Absagen sowie Änderungen an Vorlagen.
+
+In Logs und Statistik erscheinen Antworten der Wartungsseite mit dem Grund „Wartung“.
+
 ## DNS-Einträge automatisch (Cloudflare)
 
 Unter **Einstellungen › Integrationen › DNS-Einträge** pro Domain festlegen, wie neue Hosts
