@@ -17,7 +17,8 @@
     type JoinToken,
     type NodeDrift,
     type NodeInfo,
-    type NodeState
+    type NodeState,
+    type NodeUpdateInfo
   } from '../lib/api';
   import { applyNode } from '../lib/nodes';
   import { toasts } from '../lib/toast.svelte';
@@ -71,10 +72,14 @@
     }
   }
 
+  // Update aus dem Controller (#30)
+  let updateInfo = $state<NodeUpdateInfo | null>(null);
+
   async function load() {
     try {
       nodes = await api.get<NodeInfo[]>('/nodes');
       error = '';
+      updateInfo = nodes.some((n) => n.update_available) ? await api.get<NodeUpdateInfo>('/nodes/update-info') : null;
       for (const n of nodes) {
         if (n.drift && !drifts[n.id]) drifts[n.id] = await api.get<NodeDrift>(`/nodes/${n.id}/drift`);
         if (!n.drift && drifts[n.id]) delete drifts[n.id];
@@ -155,6 +160,31 @@
       delete drifts[n.id];
       toasts.show('info', t('Lokale Änderung auf {0} übernommen – bis zur nächsten Änderung im Controller.', n.name));
     });
+
+  const update = (n: NodeInfo) =>
+    run(`update-${n.id}`, async () => {
+      await api.post(`/nodes/${n.id}/update`);
+      toasts.show('info', t('{0} wird aktualisiert – Caddy und Agent starten dort kurz neu.', n.name));
+    });
+
+  const updateAll = () =>
+    run('update-all', async () => {
+      const r = await api.post<NodeInfo[]>('/nodes/update-all');
+      toasts.show('info', t('{0} Nodes werden nacheinander aktualisiert.', r.length));
+    });
+
+  function updateLine(n: NodeInfo): { text: string; tone: string } | null {
+    const to = n.update_target ?? updateInfo?.controller_version ?? '';
+    if (n.update_state === 'requested') return { text: t('Wird auf {0} aktualisiert …', to), tone: 'warn' };
+    if (n.update_state === 'queued') return { text: t('Wartet auf das Update auf {0}', to), tone: 'warn' };
+    if (n.update_state === 'failed')
+      return { text: t('Update auf {0} fehlgeschlagen: {1}', to, n.update_message ?? '–'), tone: 'bad' };
+    if (n.update_available) {
+      const base = t('Update verfügbar: {0} → {1}', n.agent_version ?? '–', updateInfo?.controller_version ?? '');
+      return { text: n.update_message ? `${base} · ${n.update_message}` : base, tone: 'warn' };
+    }
+    return null;
+  }
 
   async function doRemove() {
     const n = remove;
@@ -353,6 +383,35 @@
     </section>
   {/each}
 
+  {#if updateInfo && updateInfo.outdated > 0}
+    <section class="card update" aria-labelledby="update-title">
+      <div class="row">
+        <div class="titles">
+          <h2 id="update-title">{t('Update für Nodes verfügbar')}</h2>
+          <span class="muted small">{t('{0} Node(s) laufen mit einer älteren Version als der Controller ({1}).', updateInfo.outdated, updateInfo.controller_version)}</span>
+        </div>
+        <span class="spacer"></span>
+        {#if updateInfo.eligible > 0}
+          <Button
+            label={busy === 'update-all' ? t('Startet …') : t('Alle aktualisieren ({0})', updateInfo.eligible)}
+            icon="refresh"
+            disabled={busy !== null}
+            onClick={updateAll}
+          />
+        {/if}
+      </div>
+      <p class="muted small">{t('Nodes mit Updater werden nacheinander aktualisiert; schlägt einer fehl, stellt er die alte Version wieder her und die übrigen bleiben unverändert.')}</p>
+      {#if updateInfo.outdated > updateInfo.eligible}
+        <details>
+          <summary class="small">{t('Nodes ohne Updater von Hand aktualisieren')}</summary>
+          <p class="muted small">{t('Auf dem Server des Nodes ausführen. Mit')} <span class="mono">--updater</span> {t('lassen sich spätere Updates hier anstoßen (der Dienst bekommt dafür Zugriff auf den Docker-Socket).')}</p>
+          <div class="code-head"><span class="eyebrow">{t('Aktualisieren')}</span><Button variant="ghost" size="sm" icon="clipboard" label={t('Kopieren')} onClick={() => copy(updateInfo!.command)} /></div>
+          <pre class="code">{updateInfo.command}</pre>
+        </details>
+      {/if}
+    </section>
+  {/if}
+
   <section aria-label={t('Alle Nodes')} class="grid">
     {#each nodes as n (n.id)}
       {@const st = STATE[n.state]}
@@ -404,6 +463,23 @@
             <p class="warn small">{t('Fehlt: {0} – Hosts mit WAF bzw. DNS-01 lassen sich auf diesem Node nicht laden.', missing(n).map((m) => MODULES[m]).join(', '))}</p>
           {/if}
           {#if n.last_apply_error}<p class="bad small">{n.last_apply_error}</p>{/if}
+          {@const up = updateLine(n)}
+          {#if up}
+            <div class="update-line">
+              <p class="{up.tone} small">{up.text}</p>
+              {#if n.update_available && !n.update_blocker}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  label={busy === `update-${n.id}` ? t('Startet …') : t('Aktualisieren')}
+                  disabled={busy !== null}
+                  onClick={() => update(n)}
+                />
+              {:else if n.update_available && !n.updater}
+                <span class="muted small">{t('kein Updater – Befehl oben')}</span>
+              {/if}
+            </div>
+          {/if}
         {/if}
         {#if editing?.id === n.id}
           <form class="edit" onsubmit={saveEdit}>
@@ -657,6 +733,27 @@
   .node.offline,
   .node.error {
     border-color: rgba(240, 113, 103, 0.45);
+  }
+  .card.update {
+    border-color: rgba(229, 164, 67, 0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card.update p {
+    margin: 0;
+  }
+  .update-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .update-line p {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .node-head {
     display: flex;

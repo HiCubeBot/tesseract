@@ -4,6 +4,28 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.38.0] – 2026-12-09
+
+### Hinzugefügt
+- **Nodes aus dem Controller aktualisieren** ([#30](https://github.com/HiCubeBot/tesseract/issues/30)):
+  - Nodes zeigt „Update verfügbar“, wenn ein Agent älter ist als der Controller, oben eine
+    Übersicht mit **Alle aktualisieren** und je Node **Aktualisieren**.
+  - Neuer optionaler Dienst `updater` auf den Nodes (Compose-Profil `updater`, einschalten mit
+    `node.sh --update --updater`): setzt die Version in der `.env`, lädt die Images, startet
+    Caddy und Agent neu und stellt die alte Version wieder her, wenn sich der neue Agent nicht
+    binnen 3 Minuten meldet. Der Agent selbst bekommt keinen Zugriff auf Docker.
+  - Gestaffelt: immer nur ein Node gleichzeitig; schlägt einer fehl, bleiben die übrigen
+    unverändert.
+  - Ohne Updater zeigt Nodes den Befehl zum Aktualisieren von Hand.
+  - Audit-Log (Start, Erfolg, Fehler) und Benachrichtigungen „Node aktualisiert“,
+    „Update eines Nodes fehlgeschlagen“ und – nach 3 Tagen – „Node veraltet“.
+
+### Hinweis
+- Der Updater bindet den Docker-Socket ein (Root-Rechte auf dem Node) und ist deshalb
+  ausgeschaltet, bis `--updater` gesetzt wird. Details: [docs/agent.md](docs/agent.md#nodes-aus-dem-controller-aktualisieren).
+- Bestehende Nodes brauchen einmal von Hand das Update auf diese Version (mit `--updater`), danach
+  geht es aus dem Controller.
+
 ## [1.37.0] – 2026-12-09
 
 ### Hinzugefügt

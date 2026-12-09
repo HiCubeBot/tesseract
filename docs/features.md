@@ -101,6 +101,7 @@ Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`).
 | Config-Abweichung | Erkennt lokale Änderungen (Diff pro Host) – „Mit Controller überschreiben“ oder „Änderung übernehmen“ (gilt bis zur nächsten Übertragung) | 4 |
 | Modul-Übersicht | Welche Caddy-Module (Coraza, DNS Cloudflare) je Node vorhanden sind; Hosts, die ein fehlendes Modul brauchen, werden beim Speichern abgelehnt | 4 / 1.1 |
 | Offline-Pufferung | Ohne Controller läuft Caddy mit dem letzten Stand weiter; Zugriffs- und WAF-Logs puffert der Agent und liefert sie nach | 4 / 5 |
+| Nodes aktualisieren | „Update verfügbar“ je Node, wenn der Agent älter als der Controller ist; mit dem optionalen Updater (Compose-Profil `updater`, `node.sh --updater`) „Aktualisieren“ bzw. „Alle aktualisieren“ aus dem Controller – nacheinander, mit Zurückrollen, wenn sich der neue Agent nicht meldet; sonst der Befehl zum Aktualisieren von Hand. Audit-Log, Benachrichtigungen, Erinnerung nach 3 Tagen ([#30](https://github.com/HiCubeBot/tesseract/issues/30)) | 1.38 |
 | Neustart ohne Controller | Startet Caddy auf einem Node neu, lädt es den zuletzt bekannten Stand (`--resume`); fehlt der, lädt ihn der Agent aus seiner eigenen Kopie (`last-config.json`) – ohne Controller | 1.4 |
 
 ## 7. Statistik & Logs

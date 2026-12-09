@@ -71,8 +71,10 @@ def render(request: Request, db) -> str:
     )
 
 
-def install_info(request: Request, db, token: str) -> dict[str, Any]:
-    """Befehl für die Nodes-Seite. Bei interner Domain mit Prüfsumme statt blindem `-k`."""
+def install_info(request: Request, db, token: str = "", args: str = "") -> dict[str, Any]:
+    """Befehl für die Nodes-Seite. Bei interner Domain mit Prüfsumme statt blindem `-k`.
+    `args` statt `--token …`, z. B. `--update`."""
+    args = args or f"--token {token}"
     script = render(request, db)
     sha = hashlib.sha256(script.encode()).hexdigest()
     url = controller_url(request, request.app.state.settings) + "/install/node.sh"
@@ -80,10 +82,10 @@ def install_info(request: Request, db, token: str) -> dict[str, Any]:
         cmd = (
             f"curl -fsSLk {url} -o tesseract-node.sh && "
             f'echo "{sha}  tesseract-node.sh" | sha256sum -c - && '
-            f"sudo sh tesseract-node.sh --token {token}"
+            f"sudo sh tesseract-node.sh {args}"
         )
     else:
-        cmd = f"curl -fsSL {url} | sudo sh -s -- --token {token}"
+        cmd = f"curl -fsSL {url} | sudo sh -s -- {args}"
     return {"command": cmd, "sha256": sha, "url": url}
 
 

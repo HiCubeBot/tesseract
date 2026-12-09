@@ -6,7 +6,7 @@ festgehalten (daraus werden Benachrichtigungen) – je Gegenstand und Schwelle n
 
 import asyncio
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -22,6 +22,8 @@ DEVICE_DAYS = (30, 7)
 CA_DAYS = (90, 30, 7)
 NODE_DAYS = (30, 7)
 CUSTOM_DAYS = (21, 7)
+# so lange darf ein Node hinter dem Controller zurückliegen, bevor erinnert wird
+OUTDATED_DAYS = 3
 
 
 def _sent(db: Session) -> dict[str, Any]:
@@ -109,6 +111,24 @@ def check(db: Session) -> list[str]:
                 c.name,
                 left,
                 {"not_after": c.not_after.isoformat()},
+            )
+
+    # Veraltete Nodes (#30): erst merken, ab wann; nach OUTDATED_DAYS einmal erinnern
+    from tesseract import nodeupdate
+
+    target = nodeupdate.controller_version()
+    for n in db.scalars(select(Node).where(Node.kind == "agent")):
+        if not nodeupdate.outdated(n):
+            continue
+        seen_key = f"outdated-seen:{n.id}:{target}"
+        since = sent.setdefault(seen_key, now.isoformat(timespec="seconds"))
+        if now - datetime.fromisoformat(since) >= timedelta(days=OUTDATED_DAYS):
+            remind(
+                f"outdated:{n.id}:{target}",
+                "node_outdated",
+                n.name,
+                OUTDATED_DAYS,
+                {"version": n.agent_version, "controller": target},
             )
 
     # Alte Einträge (über ein Jahr) vergessen

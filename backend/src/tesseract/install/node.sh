@@ -11,6 +11,8 @@
 #   --registry-token T   Zugang zur Image-Registry, falls die Images nicht öffentlich sind
 #   --registry-user U    Benutzer dazu (Standard: tesseract)
 #   --update             vorhandene Installation auf diese Version aktualisieren
+#   --updater            Updates aus dem Controller erlauben (Dienst „updater“ mit Docker-Socket)
+#   --no-updater         … wieder ausschalten
 #   --uninstall --yes    alles entfernen (Container, Volumes, Ordner)
 #
 # Ohne Internet: Images vorher per „docker load“ einspielen – das Skript nutzt sie dann.
@@ -26,6 +28,8 @@ REG_USER="tesseract"
 INSTALL_DOCKER=0
 ACTION="install"
 YES=0
+# leer = unverändert lassen, 1 = Updater einschalten, 0 = ausschalten
+UPDATER=""
 
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 fail() { printf '\033[31mFehler:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -40,7 +44,9 @@ while [ $# -gt 0 ]; do
     --update) ACTION="update"; shift ;;
     --uninstall) ACTION="uninstall"; shift ;;
     --yes) YES=1; shift ;;
-    -h|--help) sed -n '2,16p' "$0" 2>/dev/null || true; exit 0 ;;
+    --updater) UPDATER=1; shift ;;
+    --no-updater) UPDATER=0; shift ;;
+    -h|--help) sed -n '2,18p' "$0" 2>/dev/null || true; exit 0 ;;
     *) fail "Unbekannte Option: $1 (--help zeigt alle)" ;;
   esac
 done
@@ -114,6 +120,29 @@ else
     echo "TESSERACT_VERSION=$VERSION" >> "$DIR/.env"
   fi
 fi
+# Updater (Updates aus dem Controller): Profil in COMPOSE_PROFILES, Ordner für den Dienst
+set_env() {
+  if grep -q "^$1=" "$DIR/.env"; then
+    sed -i "s|^$1=.*|$1=$2|" "$DIR/.env"
+  else
+    echo "$1=$2" >> "$DIR/.env"
+  fi
+}
+PROFILES=$(sed -n 's/^COMPOSE_PROFILES=//p' "$DIR/.env" | tail -n 1)
+if [ "$UPDATER" = "1" ]; then
+  case ",$PROFILES," in
+    *,updater,*) ;;
+    *) set_env COMPOSE_PROFILES "${PROFILES:+$PROFILES,}updater" ;;
+  esac
+elif [ "$UPDATER" = "0" ]; then
+  set_env COMPOSE_PROFILES "$(echo ",$PROFILES," | sed 's/,updater,/,/; s/^,//; s/,$//')"
+fi
+case ",$(sed -n 's/^COMPOSE_PROFILES=//p' "$DIR/.env" | tail -n 1)," in
+  *,updater,*)
+    set_env TESSERACT_NODE_DIR "$DIR"
+    say "Updater eingeschaltet: Updates lassen sich unter Nodes im Controller anstoßen."
+    ;;
+esac
 chmod 600 "$DIR/.env"
 
 # ---------- Images ----------

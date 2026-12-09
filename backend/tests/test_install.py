@@ -1,8 +1,10 @@
 """Installationsskript für Nodes."""
 
 import hashlib
+import os
 import shutil
 import subprocess
+from pathlib import Path
 
 import httpx
 import pytest
@@ -82,3 +84,82 @@ def test_compose_template_matches_repo() -> None:
     )
     repo = Path(__file__).parents[2] / "docker" / "node" / "compose.yaml"
     assert bundled == repo.read_text(encoding="utf-8")
+
+
+# ---------- Updater-Dienst (#30) ----------
+
+FAKE_DOCKER = """
+docker() {
+  echo "$*" >> "$LOG"
+  case "$*" in
+    *" pull "*) [ -z "${FAIL_PULL:-}" ] ;;
+    *" up -d "*)
+      [ -n "${AGENT_OK:-}" ] && echo "$AGENT_OK" > "$TESSERACT_UPDATE_DIR/ok"
+      return 0 ;;
+  esac
+}
+"""
+
+
+def _updater_script() -> str:
+    import yaml
+
+    repo = Path(__file__).parents[2] / "docker" / "node" / "compose.yaml"
+    d = yaml.safe_load(repo.read_text(encoding="utf-8"))
+    return d["configs"]["updater-script"]["content"].replace("$$", "$")
+
+
+def _run_updater(tmp_path: Path, request: str, **env: str) -> tuple[str, str, str]:
+    sh = shutil.which("sh")
+    if sh is None:
+        pytest.skip("keine sh")
+    node = tmp_path / "node"
+    q = tmp_path / "update"
+    node.mkdir()
+    q.mkdir()
+    (node / ".env").write_text("TESSERACT_CONTROLLER=https://c\nTESSERACT_VERSION=1.37.0\n")
+    (q / "request").write_text(request + "\n")
+    (tmp_path / "fake.sh").write_text(FAKE_DOCKER, newline="\n")
+    (tmp_path / "updater.sh").write_text(_updater_script(), newline="\n")
+    full = {
+        **os.environ,
+        "TESSERACT_NODE_DIR": node.as_posix(),
+        "TESSERACT_UPDATE_DIR": q.as_posix(),
+        "TESSERACT_UPDATE_TRIES": "2",
+        "TESSERACT_UPDATE_PAUSE": "0",
+        "TESSERACT_UPDATE_ONCE": "1",
+        "LOG": (tmp_path / "docker.log").as_posix(),
+        **env,
+    }
+    cmd = f". '{(tmp_path / 'fake.sh').as_posix()}'; . '{(tmp_path / 'updater.sh').as_posix()}'"
+    r = subprocess.run([sh, "-c", cmd], env=full, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    log = (tmp_path / "docker.log").read_text() if (tmp_path / "docker.log").exists() else ""
+    return (q / "result").read_text().strip(), (node / ".env").read_text(), log
+
+
+def test_updater_ok(tmp_path: Path) -> None:
+    result, env, log = _run_updater(tmp_path, "1.38.0", AGENT_OK="1.38.0")
+    assert result == "ok 1.38.0"
+    assert "TESSERACT_VERSION=1.38.0" in env and "TESSERACT_CONTROLLER=https://c" in env
+    assert "pull caddy agent" in log and "up -d caddy agent" in log
+    assert not (tmp_path / "update" / "request").exists()
+
+
+def test_updater_rolls_back(tmp_path: Path) -> None:
+    """Neuer Agent meldet sich nicht → alte Version zurück."""
+    result, env, log = _run_updater(tmp_path, "1.38.0")
+    assert result.startswith("zurueck 1.38.0")
+    assert "TESSERACT_VERSION=1.37.0" in env
+    assert log.count("up -d caddy agent") == 2
+
+
+def test_updater_pull_fails(tmp_path: Path) -> None:
+    result, env, log = _run_updater(tmp_path, "1.38.0", FAIL_PULL="1")
+    assert result.startswith("fehler 1.38.0") and "TESSERACT_VERSION=1.37.0" in env
+    assert "up -d" not in log
+
+
+def test_updater_rejects_odd_versions(tmp_path: Path) -> None:
+    result, env, log = _run_updater(tmp_path, "1.38.0;reboot")
+    assert result.startswith("fehler") and "TESSERACT_VERSION=1.37.0" in env and not log

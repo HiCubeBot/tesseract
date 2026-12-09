@@ -17,7 +17,9 @@ FROM python:3.13-slim-bookworm
 RUN groupadd --system agent && useradd --system --gid agent --home /app agent
 WORKDIR /app
 COPY --from=build --chown=agent:agent /app /app
-RUN mkdir -p /data && chown agent:agent /data
+# /update: gemeinsames Volume mit dem optionalen Updater-Dienst (läuft als root ohne
+# Capabilities) – beide müssen dort Dateien anlegen und löschen können
+RUN mkdir -p /data /update && chown agent:agent /data && chmod 0777 /update
 
 ENV PATH="/app/.venv/bin:$PATH" \
     TESSERACT_AGENT_DATA_DIR=/data \

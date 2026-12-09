@@ -8,6 +8,8 @@
 # 4. Im Controller vergleichen und bestätigen. Das Token wird danach nicht mehr gebraucht.
 #
 # Der Node braucht nur ausgehend HTTPS zum Controller – kein offener Admin-Port, kein VPN.
+#
+# Updates aus dem Controller (Nodes › Aktualisieren): Profil „updater“, siehe unten.
 name: tesseract-node
 
 services:
@@ -63,7 +65,40 @@ services:
     volumes:
       - agent-data:/data
       - caddy-logs:/var/log/tesseract:ro
+      # Übergabe an den Updater (nur Dateien, kein Zugriff auf Docker)
+      - agent-update:/update
     networks: [node]
+
+  # Optional: Updates aus dem Controller (#30). Nur dieser Dienst sieht den Docker-Socket –
+  # der Agent legt lediglich die gewünschte Version (z. B. 1.38.0) ins gemeinsame Volume.
+  # Der Updater prüft das Format, setzt TESSERACT_VERSION in der .env, lädt die Images und
+  # startet Caddy und Agent neu; meldet sich der neue Agent nicht binnen 3 Minuten, kommt die
+  # alte Version zurück. Kein Netzwerk: die Images lädt der Docker-Dienst selbst.
+  # Einschalten: node.sh --update --updater (setzt COMPOSE_PROFILES und TESSERACT_NODE_DIR)
+  updater:
+    image: docker:${UPDATER_DOCKER_VERSION:-28-cli}
+    profiles: [updater]
+    restart: unless-stopped
+    depends_on: [agent]
+    entrypoint: ["sh", "/updater.sh"]
+    working_dir: ${TESSERACT_NODE_DIR:-/opt/tesseract-node}
+    environment:
+      TESSERACT_NODE_DIR: ${TESSERACT_NODE_DIR:-/opt/tesseract-node}
+    network_mode: none
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    configs:
+      - source: updater-script
+        target: /updater.sh
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Installationsordner unter demselben Pfad wie auf dem Server (compose.yaml, .env)
+      - ${TESSERACT_NODE_DIR:-/opt/tesseract-node}:${TESSERACT_NODE_DIR:-/opt/tesseract-node}
+      # Zugang zur Registry, falls node.sh mit --registry-token angemeldet hat
+      - /root/.docker:/root/.docker:ro
+      - agent-update:/update
 
   # Optional: Bot-Schutz mit Anubis (Proof-of-Work vor öffentlichen Hosts, gegen KI-Crawler).
   # Starten mit: docker compose --profile anubis up -d
@@ -98,6 +133,65 @@ networks:
   node:
 
 configs:
+  # Updater (#30): „$$“ = ein Dollarzeichen im Skript (Compose ersetzt sonst Variablen)
+  updater-script:
+    content: |
+      #!/bin/sh
+      # Tesseract-Updater: übernimmt die vom Agent übergebene Version und startet neu
+      set -u
+      DIR="$${TESSERACT_NODE_DIR:?}"
+      Q="$${TESSERACT_UPDATE_DIR:-/update}"
+      # Wartezeit auf den neuen Agent: TRIES × PAUSE Sekunden (3 Minuten)
+      TRIES="$${TESSERACT_UPDATE_TRIES:-36}"
+      PAUSE="$${TESSERACT_UPDATE_PAUSE:-5}"
+      ENV_FILE="$$DIR/.env"
+      compose() { docker compose --project-directory "$$DIR" "$$@"; }
+      setver() {
+        if grep -q '^TESSERACT_VERSION=' "$$ENV_FILE"; then
+          sed -i "s/^TESSERACT_VERSION=.*/TESSERACT_VERSION=$$1/" "$$ENV_FILE"
+        else
+          echo "TESSERACT_VERSION=$$1" >> "$$ENV_FILE"
+        fi
+      }
+      report() { echo "$$*" > "$$Q/result"; echo "updater: $$*"; }
+      chmod 0777 "$$Q" 2>/dev/null || true
+      echo "updater: bereit ($$DIR)"
+      while true; do
+        date +%s > "$$Q/updater.alive"
+        if [ -f "$$Q/request" ]; then
+          want=$$(head -c 32 "$$Q/request" | tr -d ' \r\n')
+          rm -f "$$Q/request" "$$Q/ok"
+          if ! echo "$$want" | grep -Eq '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$$'; then
+            report "fehler $$want ungültige Version"
+          else
+            old=$$(sed -n 's/^TESSERACT_VERSION=//p' "$$ENV_FILE" | tail -n 1)
+            report "laeuft $$want"
+            setver "$$want"
+            if compose pull caddy agent && compose up -d caddy agent; then
+              i=0
+              while [ "$$i" -lt "$$TRIES" ]; do
+                date +%s > "$$Q/updater.alive"
+                [ "$$(tr -d ' \r\n' < "$$Q/ok" 2>/dev/null)" = "$$want" ] && break
+                i=$$((i + 1))
+                sleep "$$PAUSE"
+              done
+              if [ "$$i" -lt "$$TRIES" ]; then
+                report "ok $$want"
+              else
+                setver "$${old:-latest}"
+                compose up -d caddy agent
+                report "zurueck $$want neuer Agent meldet sich nicht, wieder $${old:-latest}"
+              fi
+            else
+              setver "$${old:-latest}"
+              report "fehler $$want Images nicht ladbar"
+            fi
+          fi
+        fi
+        # nur für Tests: ein Durchlauf
+        [ -n "$${TESSERACT_UPDATE_ONCE:-}" ] && exit 0
+        sleep "$$PAUSE"
+      done
   # Bot-Schutz: Standard-Policy von Anubis v1.28.2, aber DENY mit 403 – Caddy fragt Anubis per
   # forward_auth, und dabei hieße 2xx „durchlassen“ (Anubis antwortet sonst mit 200).
   anubis-policy:
@@ -192,3 +286,4 @@ volumes:
   caddy-config:
   caddy-logs:
   agent-data:
+  agent-update:

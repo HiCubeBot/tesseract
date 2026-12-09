@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, R
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from tesseract import audit
+from tesseract import audit, nodeupdate
 from tesseract import nodes as node_svc
 from tesseract.autoban import expire_bans
 from tesseract.caddy.config import config_hash
@@ -182,6 +182,12 @@ async def get_config(
         await asyncio.sleep(1.0)
 
 
+class UpdaterIn(BaseModel):
+    available: bool = False
+    requested: str | None = Field(default=None, max_length=32)
+    result: str | None = Field(default=None, max_length=255)
+
+
 class StatusIn(BaseModel):
     agent_version: str = Field(default="", max_length=32)
     caddy_version: str | None = Field(default=None, max_length=64)
@@ -200,12 +206,14 @@ class StatusIn(BaseModel):
     # Container mit tesseract.*-Labels (nur mit TESSERACT_DOCKER_HOST beim Agent)
     containers: list[dict[str, Any]] | None = Field(default=None, max_length=2000)
     docker_error: str | None = Field(default=None, max_length=1000)
+    # Updater-Dienst (#30): vorhanden, gerade übergebene Version, letzte Rückmeldung
+    updater: UpdaterIn | None = None
 
 
 @router.post("/status")
 def post_status(body: StatusIn, request: Request, node: AgentNode, db: DB) -> dict[str, Any]:
     report = body.model_dump(
-        exclude={"running_config_b64", "caddy_metrics", "containers", "docker_error"}
+        exclude={"running_config_b64", "caddy_metrics", "containers", "docker_error", "updater"}
     )
     if body.running_config_b64:
         try:
@@ -216,6 +224,9 @@ def post_status(body: StatusIn, request: Request, node: AgentNode, db: DB) -> di
             ) from e
     node_svc.record_status(db, node, report)
     node.agent_ip = client_ip(request)
+    if body.updater is not None:
+        nodeupdate.record(node, body.updater.model_dump())
+    nodeupdate.step(db, {node.id: body.updater.requested if body.updater else None})
     db.commit()
     g = get_general(db)
     if g["docker_enabled"] and body.containers is not None:
@@ -235,6 +246,8 @@ def post_status(body: StatusIn, request: Request, node: AgentNode, db: DB) -> di
         "caddy_metrics": want,
         # nach einem CA-Wechsel: Zertifikat gleich erneuern, nicht erst kurz vor Ablauf
         "renew_cert": node_cert_outdated(db, node),
+        # Update aus dem Controller: diese Version an den Updater übergeben
+        "update_to": node.update_target if node.update_state == "requested" else None,
     }
 
 

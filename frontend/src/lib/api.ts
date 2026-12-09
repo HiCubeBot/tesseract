@@ -549,6 +549,24 @@ export interface NodeInfo {
   /** IP, von der der Agent kommt, und ihre Art */
   agent_ip: string | null;
   network: 'intern' | 'privat' | 'internet' | null;
+  /** Agent älter als der Controller */
+  update_available: boolean;
+  /** warum „Aktualisieren“ gerade nicht geht (null = geht) */
+  update_blocker: string | null;
+  /** Updater-Dienst auf dem Node vorhanden (Compose-Profil „updater“) */
+  updater: boolean;
+  updater_result: string | null;
+  update_target: string | null;
+  update_state: 'queued' | 'requested' | 'done' | 'failed' | null;
+  update_message: string | null;
+}
+
+/** Nodes aktualisieren: Version des Controllers, Befehl von Hand, Zahl veralteter Nodes */
+export interface NodeUpdateInfo {
+  controller_version: string;
+  command: string;
+  outdated: number;
+  eligible: number;
 }
 
 export interface JoinToken {
@@ -826,6 +844,10 @@ export const ACTION_LABELS: Record<string, string> = {
   device_expiring: t('Gerätezertifikat läuft bald ab'),
   ca_expiring: t('Zwischenzertifikat läuft bald ab'),
   node_cert_expiring: t('Node-Zertifikat läuft bald ab'),
+  node_update_started: t('Node-Update gestartet'),
+  node_update_done: t('Node aktualisiert'),
+  node_update_failed: t('Node-Update fehlgeschlagen'),
+  node_outdated: t('Node veraltet'),
   custom_cert_expiring: t('Eigenes Zertifikat läuft bald ab'),
   passkey_added: t('Passkey hinzugefügt'),
   passkey_removed: t('Passkey entfernt'),
