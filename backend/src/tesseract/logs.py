@@ -24,7 +24,7 @@ from typing import Any
 from sqlalchemy import Select, String, cast, delete, or_, select
 from sqlalchemy.orm import Session
 
-from tesseract.db.models import Device, LogEntry, Node, utcnow
+from tesseract.db.models import Device, IpList, LogEntry, Node, utcnow
 
 log = logging.getLogger("tesseract.logs")
 
@@ -304,6 +304,61 @@ class IngestResult:
     violations: list[tuple[str, str]] = field(default_factory=list)
 
 
+# ---------- Herkunft ----------
+
+INTERNET = "Internet"
+LAN = "LAN"
+CERT = "Zertifikat"
+# private Adressen (RFC 1918, CGNAT z. B. Tailscale, ULA, Loopback, Link-Local)
+LAN_NETWORKS = [
+    ipaddress.ip_network(n)
+    for n in (
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "100.64.0.0/10",
+        "127.0.0.0/8",
+        "169.254.0.0/16",
+        "fc00::/7",
+        "fe80::/10",
+        "::1/128",
+    )
+]
+
+
+def named_networks(db: Session) -> list[tuple[str, list[Any]]]:
+    """Benannte Netze (Einstellungen › Integrationen) für die Herkunft einer Anfrage."""
+    out: list[tuple[str, list[Any]]] = []
+    for lst in db.scalars(select(IpList).order_by(IpList.name)):
+        nets = []
+        for e in lst.entries or []:
+            try:
+                nets.append(ipaddress.ip_network(str(e).strip(), strict=False))
+            except ValueError:
+                continue
+        if nets:
+            out.append((lst.name, nets))
+    return out
+
+
+def origin(ip: str, device: bool, networks: list[tuple[str, list[Any]]]) -> str:
+    """Herkunft für Grafana (Sankey): „Zertifikat“ (Gerät mit Client-Zertifikat), der Name des
+    ersten benannten Netzes mit dieser IP (z. B. „Heimnetz“, „VPN“), „LAN“ für sonstige private
+    Adressen, sonst „Internet“."""
+    if device:
+        return CERT
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return INTERNET
+    for name, nets in networks:
+        if any(addr.version == n.version and addr in n for n in nets):
+            return name
+    if any(addr.version == n.version and addr in n for n in LAN_NETWORKS):
+        return LAN
+    return INTERNET
+
+
 def ingest(
     db: Session,
     node: Node,
@@ -326,6 +381,7 @@ def ingest(
         else {}
     )
     seen: dict[int, datetime] = {}
+    networks = named_networks(db) if (sink is not None or metrics is not None) else []
     for p in parsed:
         ev = tracker.take(p["ip"], p["uri"], p["ts"])
         reason = p["reason"]
@@ -334,6 +390,7 @@ def ingest(
         device = devices.get(_serial_hex(p["client_serial"])) if p["client_serial"] else None
         ts = datetime.fromtimestamp(p["ts"], UTC)
         where = geo.lookup(p["ip"]) if geo else dict.fromkeys(GEO_FIELDS)
+        came = origin(p["ip"], device is not None, networks)
         db.add(
             LogEntry(
                 ts=ts,
@@ -372,6 +429,7 @@ def ingest(
                     "host": p["host"],
                     "reason": reason if reason in REASONS else "ok",
                     "net": p["net"],
+                    "origin": came,
                     "method": p["method"],
                     "uri": p["uri"],
                     "status": p["status"],
@@ -392,7 +450,9 @@ def ingest(
                 }
             )
         if metrics is not None:
-            metrics.observe(node.name, p["host"], p["status"], reason, p["duration_ms"], p["size"])
+            metrics.observe(
+                node.name, p["host"], p["status"], reason, p["duration_ms"], p["size"], came
+            )
         if device is not None:
             seen[device.id] = max(seen.get(device.id, ts), ts)
         result.entries += 1

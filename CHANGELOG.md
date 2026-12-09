@@ -4,6 +4,28 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.36.0] – 2026-12-09
+
+### Hinzugefügt
+- **Grafana-Dashboards im Repository** ([#49](https://github.com/HiCubeBot/tesseract/issues/49)):
+  - `docker/grafana/dashboards/` mit Dashboards für Prometheus (Nodes und Versionen,
+    Anfragen, Fehler, Zertifikate), Loki und VictoriaLogs (Anfragen je Host, Abgelehnte nach
+    Grund, WAF-Regeln, Länder, Top-IPs, Netzbetreiber, Antwortzeiten, Logs). Variablen für
+    Datenquelle, Node und Host, keine fest eingetragenen UIDs.
+  - **Wege der Anfragen** als Sankey-Diagramm: Herkunft (Zertifikat, benanntes Netz, LAN,
+    Internet) → Host → Ergebnis (durchgelassen, WAF, mTLS, IP …).
+  - Optionales **Grafana im Compose-Stack** (Profil `grafana`) mit Provisioning für
+    Datenquellen und Dashboards; die Plugins werden beim Start installiert.
+  - Der Download unter Einstellungen › Metriken liefert genau diese Dateien aus (auch für Loki
+    und VictoriaLogs), ein Test prüft das.
+- Neue Metriken: `tesseract_node_info` (Versionen von Agent und Caddy je Node),
+  `tesseract_certificate_expiry_timestamp_seconds` (CA, Node-Zertifikate, hochgeladene
+  Zertifikate).
+- Label `origin` an `tesseract_requests_total` und Feld `origin` für Loki/VictoriaLogs.
+
+### Geändert
+- VictoriaLogs im Compose-Stack standardmäßig v1.54.0 (vom Grafana-Plugin vorausgesetzt).
+
 ## [1.35.1] – 2026-11-30
 
 ### Behoben

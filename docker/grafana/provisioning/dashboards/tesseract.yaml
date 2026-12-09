@@ -1,0 +1,13 @@
+# Dashboards aus docker/grafana/dashboards – dieselben Dateien, die Tesseract unter
+# Einstellungen › Metriken zum Herunterladen anbietet.
+apiVersion: 1
+
+providers:
+  - name: tesseract
+    folder: Tesseract
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /etc/grafana/dashboards/tesseract

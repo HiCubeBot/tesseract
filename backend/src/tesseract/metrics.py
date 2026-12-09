@@ -16,14 +16,18 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from tesseract import __version__
-from tesseract.db.models import Device, Host, Node, utcnow
+from tesseract.db.models import Authority, CustomCert, Device, Host, Node, utcnow
 
 BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0)
 CADDY_MAX_AGE = 300.0
 
 # Beschreibung für die Einstellungen-Seite (Name, Typ, Bedeutung)
 CATALOG = [
-    ("tesseract_requests_total", "counter", "Anfragen pro Node, Host, Statusklasse und Grund"),
+    (
+        "tesseract_requests_total",
+        "counter",
+        "Anfragen pro Node, Host, Herkunft, Statusklasse und Grund",
+    ),
     ("tesseract_request_duration_seconds", "histogram", "Antwortzeit durchgelassener Anfragen"),
     ("tesseract_response_bytes_total", "counter", "Bytes an Clients pro Node und Host"),
     ("tesseract_waf_blocked_total", "counter", "Von Coraza blockierte Anfragen pro Node und Host"),
@@ -32,6 +36,12 @@ CATALOG = [
     ("tesseract_node_config_in_sync", "gauge", "1 = Node hat den Stand des Controllers geladen"),
     ("tesseract_node_drift", "gauge", "1 = laufende Config weicht ab (lokal geändert)"),
     ("tesseract_hosts", "gauge", "Aktive Hosts pro Node"),
+    ("tesseract_node_info", "gauge", "Versionen von Agent und Caddy pro Node"),
+    (
+        "tesseract_certificate_expiry_timestamp_seconds",
+        "gauge",
+        "Ablauf von CA, Node- und hochgeladenen Zertifikaten (Unix-Zeit)",
+    ),
     ("tesseract_bans_active", "gauge", "Zurzeit gesperrte IPs"),
     ("tesseract_devices", "gauge", "Geräte nach Status"),
     ("tesseract_info", "gauge", "Version des Controllers"),
@@ -52,7 +62,7 @@ class Metrics:
 
     def __init__(self) -> None:
         self.lock = threading.Lock()
-        self.requests: dict[tuple[str, str, str, str], int] = defaultdict(int)
+        self.requests: dict[tuple[str, str, str, str, str], int] = defaultdict(int)
         self.bytes: dict[tuple[str, str], int] = defaultdict(int)
         self.waf: dict[tuple[str, str], int] = defaultdict(int)
         self.hist: dict[tuple[str, str], list[float]] = {}
@@ -60,11 +70,18 @@ class Metrics:
         self.caddy: dict[str, tuple[str, float]] = {}
 
     def observe(
-        self, node: str, host: str, status: int, reason: str, duration_ms: float, size: int
+        self,
+        node: str,
+        host: str,
+        status: int,
+        reason: str,
+        duration_ms: float,
+        size: int,
+        origin: str = "Internet",
     ) -> None:
         klass = f"{status // 100}xx" if status else "abgebrochen"
         with self.lock:
-            self.requests[(node, host, klass, reason)] += 1
+            self.requests[(node, host, origin, klass, reason)] += 1
             self.bytes[(node, host)] += size
             if reason == "waf":
                 self.waf[(node, host)] += 1
@@ -88,8 +105,8 @@ class Metrics:
                 "# HELP tesseract_requests_total Anfragen aus den Zugriffs-Logs",
                 "# TYPE tesseract_requests_total counter",
             ]
-            for (node, host, klass, reason), n in sorted(self.requests.items()):
-                lbl = _labels(node=node, host=host, status=klass, reason=reason)
+            for (node, host, origin, klass, reason), n in sorted(self.requests.items()):
+                lbl = _labels(node=node, host=host, origin=origin, status=klass, reason=reason)
                 out.append(f"tesseract_requests_total{lbl} {n}")
             out += [
                 "# HELP tesseract_response_bytes_total Bytes an Clients",
@@ -154,8 +171,33 @@ def render_state(db: Session, settings: Any) -> list[str]:
         rows["tesseract_node_config_in_sync"].append(f"tesseract_node_config_in_sync{lbl} {sync}")
         rows["tesseract_node_drift"].append(f"tesseract_node_drift{lbl} {int(n.drift)}")
         rows["tesseract_hosts"].append(f"tesseract_hosts{lbl} {hosts.get(n.id, 0)}")
+        # lokaler Node: kein Agent, der Controller selbst übernimmt die Rolle
+        info = _labels(
+            node=n.name,
+            kind=n.kind,
+            agent_version=(n.agent_version or "") if n.is_agent else __version__,
+            caddy_version=n.caddy_version or "",
+        )
+        rows["tesseract_node_info"].append(f"tesseract_node_info{info} 1")
+        if n.cert_not_after:
+            lbl_cert = _labels(kind="node", name=n.name)
+            rows["tesseract_certificate_expiry_timestamp_seconds"].append(
+                f"tesseract_certificate_expiry_timestamp_seconds{lbl_cert} "
+                f"{n.cert_not_after.timestamp():.0f}"
+            )
+    certs = rows["tesseract_certificate_expiry_timestamp_seconds"]
+    expiries = [
+        (f"ca-{a.kind}", a.fingerprint[:16], a.not_after)
+        for a in db.scalars(select(Authority).where(Authority.active))
+    ] + [("custom", c.name, c.not_after) for c in db.scalars(select(CustomCert))]
+    for kind, name, not_after in expiries:
+        lbl_cert = _labels(kind=kind, name=name)
+        certs.append(
+            f"tesseract_certificate_expiry_timestamp_seconds{lbl_cert} {not_after.timestamp():.0f}"
+        )
     for name, lines in rows.items():
-        out += [f"# TYPE {name} gauge", *lines]
+        if lines:
+            out += [f"# TYPE {name} gauge", *lines]
     out += [
         "# TYPE tesseract_bans_active gauge",
         f"tesseract_bans_active {len(active_bans(db))}",

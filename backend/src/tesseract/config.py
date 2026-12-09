@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     # Gebautes Frontend (frontend/dist). Fehlt der Ordner, läuft nur die API.
     static_dir: Path | None = None
 
+    # Grafana-Dashboards (JSON); leer = docker/grafana/dashboards im Repository
+    grafana_dir: Path | None = None
+
     # Admin-API von Caddy (Phase 1: lokaler Caddy im Compose-Stack)
     caddy_admin_url: str = "http://caddy:2019"
     # Adresse, auf der Caddys Admin-API nach dem Laden der Config lauschen soll.
