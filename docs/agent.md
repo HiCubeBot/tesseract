@@ -35,6 +35,7 @@ Paket und Image: `agent/` (Python 3.13, nur `httpx` und `cryptography`).
    | `--registry-token T` (`--registry-user U`) | Anmeldung an der Registry, wenn die Images nicht öffentlich sind (Token mit `read:packages`) |
    | `--dir PFAD` | anderer Ordner statt `/opt/tesseract-node` |
    | `--update` | vorhandene Installation auf die Version des Controllers bringen |
+   | `--updater` / `--no-updater` | Updates aus dem Controller erlauben bzw. wieder abschalten ([unten](#nodes-aus-dem-controller-aktualisieren)) |
    | `--uninstall --yes` | Container, Volumes und Ordner entfernen |
 
    **Interne Controller-Domain** (z. B. `tesseract.lan`, Zertifikat aus Caddys eigener CA): Der
@@ -167,3 +168,43 @@ uv sync
 uv run pytest && uv run ruff check . && uv run ruff format --check .
 docker build -t tesseract-agent:dev agent/     # aus der Repo-Wurzel
 ```
+
+## Nodes aus dem Controller aktualisieren
+
+Läuft ein Agent mit einer älteren Version als der Controller, zeigt **Nodes** „Update
+verfügbar“. Nach drei Tagen kommt einmal die Benachrichtigung „Node veraltet“.
+
+**Mit Updater** (empfohlen, wenn die Nodes nicht von Hand gepflegt werden):
+
+```bash
+curl -fsSL https://tesseract.beispiel.de/install/node.sh | sudo sh -s -- --update --updater
+```
+
+Das schaltet das Compose-Profil `updater` ein (`COMPOSE_PROFILES` und `TESSERACT_NODE_DIR` in der
+`.env`). Danach gibt es auf der Karte des Nodes **Aktualisieren** und oben **Alle aktualisieren**.
+
+Ablauf:
+
+1. Der Controller setzt die Zielversion (seine eigene). Es läuft immer **nur ein Node
+   gleichzeitig**; die übrigen warten.
+2. Der Agent bekommt die Version mit der Antwort auf seine Statusmeldung und legt sie in das
+   gemeinsame Volume `agent-update`. Der Agent selbst hat **keinen** Zugriff auf Docker.
+3. Der Dienst `updater` (Image `docker:cli`, ohne Netzwerk, ohne Capabilities) prüft das Format
+   der Version, trägt sie als `TESSERACT_VERSION` in die `.env` ein, lädt die Images und startet
+   Caddy und Agent neu.
+4. Meldet sich der neue Agent nicht binnen 3 Minuten, stellt der Updater die **alte Version
+   wieder her**. Der Controller markiert den Node dann als fehlgeschlagen und hält das Update
+   der übrigen Nodes an. Ohne Rückmeldung nach 10 Minuten gilt das Update ebenfalls als
+   fehlgeschlagen.
+
+Start, Erfolg und Fehler stehen im Audit-Log und lösen Benachrichtigungen aus
+(„Node aktualisiert“, „Node-Update fehlgeschlagen“).
+
+> **Sicherheit:** Der Updater bindet den Docker-Socket ein und hat damit faktisch Root-Rechte auf
+> dem Node. Er nimmt nur eine Versionsnummer (`1.2.3`) aus einer Datei entgegen, hat kein
+> Netzwerk und startet nur `caddy` und `agent` neu. Wer das nicht möchte, lässt das Profil aus
+> und aktualisiert von Hand: Nodes zeigt dann den passenden Befehl
+> (`… node.sh | sudo sh -s -- --update`).
+
+Einstellbar über die `.env` des Nodes: `TESSERACT_UPDATE_TRIES` (Versuche à
+`TESSERACT_UPDATE_PAUSE` Sekunden, Standard 36 × 5), `UPDATER_DOCKER_VERSION` (Standard `28-cli`).

@@ -18,8 +18,10 @@ docker compose up -d
   (SQLite baut Tabellen dabei neu auf) und prüfen danach alle Verweise. Bis 1.35.0 gingen
   dabei Freigaben, Bereiche und Versionen der Hosts verloren – siehe CHANGELOG 1.35.1.
 - **Caddy** bekommt nach dem Start sofort wieder die komplette Config vom Controller.
-- **Nodes:** zuerst den Controller, dann die Nodes aktualisieren
-  (`docker compose pull && docker compose up -d` auf jedem Node). Der Controller versteht
+- **Nodes:** zuerst den Controller, dann die Nodes aktualisieren – unter **Nodes** per
+  „Aktualisieren“, wenn der Updater läuft ([agent.md](agent.md#nodes-aus-dem-controller-aktualisieren)),
+  sonst mit dem dort angezeigten Befehl oder `docker compose pull && docker compose up -d` auf
+  jedem Node. Der Controller versteht
   auch ältere Agents (ab 0.1); neue Funktionen (z. B. Logs ab 0.2, automatische
   Zertifikats-Erneuerung ab 0.3) brauchen den neuen Agent.
 - Was sich je Version ändert: [CHANGELOG.md](../CHANGELOG.md).

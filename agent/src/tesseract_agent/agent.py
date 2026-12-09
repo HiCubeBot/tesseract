@@ -15,6 +15,7 @@ import base64
 import hashlib
 import json
 import logging
+import re
 import shutil
 import socket
 import ssl
@@ -152,6 +153,86 @@ def read_containers(docker_host: str, transport: httpx.BaseTransport | None = No
             }
         )
     return out
+
+
+# ---------- Updater-Dienst (#30) ----------
+
+# Version, die der Updater annimmt – nur Zahlen, so kommt nichts anderes in die .env
+VERSION_RE = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,4}$")
+# so lange darf der Herzschlag des Updaters alt sein
+UPDATER_ALIVE_SECONDS = 60.0
+
+
+class Updater:
+    """Spricht über Dateien im gemeinsamen Volume mit dem Updater-Dienst.
+
+    - `updater.alive`: Herzschlag des Updaters (Unix-Zeit)
+    - `request`: gewünschte Version (schreibt der Agent, der Updater löscht sie beim Start)
+    - `requested`: zuletzt übergebene Version (bleibt stehen, zur Zuordnung der Rückmeldung)
+    - `result`: Rückmeldung des Updaters, z. B. „ok 1.38.0“ oder „zurueck 1.38.0 …“
+    - `ok`: Version des laufenden Agents nach erfolgreichem Kontakt zum Controller – ohne
+      diese Datei rollt der Updater nach 3 Minuten zurück
+    """
+
+    def __init__(self, folder: Path | None) -> None:
+        self.dir = folder
+
+    def _read(self, name: str) -> str | None:
+        if self.dir is None:
+            return None
+        try:
+            return (self.dir / name).read_text(encoding="utf-8").strip()[:255] or None
+        except OSError:
+            return None
+
+    def _write(self, name: str, text: str) -> bool:
+        if self.dir is None:
+            return False
+        try:
+            tmp = self.dir / f".{name}.tmp"
+            tmp.write_text(f"{text}\n", encoding="utf-8")
+            tmp.replace(self.dir / name)
+        except OSError as e:
+            log.warning("Updater: %s nicht geschrieben: %s", name, e)
+            return False
+        return True
+
+    def available(self, now: float | None = None) -> bool:
+        beat = self._read("updater.alive")
+        try:
+            return beat is not None and (now or time.time()) - float(beat) < UPDATER_ALIVE_SECONDS
+        except ValueError:
+            return False
+
+    def report(self) -> dict[str, Any] | None:
+        if self.dir is None or not self.dir.is_dir():
+            return None
+        return {
+            "available": self.available(),
+            "requested": self._read("requested"),
+            "result": self._read("result"),
+        }
+
+    def request(self, version: str) -> bool:
+        """Version an den Updater übergeben – einmal pro Version."""
+        if not VERSION_RE.match(version) or not self.available():
+            return False
+        if self._read("requested") == version and self._read("request") is None:
+            # schon übergeben (läuft oder ist fertig) – nicht noch einmal anstoßen
+            result = self._read("result") or ""
+            if not result.startswith(("fehler", "zurueck")):
+                return False
+        if self.dir is not None:
+            (self.dir / "result").unlink(missing_ok=True)
+        if self._write("request", version) and self._write("requested", version):
+            log.info("Update auf %s an den Updater übergeben", version)
+            return True
+        return False
+
+    def confirm(self, version: str) -> None:
+        """Nach erfolgreichem Kontakt zum Controller: dieser Agent läuft."""
+        if self.dir is not None and self.dir.is_dir() and self._read("ok") != version:
+            self._write("ok", version)
 
 
 def caddy_version(binary: str) -> str | None:
@@ -327,6 +408,7 @@ class Agent:
         self._modules: list[str] | None = None
         self._modules_at = 0.0
         self._version = caddy_version(settings.caddy_bin or "caddy")
+        self.updater = Updater(settings.update_dir)
 
     # --- Verbindung ---
 
@@ -528,6 +610,9 @@ class Agent:
                 report["caddy_metrics"] = self.caddy.metrics()
         except httpx.HTTPError as e:
             report["load_error"] = self.load_error or f"Caddy nicht erreichbar: {e}"
+        updater = self.updater.report()
+        if updater is not None:
+            report["updater"] = updater
         if self.settings.docker_host or self._docker_transport:
             try:
                 report["containers"] = read_containers(
@@ -611,6 +696,10 @@ class Agent:
         except ValueError:
             answer = {}
         self.want_metrics = bool(answer.get("caddy_metrics"))
+        self.updater.confirm(__version__)
+        target = answer.get("update_to")
+        if isinstance(target, str) and target != __version__:
+            self.updater.request(target)
         if answer.get("renew_cert") and not self.renew_requested:
             log.info("Controller hat eine neue CA – Zertifikat wird erneuert")
             self.renew_requested = True

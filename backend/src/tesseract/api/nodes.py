@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 
-from tesseract import audit
+from tesseract import audit, nodeupdate
 from tesseract import nodes as node_svc
 from tesseract.caddy.config import redact
 from tesseract.db.models import Host, Node
@@ -57,6 +57,14 @@ class NodeOut(BaseModel):
     controller_url: str | None = None
     agent_ip: str | None = None
     network: str | None = None
+    # Update aus dem Controller (#30)
+    update_available: bool = False
+    update_blocker: str | None = None
+    updater: bool = False
+    updater_result: str | None = None
+    update_target: str | None = None
+    update_state: str | None = None
+    update_message: str | None = None
 
 
 class JoinToken(BaseModel):
@@ -186,6 +194,13 @@ def _out(
         controller_url=node.controller_url if node.is_agent else None,
         agent_ip=node.agent_ip if node.is_agent else None,
         network=_network(node.agent_ip, internal) if node.is_agent else None,
+        update_available=nodeupdate.outdated(node),
+        update_blocker=nodeupdate.blocker(node),
+        updater=node.updater,
+        updater_result=node.updater_result,
+        update_target=node.update_target,
+        update_state=node.update_state,
+        update_message=node.update_message,
     )
 
 
@@ -211,6 +226,9 @@ def _join(request: Request, db, settings, token: str, node: Node) -> JoinToken:
 
 @router.get("")
 def list_nodes(db: DB, _: CurrentActor, settings: AppSettings) -> list[NodeOut]:
+    # Zeitüberschreitungen der Updates auch ohne Statusmeldung erkennen
+    nodeupdate.step(db)
+    db.commit()
     counts = dict(db.execute(select(Host.node_id, func.count()).group_by(Host.node_id)).all())
     public = _public_hosts(db)
     g = get_general(db)
@@ -219,6 +237,55 @@ def list_nodes(db: DB, _: CurrentActor, settings: AppSettings) -> list[NodeOut]:
         _out(db, n, settings, counts.get(n.id, 0), public, internal)
         for n in db.scalars(select(Node).order_by(Node.name))
     ]
+
+
+class UpdateInfo(BaseModel):
+    controller_version: str
+    # Befehl für Nodes ohne Updater (auf dem Server ausführen)
+    command: str
+    outdated: int
+    eligible: int
+
+
+@router.get("/update-info")
+def update_info(request: Request, db: DB, _: CurrentActor) -> UpdateInfo:
+    """Version des Controllers, Befehl zum Aktualisieren von Hand, Zahl veralteter Nodes."""
+    from tesseract.api.install import install_info
+
+    nodes = [n for n in db.scalars(select(Node)) if nodeupdate.outdated(n)]
+    cmd = install_info(request, db, args="--update")["command"]
+    return UpdateInfo(
+        controller_version=nodeupdate.controller_version(),
+        command=cmd,
+        outdated=len(nodes),
+        eligible=sum(1 for n in nodes if nodeupdate.blocker(n) is None),
+    )
+
+
+@router.post("/update-all")
+def update_all(db: DB, actor: CurrentActor, settings: AppSettings) -> list[NodeOut]:
+    """Alle veralteten Nodes mit Updater nacheinander aktualisieren (gestaffelt)."""
+    nodes = [n for n in db.scalars(select(Node).order_by(Node.name)) if not nodeupdate.blocker(n)]
+    if not nodes:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Kein Node kann gerade aktualisiert werden")
+    for n in nodes:
+        nodeupdate.queue(db, n, actor.name, actor.ip)
+    nodeupdate.step(db)
+    db.commit()
+    return [_out(db, n, settings) for n in nodes]
+
+
+@router.post("/{node_id}/update")
+def update_one(node_id: int, db: DB, actor: CurrentActor, settings: AppSettings) -> NodeOut:
+    """Diesen Node auf die Version des Controllers bringen (über den Updater-Dienst)."""
+    node = _get(db, node_id)
+    why = nodeupdate.blocker(node)
+    if why:
+        raise HTTPException(status.HTTP_409_CONFLICT, why)
+    nodeupdate.queue(db, node, actor.name, actor.ip)
+    nodeupdate.step(db)
+    db.commit()
+    return _out(db, node, settings)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

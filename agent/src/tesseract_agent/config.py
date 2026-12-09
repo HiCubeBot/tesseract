@@ -31,6 +31,9 @@ class Settings:
     # Docker-API für Hosts aus Container-Labels (z. B. tcp://docker-socket-proxy:2375 oder
     # unix:///var/run/docker.sock); leer = keine Container melden
     docker_host: str = ""
+    # Gemeinsames Volume mit dem Updater-Dienst (Compose-Profil „updater“, #30); fehlt der
+    # Ordner oder meldet sich der Updater nicht, gibt es keine Updates aus dem Controller
+    update_dir: Path | None = Path("/update")
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "Settings":
@@ -51,6 +54,7 @@ class Settings:
             caddy_bin=get("CADDY_BIN"),
             caddy_tls_address=get("CADDY_TLS_ADDRESS"),
             docker_host=get("DOCKER_HOST"),
+            update_dir=Path(p) if (p := get("UPDATE_DIR", "/update")) else None,
         )
 
     # Dateien im Datenverzeichnis

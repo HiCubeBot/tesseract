@@ -54,6 +54,9 @@ EVENTS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "ca_expiring": ("Zwischenzertifikat läuft ab", "critical", ("ca_expiring",)),
     "node_cert_expiring": ("Node-Zertifikat läuft ab", "warn", ("node_cert_expiring",)),
     "custom_cert_expiring": ("Eigenes Zertifikat läuft ab", "warn", ("custom_cert_expiring",)),
+    "node_update_done": ("Node aktualisiert", "info", ("node_update_done",)),
+    "node_update_failed": ("Update eines Nodes fehlgeschlagen", "warn", ("node_update_failed",)),
+    "node_outdated": ("Node veraltet", "warn", ("node_outdated",)),
 }
 ACTION_EVENT = {a: ev for ev, (_, _, actions) in EVENTS.items() for a in actions}
 
@@ -172,6 +175,22 @@ def describe(e: AuditEntry, lang: str = "de") -> str:
             "custom_cert_expiring": "Unter Zertifikate erneuern",
         }[a]
         return _("{0}: noch {1} Tage – {2}", e.target, days, _(hint))
+    if a == "node_update_done":
+        return _("{0} läuft jetzt mit Version {1}", e.target, d.get("version") or "?")
+    if a == "node_update_failed":
+        return _(
+            "{0}: Update auf {1} fehlgeschlagen – {2}",
+            e.target,
+            d.get("to") or "?",
+            d.get("error") or "?",
+        )
+    if a == "node_outdated":
+        return _(
+            "{0} hat Agent {1}, der Controller {2} – unter Nodes aktualisieren",
+            e.target,
+            d.get("version") or "?",
+            d.get("controller") or "?",
+        )
     if a == "backup_failed":
         return _("Sicherung fehlgeschlagen: {0}", d.get("error", "?"))
     if a == "enrollment_code_wrong":

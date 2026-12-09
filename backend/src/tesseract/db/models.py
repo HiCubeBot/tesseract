@@ -149,6 +149,16 @@ class Node(Base):
     # Hochzählen = Agent soll neu laden, auch wenn sich nichts geändert hat („Überschreiben“)
     force_seq: Mapped[int] = mapped_column(default=0)
 
+    # --- Update aus dem Controller (#30) ---
+    # Updater-Dienst auf dem Node vorhanden (Agent meldet es) und dessen letzte Rückmeldung
+    updater: Mapped[bool] = mapped_column(default=False)
+    updater_result: Mapped[str | None] = mapped_column(String(255))
+    # Zielversion und Stand: queued (wartet auf andere Nodes) | requested | done | failed
+    update_target: Mapped[str | None] = mapped_column(String(32))
+    update_state: Mapped[str | None] = mapped_column(String(16))
+    update_requested_at: Mapped[datetime | None]
+    update_message: Mapped[str | None] = mapped_column(String(255))
+
     # --- Abweichung ---
     # Prüfsumme der Config, die gerade wirklich in Caddy läuft
     running_hash: Mapped[str | None] = mapped_column(String(64))

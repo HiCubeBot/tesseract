@@ -59,6 +59,14 @@ EN: dict[str, str] = {
     "{0}: noch {1} Tage – {2}": "{0}: {1} days left – {2}",
     "Sicherung fehlgeschlagen: {0}": "Backup failed: {0}",
     "Einladung für {0} von {1}": "Invitation for {0} from {1}",
+    "Node aktualisiert": "Node updated",
+    "Update eines Nodes fehlgeschlagen": "Node update failed",
+    "Node veraltet": "Node outdated",
+    "{0} läuft jetzt mit Version {1}": "{0} now runs version {1}",
+    "{0}: Update auf {1} fehlgeschlagen – {2}": "{0}: update to {1} failed – {2}",
+    "{0} hat Agent {1}, der Controller {2} – unter Nodes aktualisieren": (
+        "{0} runs agent {1}, the controller {2} – update it under Nodes"
+    ),
     "Testmeldung": "Test message",
     "Wenn das ankommt, klappen die Benachrichtigungen.": (
         "If this arrives, notifications are working."
