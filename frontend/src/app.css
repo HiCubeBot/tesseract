@@ -43,6 +43,8 @@
   --overlay: rgba(255, 255, 255, 0.02);
   --overlay-strong: rgba(255, 255, 255, 0.08);
   --text-faint: #5e6573;
+  /* Karte: Land ohne Anfragen */
+  --map-land: #2b313d;
 
   color-scheme: dark;
 }
@@ -51,6 +53,7 @@
    (data-theme an <html>, gesetzt in lib/theme.svelte.ts) */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='dark']) {
+    --map-land: #e3e6ec;
     --bg: #f4f5f8;
     --bg-sunken: #eceef2;
     --sidebar: #ffffff;
@@ -85,6 +88,7 @@
   }
 }
 :root[data-theme='light'] {
+  --map-land: #e3e6ec;
   --bg: #f4f5f8;
   --bg-sunken: #eceef2;
   --sidebar: #ffffff;

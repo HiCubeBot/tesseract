@@ -3,7 +3,11 @@
   /**
    * Zoombare Herkunftskarte: Mausrad/Pinch bzw. Knöpfe zum Zoomen, Ziehen zum Verschieben.
    * Punkte: Städte (mit Stadt-Datenbank) oder Länder. Nahe Punkte werden je nach Zoom zu einem
-   * Kreis zusammengefasst („Karlsruhe +35“). Kartendaten aus dem eigenen Build (Natural Earth).
+   * Kreis zusammengefasst („Karlsruhe +35“). Kartendaten aus dem eigenen Build (Natural Earth):
+   * zuerst die groben 110m-Grenzen, ab Zoom 3 die genaueren 50m-Grenzen (kleine Länder wie
+   * Luxemburg, Malta, Singapur). Optional Länder nach Anzahl eingefärbt (logarithmisch, mit
+   * Legende) und je Punkt der Anteil der Abgelehnten als roter Ring. Bedienung auch per Tastatur
+   * (Pfeile, +/−, 0) und im Vollbild.
    */
   import { geoArea, geoNaturalEarth1, geoPath } from 'd3-geo';
   import { feature } from 'topojson-client';
@@ -19,6 +23,8 @@
     count: number;
     lat?: number;
     lon?: number;
+    /** davon abgelehnt – zeigt den Anteil als roten Ring */
+    denied?: number;
   }
 
   interface Props {
@@ -31,37 +37,74 @@
     selected?: string | null;
     /** Klick auf ein Land (bzw. ins Meer: null) */
     onSelect?: (code: string | null) => void;
+    /** Klick auf einen Punkt (Stadt bzw. Land) */
+    onPoint?: (p: Point) => void;
+    /** Kreise anzeigen */
+    bubbles?: boolean;
+    /** Länder nach Anzahl einfärben (ISO-Code → Anzahl) */
+    shade?: Map<string, number> | null;
+    /** Anteil der Abgelehnten als Ring zeigen */
+    ring?: boolean;
   }
 
-  let { points, label, color = '#8B7CF6', unit = 'Anfragen', selected = null, onSelect }: Props = $props();
+  let {
+    points,
+    label,
+    color = '#8B7CF6',
+    unit = 'Anfragen',
+    selected = null,
+    onSelect,
+    onPoint,
+    bubbles = true,
+    shade = null,
+    ring = false
+  }: Props = $props();
 
   type Country = Feature<Geometry, { name: string }> & { code: string };
-  let countries = $state<Country[]>([]);
+  // grobe Grenzen (Projektion wird daran ausgerichtet) und – ab Zoom 3 nachgeladen – genaue
+  let coarse110 = $state<Country[]>([]);
+  let fine50 = $state<Country[] | null>(null);
   let width = $state(0);
+  let fullscreen = $state(false);
+  let frameEl = $state<HTMLDivElement | null>(null);
 
-  import('world-atlas/countries-110m.json').then((m) => {
-    const topo = m.default as unknown as Parameters<typeof feature>[0] & { objects: { countries: never } };
+  function toCountries(m: { default: unknown }): Country[] {
+    const topo = m.default as Parameters<typeof feature>[0] & { objects: { countries: never } };
     const fc = feature(topo, topo.objects.countries) as unknown as FeatureCollection<Geometry, { name: string }>;
-    countries = fc.features
+    return fc.features
       .map((f) => ({ ...f, code: NUMERIC_TO_ALPHA2[String(f.id)] ?? NAME_TO_ALPHA2[f.properties.name] ?? '' }))
       .filter((f) => f.code !== 'AQ');
-  });
+  }
+
+  import('world-atlas/countries-110m.json').then((m) => (coarse110 = toCountries(m)));
+  let loadingFine = false;
+  function loadFine() {
+    if (fine50 || loadingFine) return;
+    loadingFine = true;
+    import('world-atlas/countries-50m.json').then((m) => (fine50 = toCountries(m))).catch(() => (loadingFine = false));
+  }
 
   const W = $derived(Math.max(300, width || 800));
-  const H = $derived(Math.round(W * 0.52));
+  // im Vollbild die ganze Höhe nutzen
+  let screenH = $state(typeof window !== 'undefined' ? window.innerHeight : 800);
+  const H = $derived(fullscreen ? Math.max(300, screenH - 60) : Math.round(W * 0.52));
   const projection = $derived(
-    countries.length
-      ? geoNaturalEarth1().fitSize([W, H], { type: 'FeatureCollection', features: countries } as FeatureCollection)
+    coarse110.length
+      ? geoNaturalEarth1().fitSize([W, H], { type: 'FeatureCollection', features: coarse110 } as FeatureCollection)
       : null
   );
   const path = $derived(projection ? geoPath(projection) : null);
-  const byCode = $derived(new Map(countries.map((c) => [c.code, c])));
+  const byCode = $derived(new Map(coarse110.map((c) => [c.code, c])));
 
   // Ansicht: Zoomfaktor k und Verschiebung (tx, ty) in SVG-Koordinaten
   let k = $state(1);
   let tx = $state(0);
   let ty = $state(0);
   const MAX_K = 40;
+  const countries = $derived(k >= 3 && fine50 ? fine50 : coarse110);
+  $effect(() => {
+    if (k >= 2.5) loadFine();
+  });
 
   function clampView() {
     tx = Math.min(0, Math.max(W - W * k, tx));
@@ -148,9 +191,21 @@
     downAt = null;
     if (wasClick && onSelect) {
       // Wegen Pointer-Capture kommt der Klick am SVG an – Land unter dem Zeiger suchen
-      const el = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x instanceof SVGPathElement && x.dataset.code);
-      const code = (el as SVGPathElement | undefined)?.dataset.code ?? null;
-      onSelect(code && code === selected ? null : code);
+      const hits = document.elementsFromPoint(e.clientX, e.clientY);
+      const dot = hits.find((x) => x instanceof SVGCircleElement && (x as SVGElement).dataset.key) as SVGElement | undefined;
+      const hit = dot ? clusters.find((c) => c.lead.key === dot.dataset.key) : undefined;
+      if (hit && onPoint) onPoint(hit.lead);
+      else {
+        const el = hits.find((x) => x instanceof SVGPathElement && x.dataset.code);
+        const code = (el as SVGPathElement | undefined)?.dataset.code ?? (hit ? hit.lead.country : null);
+        onSelect(code && code === selected ? null : code);
+      }
+    } else if (wasClick && onPoint) {
+      const dot = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x instanceof SVGCircleElement && (x as SVGElement).dataset.key) as
+        | SVGElement
+        | undefined;
+      const hit = dot ? clusters.find((c) => c.lead.key === dot.dataset.key) : undefined;
+      if (hit) onPoint(hit.lead);
     }
     if (pointers.size < 2) pinchDist = 0;
     if (pointers.size === 0) grabbing = false;
@@ -161,6 +216,42 @@
     tx = 0;
     ty = 0;
   }
+
+  /** Tastatur: Pfeile verschieben, +/− zoomen, 0 = ganze Welt, Esc hebt die Auswahl auf */
+  function onKey(e: KeyboardEvent) {
+    const step = 40;
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [step, 0],
+      ArrowRight: [-step, 0],
+      ArrowUp: [0, step],
+      ArrowDown: [0, -step]
+    };
+    if (moves[e.key]) {
+      tx += moves[e.key][0];
+      ty += moves[e.key][1];
+      clampView();
+    } else if (e.key === '+' || e.key === '=') zoomAt(1.6, W / 2, H / 2);
+    else if (e.key === '-' || e.key === '_') zoomAt(1 / 1.6, W / 2, H / 2);
+    else if (e.key === '0') reset();
+    else if (e.key === 'Escape' && selected && onSelect) onSelect(null);
+    else return;
+    e.preventDefault();
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await frameEl?.requestFullscreen();
+    } catch {
+      // Vollbild nicht erlaubt (z. B. iPhone) – Karte bleibt, wie sie ist
+    }
+  }
+  function onFullscreenChange() {
+    fullscreen = !!document.fullscreenElement && document.fullscreenElement === frameEl;
+    screenH = window.innerHeight;
+    reset();
+  }
+  const canFullscreen = typeof document !== 'undefined' && !!document.fullscreenEnabled;
 
   /** An ein Land heranzoomen (größtes Teilstück, damit Frankreich nicht in der Karibik endet) */
   function zoomTo(code: string) {
@@ -232,24 +323,63 @@
     return out;
   });
   const max = $derived(Math.max(1, ...clusters.map((c) => c.count)));
+  // Anteil der Abgelehnten je Kreis (Summe über die zusammengefassten Punkte)
+  const deniedOf = $derived.by(() => {
+    const out = new Map<string, number>();
+    if (!ring) return out;
+    const R = 22 / k;
+    const sorted = [...placed].sort((a, b) => b.count - a.count);
+    for (const p of sorted) {
+      const c = clusters.find((o) => Math.hypot(o.lead.x - p.x, o.lead.y - p.y) < R);
+      if (c) out.set(c.lead.key, (out.get(c.lead.key) ?? 0) + (p.denied ?? 0));
+    }
+    return out;
+  });
+
+  // Einfärbung: logarithmisch zwischen 1 und dem größten Wert
+  const shadeMax = $derived(shade ? Math.max(1, ...shade.values()) : 1);
+  function shadeLevel(n: number | undefined): number {
+    if (!n) return 0;
+    return Math.log1p(n) / Math.log1p(shadeMax);
+  }
+  /** Anteil der Farbe für die Einfärbung (CSS-Variable --p), undefined = nicht eingefärbt */
+  function shadePct(n: number | undefined): string | undefined {
+    if (!shade || !n) return undefined;
+    return Math.round(14 + 76 * shadeLevel(n)) + '%';
+  }
+  const legendSteps = $derived.by(() => {
+    if (!shade || shadeMax <= 1) return [1];
+    const out = [1];
+    for (let v = 10; v < shadeMax; v *= 10) out.push(v);
+    out.push(shadeMax);
+    return out;
+  });
   const radius = (n: number) => Math.max(3, Math.sqrt(n / max) * Math.min(28, W / 30));
   const labelled = $derived(new Set(clusters.slice(0, 8).map((c) => c.lead.key)));
   const active = $derived(new Set(points.map((p) => p.country)));
 
   let hover = $state<(typeof clusters)[number] | null>(null);
+  let hoverCountry = $state<string | null>(null);
   const sx = (x: number) => x * k + tx;
   const sy = (y: number) => y * k + ty;
 </script>
 
+<svelte:document onfullscreenchange={onFullscreenChange} />
+
 <figure class="map" bind:clientWidth={width}>
   {#if path}
-    <div class="frame">
+    <div class="frame" class:full={fullscreen} class:narrow={W < 560} bind:this={frameEl} style:--map-color={color}>
+      <!-- Karte als Anwendung: per Tastatur bedienbar (Pfeile, +/−, 0, Esc) -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <svg
+        tabindex="0"
+        onkeydown={onKey}
         width={W}
         height={H}
         viewBox="0 0 {W} {H}"
-        role="img"
+        role="application"
         aria-label={label}
+        aria-roledescription={t('Karte')}
         class:grabbing
         bind:this={svgEl}
         onpointerdown={onDown}
@@ -270,25 +400,47 @@
               class:active={active.has(c.code)}
               class:selected={selected === c.code}
               class:clickable={!!onSelect && !!c.code}
+              class:shaded={selected !== c.code && !!shadePct(shade?.get(c.code))}
+              style:--p={shadePct(shade?.get(c.code))}
               style:stroke-width={(selected === c.code ? 1.6 : 0.6) / k}
+              role="presentation"
+              onpointerenter={() => (hoverCountry = shade && c.code ? c.code : null)}
+              onpointerleave={() => (hoverCountry = null)}
             />
           {/each}
         </g>
-        {#each clusters as c (c.lead.key)}
-          {@const r = radius(c.count)}
-          <circle
-            cx={sx(c.x)}
-            cy={sy(c.y)}
-            {r}
-            fill={color}
-            class="bubble"
-            class:dim={hover !== null && hover !== c}
-            role="presentation"
-            onpointerenter={() => (hover = c)}
-            onpointerleave={() => (hover = null)}
-          />
-        {/each}
-        {#each clusters as c (c.lead.key)}
+        {#if bubbles}
+          {#each clusters as c (c.lead.key)}
+            {@const r = radius(c.count)}
+            {@const share = ring ? Math.min(1, (deniedOf.get(c.lead.key) ?? 0) / Math.max(1, c.count)) : 0}
+            <circle
+              cx={sx(c.x)}
+              cy={sy(c.y)}
+              {r}
+              fill={color}
+              data-key={c.lead.key}
+              class="bubble"
+              class:clickable={!!onPoint || !!onSelect}
+              class:dim={hover !== null && hover !== c}
+              role="presentation"
+              onpointerenter={() => (hover = c)}
+              onpointerleave={() => (hover = null)}
+            />
+            {#if share > 0}
+              <!-- Anteil der Abgelehnten: roter Ring im Uhrzeigersinn ab 12 Uhr -->
+              <circle
+                cx={sx(c.x)}
+                cy={sy(c.y)}
+                r={r + 1.5}
+                class="ring"
+                pathLength="100"
+                stroke-dasharray="{share * 100} 100"
+                transform="rotate(-90 {sx(c.x)} {sy(c.y)})"
+              />
+            {/if}
+          {/each}
+        {/if}
+        {#each bubbles ? clusters : [] as c (c.lead.key)}
           {#if labelled.has(c.lead.key)}
             {@const r = radius(c.count)}
             <text x={sx(c.x) + r + 4} y={sy(c.y) + 4} class="lbl">
@@ -301,12 +453,38 @@
         <button type="button" aria-label={t('Hineinzoomen')} onclick={() => zoomAt(1.6, W / 2, H / 2)}>+</button>
         <button type="button" aria-label={t('Herauszoomen')} onclick={() => zoomAt(1 / 1.6, W / 2, H / 2)}>−</button>
         <button type="button" aria-label={t('Ganze Welt')} title={t('Ganze Welt')} onclick={reset} disabled={k === 1}>⌂</button>
+        {#if canFullscreen}
+          <button
+            type="button"
+            aria-label={fullscreen ? t('Vollbild beenden') : t('Vollbild')}
+            title={fullscreen ? t('Vollbild beenden') : t('Vollbild')}
+            aria-pressed={fullscreen}
+            onclick={toggleFullscreen}>{fullscreen ? '⤡' : '⤢'}</button
+          >
+        {/if}
       </div>
+      {#if shade && shade.size}
+        <div class="legend" aria-hidden="true">
+          <span class="legend-title">{unit}</span>
+          <span class="legend-bar"></span>
+          <span class="legend-ticks">
+            {#each legendSteps as v (v)}<span>{fmt(v)}</span>{/each}
+          </span>
+        </div>
+      {/if}
       {#if hover}
         <div class="tip" style:left="{(sx(hover.x) / W) * 100}%" style:top="{(sy(hover.y) / H) * 100}%">
           <strong>{hover.lead.label}{hover.members > 1 ? t(' und {0} weitere', hover.members - 1) : ''}</strong>
           {#if hover.lead.label !== countryName(hover.lead.country)}<span class="muted">{countryName(hover.lead.country)}</span>{/if}
           <span>{fmt(hover.count)} {unit}</span>
+          {#if ring && (deniedOf.get(hover.lead.key) ?? 0) > 0}
+            <span class="bad">{t('{0} abgelehnt', fmt(deniedOf.get(hover.lead.key) ?? 0))}</span>
+          {/if}
+        </div>
+      {:else if hoverCountry && shade}
+        <div class="tip corner">
+          <strong>{countryName(hoverCountry)}</strong>
+          <span>{fmt(shade.get(hoverCountry) ?? 0)} {unit}</span>
         </div>
       {/if}
     </div>
@@ -318,7 +496,9 @@
       {t('Kreisfläche = Anzahl · mit zwei Fingern oder +/− zoomen, seitlich wischen zum Verschieben{0}', onSelect ? t(' · Land antippen für Details') : '')}
     {:else}
       {t('Kreisfläche = Anzahl · Mausrad, Doppelklick oder +/− zum Zoomen, Ziehen zum Verschieben{0}', onSelect ? t(' · Land anklicken für Details') : '')}
+      {t('· Tastatur: Pfeile, +/−, 0')}
     {/if}
+    {#if ring}{t('· roter Ring = Anteil abgelehnt')}{/if}
   </figcaption>
 </figure>
 
@@ -348,9 +528,22 @@
   svg.grabbing {
     cursor: grabbing;
   }
+  .frame.full {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+  }
+  svg:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
   .land {
-    fill: color-mix(in srgb, var(--text) 9%, var(--surface));
+    fill: var(--map-land);
     stroke: var(--surface);
+  }
+  .land.shaded {
+    fill: color-mix(in srgb, var(--map-color) var(--p), var(--map-land));
   }
   .land.active {
     fill: color-mix(in srgb, var(--accent) 16%, var(--surface-raised));
@@ -373,6 +566,81 @@
   }
   .bubble.dim {
     fill-opacity: 0.25;
+  }
+  .bubble.clickable {
+    cursor: pointer;
+  }
+  .ring {
+    fill: none;
+    stroke: #e5484d;
+    stroke-width: 3;
+    pointer-events: none;
+  }
+  .legend {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 8px;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border: 1px solid var(--border);
+    font-size: 11px;
+    pointer-events: none;
+  }
+  .legend-title {
+    color: var(--text-muted);
+  }
+  .legend-bar {
+    display: block;
+    width: 140px;
+    height: 8px;
+    border-radius: 2px;
+    background: linear-gradient(to right, color-mix(in srgb, var(--map-color) 14%, var(--map-land)), var(--map-color));
+  }
+  .legend-ticks {
+    display: flex;
+    justify-content: space-between;
+    width: 140px;
+    font-variant-numeric: tabular-nums;
+  }
+  /* kleine Karte (Handy): Knöpfe in einer Reihe, Legende kompakt */
+  .narrow .zoom {
+    flex-direction: row;
+    right: 6px;
+    top: 6px;
+  }
+  .narrow .zoom button {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+  .narrow .legend {
+    left: 6px;
+    bottom: 6px;
+    padding: 3px 5px;
+    font-size: 9px;
+  }
+  .narrow .legend-title {
+    display: none;
+  }
+  .narrow .legend-bar,
+  .narrow .legend-ticks {
+    width: 84px;
+  }
+  .narrow .legend-bar {
+    height: 5px;
+  }
+  .tip.corner {
+    left: auto;
+    right: 50px;
+    top: 10px;
+    transform: none;
+  }
+  .tip .bad {
+    color: var(--bad-text, #e5484d);
   }
   .lbl {
     font-size: 11px;
@@ -403,6 +671,9 @@
     font-size: 16px;
     line-height: 1;
     cursor: pointer;
+  }
+  .zoom button:focus-visible {
+    outline: 2px solid var(--accent);
   }
   .zoom button:disabled {
     opacity: 0.5;

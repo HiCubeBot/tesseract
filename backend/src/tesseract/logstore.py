@@ -128,6 +128,13 @@ def sel_from_query(q: str, filter_name: str = "all") -> Sel:
             s.add("method", "eq", value.upper())
         elif key == "country":
             s.add("country", "eq", value.upper())
+        elif key == "city":
+            s.add("city", "eq", value)
+        elif key == "asn":
+            num = value.upper().removeprefix("AS")
+            if not num.isdigit():
+                raise QueryError("asn: Nummer, z. B. AS3320")
+            s.add("asn", "eq", int(num))
         elif key == "device":
             s.add("device", "ire", re.escape(value))
     f = FILTERS.get(filter_name)

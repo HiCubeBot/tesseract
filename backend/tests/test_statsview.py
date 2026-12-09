@@ -136,12 +136,27 @@ def test_geo_endpoint(auth_client: TestClient) -> None:
         ],
     )
     d = auth_client.get("/api/stats/geo").json()
-    assert d["countries"][0] == {"country": "DE", "count": 2}
+    assert d["countries"][0] == {"country": "DE", "count": 2, "denied": 1}
+    assert d["cities"][0]["denied"] == 1
     assert d["cities"][0]["city"] == "Karlsruhe" and d["cities"][0]["count"] == 2
     assert d["asns"][0] == {"asn": 3320, "org": "Deutsche Telekom AG", "count": 2}
     assert d["unknown"] == 1
     den = auth_client.get("/api/stats/geo", params={"which": "denied"}).json()
-    assert den["countries"] == [{"country": "DE", "count": 1}]
+    assert den["countries"] == [{"country": "DE", "count": 1, "denied": 1}]
+    # Stadt und Netzbetreiber: häufigste Adressen zum Sperren (#50)
+    f = auth_client.get("/api/stats/geo", params={"asn": 3320}).json()["focus"]
+    assert f["asn"] == 3320 and f["requests"] == 2 and f["denied"] == 1
+    assert f["ips"] and f["ips"][0]["count"] == 2 and f["ips"][0]["denied"] == 1
+    f = auth_client.get("/api/stats/geo", params={"country": "DE", "city": "Karlsruhe"}).json()[
+        "focus"
+    ]
+    assert f["city"] == "Karlsruhe" and f["requests"] == 2
+    # Log-Suche nach Stadt und Netzbetreiber
+    for q in ("city:Karlsruhe", "asn:AS3320", "asn:3320"):
+        r = auth_client.get("/api/logs", params={"q": q})
+        assert r.status_code == 200, (q, r.text)
+        assert len(r.json()["entries"]) == 2, q
+    assert auth_client.get("/api/logs", params={"q": "asn:x"}).status_code == 422
 
 
 def _enc2(v) -> bytes:
@@ -242,4 +257,7 @@ def test_geo_country_filter(auth_client: TestClient) -> None:
     assert sel["country"] == "DE" and sel["requests"] == 2 and sel["denied"] == 1
     assert {h["host"] for h in sel["hosts"]} == {"a.example.org", "b.example.org"}
     assert auth_client.get("/api/stats/geo").json()["selected"] is None
+    # nur ein Host
+    h = auth_client.get("/api/stats/geo", params={"host": "b.example.org"}).json()
+    assert [c["country"] for c in h["countries"]] == ["DE"] and h["countries"][0]["denied"] == 1
     assert auth_client.get("/api/stats/geo", params={"country": "DEU"}).status_code == 422
