@@ -189,7 +189,8 @@ Das Repository sollte trotzdem privat sein – es zeigt Hostnamen, interne Ziele
 - **Übersicht** zeigt Nodes, Abweichungen, Beitrittsanfragen.
 - **Benachrichtigungen** melden u. a. Node offline, fehlgeschlagene Übertragung oder
   Sicherung, Abweichungen, Ablauf von Zertifikaten.
-- **Prometheus:** `/metrics` (Einstellungen › Metriken), Grafana-Dashboard zum Herunterladen.
+- **Prometheus:** `/metrics` (Einstellungen › Metriken), Grafana-Dashboards zum Herunterladen
+  oder fertig eingerichtet im Compose-Stack, siehe [Grafana](#grafana).
 - **Loki oder VictoriaLogs (optional):** für lange Aufbewahrung der Zugriffs- und WAF-Logs,
   siehe unten.
 - **Audit-Log:** Prüfung der Prüfsummenkette oben auf der Seite.
@@ -246,6 +247,50 @@ eintragen; Mandant als `AccountID` oder `AccountID:ProjectID`. In Grafana mit de
 {job="tesseract"} status:>=500 | stats by (host) count()
 {job="tesseract"} ip:="198.51.100.7"
 ```
+
+### Grafana
+
+Fertige Dashboards liegen im Repository unter `docker/grafana/dashboards/`:
+
+| Datei | Datenquelle | Inhalt |
+|---|---|---|
+| `tesseract-metriken.json` | Prometheus | Nodes und Versionen, Anfragen, Abgelehnte nach Grund, Antwortzeit p95, 5xx, WAF, Daten, Wege (Sankey), Ablauf der Zertifikate |
+| `tesseract-loki.json` | Loki | Anfragen je Host, Abgelehnte nach Grund, Antwortzeit p95, 5xx, Wege (Sankey), WAF-Regeln, Länder, Top-IPs, Netzbetreiber, abgelehnte Anfragen als Logs |
+| `tesseract-victorialogs.json` | VictoriaLogs | wie Loki, mit LogsQL |
+
+Alle Dashboards wählen die Datenquelle über die Variable **Datenquelle** (keine fest
+eingetragenen UIDs) und filtern nach **Node** und **Host**. Unter Einstellungen › Metriken
+lädt man genau diese Dateien herunter (Metriken oben rechts, Loki/VictoriaLogs beim
+Log-Speicher) – ein Test stellt sicher, dass Download und Repository gleich sind.
+
+**Wege der Anfragen (Sankey):** zeigt, woher Anfragen kommen, zu welchem Host sie gehen und
+was mit ihnen passiert. Herkunft ist „Zertifikat“ (Gerät mit Client-Zertifikat), der Name des
+ersten passenden Netzes aus Einstellungen › Integrationen › Netze (z. B. „Heimnetz“, „VPN“),
+„LAN“ für sonstige private Adressen oder „Internet“. Ergebnis ist „durchgelassen“ oder der Grund
+der Ablehnung (WAF, mTLS, IP, …). Die Herkunft steht dafür als Feld `origin` in jedem Eintrag
+für Loki/VictoriaLogs und als Label `origin` an `tesseract_requests_total`. Das Panel braucht
+das Plugin `netsage-sankey-panel`.
+
+**Grafana im Compose-Stack** (Profil `grafana`): Datenquellen und Dashboards sind per
+Provisioning eingerichtet (`docker/grafana/provisioning/`), die Plugins für Sankey und
+VictoriaLogs werden beim Start installiert.
+
+```bash
+# in der .env (optional)
+GRAFANA_ADMIN_PASSWORD=…                    # sonst admin/admin, Grafana fragt nach einem neuen
+GRAFANA_PROMETHEUS_URL=http://prometheus:9090
+
+docker compose --profile grafana --profile victorialogs up -d
+```
+
+Erreichbar macht man Grafana am besten über Tesseract selbst: einen Host mit Ziel
+`http://grafana:3000` anlegen, z. B. mit „Nur mit Zertifikat“. Alternativ den Port in
+`compose.yaml` freigeben. Prometheus gehört nicht zum Stack; die Datenquelle zeigt auf
+`GRAFANA_PROMETHEUS_URL`. Die Dashboards im Ordner „Tesseract“ lassen sich in Grafana nicht
+überschreiben – für eigene Änderungen eine Kopie speichern.
+
+Eigenes Grafana: die JSON-Dateien importieren (Dashboards › Neu › Importieren) und die
+Plugins `netsage-sankey-panel` bzw. `victoriametrics-logs-datasource` installieren.
 
 ### Log-Ansicht und Statistik aus Loki/VictoriaLogs
 

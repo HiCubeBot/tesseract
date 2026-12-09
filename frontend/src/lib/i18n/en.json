@@ -1975,5 +1975,8 @@
  "Netz-Regel": "Network rule",
  "host:git status:403 status:5xx ip:198.51.100.7 ip:198.51.100.0/24 reason:waf rule:942100 node:pi method:POST device:iphone country:DE net:Heimnetz": "host:git status:403 status:5xx ip:198.51.100.7 ip:198.51.100.0/24 reason:waf rule:942100 node:pi method:POST device:iphone country:DE net:Home",
  "Netz „{0}“": "Network “{0}”",
- "Benannte Netze mit Notiz, z. B. „Heimnetz“, „IoT“ oder „WireGuard“ – ein Netz kann mehrere Bereiche haben. Du nutzt sie im IP-Filter der Hosts, für vertrauenswürdige Proxys, interne Netze und „Sicherheit je nach Netz“. Netze nur für einen Host legst du am Host an.": "Named networks with a note, e.g. “Home”, “IoT” or “WireGuard” – a network can have several ranges. Use them in the hosts' IP filter, for trusted proxies, internal networks and “security by network”. Networks for a single host are created on the host."
+ "Benannte Netze mit Notiz, z. B. „Heimnetz“, „IoT“ oder „WireGuard“ – ein Netz kann mehrere Bereiche haben. Du nutzt sie im IP-Filter der Hosts, für vertrauenswürdige Proxys, interne Netze und „Sicherheit je nach Netz“. Netze nur für einen Host legst du am Host an.": "Named networks with a note, e.g. “Home”, “IoT” or “WireGuard” – a network can have several ranges. Use them in the hosts' IP filter, for trusted proxies, internal networks and “security by network”. Networks for a single host are created on the host.",
+ "Grafana-Dashboard für VictoriaLogs (JSON)": "Grafana dashboard for VictoriaLogs (JSON)",
+ "Grafana-Dashboard für Loki (JSON)": "Grafana dashboard for Loki (JSON)",
+ "Mit Grafana im Compose-Stack sind alle Dashboards schon eingerichtet:": "With Grafana in the Compose stack, all dashboards are already set up:"
 }

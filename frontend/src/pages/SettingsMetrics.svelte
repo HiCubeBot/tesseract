@@ -262,6 +262,12 @@
           {t('Zusätzlicher Speicher für lange Aufbewahrung: jeder neue Eintrag geht auch an Loki und lässt sich in Grafana mit LogQL auswerten, z. B.')} <code>{'{job="tesseract", reason="waf"}'} | json</code>{t('. Die Log-Ansicht und die Statistik hier nutzen weiter die eigene Datenbank. Im Compose-Stack:')} <code>docker compose --profile loki up -d</code> {t('und')} <code>http://loki:3100</code>.
         </p>
       {/if}
+      <p class="small">
+        <a href={`/api/settings/observability/grafana/${cfg.loki_kind === 'victorialogs' ? 'victorialogs' : 'loki'}.json`} download>
+          {cfg.loki_kind === 'victorialogs' ? t('Grafana-Dashboard für VictoriaLogs (JSON)') : t('Grafana-Dashboard für Loki (JSON)')}
+        </a>
+        · {t('Mit Grafana im Compose-Stack sind alle Dashboards schon eingerichtet:')} <code>docker compose --profile grafana up -d</code>
+      </p>
       <div class="loki-fields">
         <label class="field">
           <span class="label">{t('Art')}</span>

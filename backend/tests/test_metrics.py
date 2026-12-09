@@ -50,7 +50,10 @@ def test_histogram() -> None:
     text = "\n".join(m.render_counters())
     assert 'tesseract_request_duration_seconds_bucket{node="local",host="git",le="0.025"} 0' in text
     assert 'tesseract_request_duration_seconds_bucket{node="local",host="git",le="0.05"} 1' in text
-    assert 'tesseract_requests_total{node="local",host="git",status="4xx",reason="waf"} 1' in text
+    assert (
+        'tesseract_requests_total{node="local",host="git",origin="Internet",status="4xx",'
+        'reason="waf"} 1' in text
+    )
     assert 'tesseract_waf_blocked_total{node="local",host="git"} 1' in text
 
 
@@ -82,8 +85,8 @@ def test_metrics_endpoint_token(auth_client: TestClient, caddy: FakeCaddy) -> No
     text = r.text
     assert 'tesseract_node_up{node="local",kind="local"} 1' in text
     assert (
-        'tesseract_requests_total{node="local",host="git.example.org",status="2xx",reason="ok"} 1'
-        in text
+        'tesseract_requests_total{node="local",host="git.example.org",origin="Internet",'
+        'status="2xx",reason="ok"} 1' in text
     )
     assert 'tesseract_waf_blocked_total{node="local",host="git.example.org"} 1' in text
     assert (
@@ -124,3 +127,60 @@ def test_grafana(auth_client: TestClient) -> None:
     r = auth_client.get("/api/settings/observability/grafana.json")
     d = json.loads(r.content)
     assert d["uid"] == "tesseract" and len(d["panels"]) >= 8
+
+
+def test_grafana_download_is_repo_file(auth_client: TestClient) -> None:
+    """Download und Provisioning nutzen dieselbe Datei (#49)."""
+    from tesseract.grafana import DASHBOARDS, REPO_DIR
+
+    for kind, name in DASHBOARDS.items():
+        r = auth_client.get(f"/api/settings/observability/grafana/{kind}.json")
+        assert r.status_code == 200, kind
+        assert r.content == (REPO_DIR / name).read_bytes()
+        assert name in r.headers["content-disposition"]
+    assert auth_client.get("/api/settings/observability/grafana/x.json").status_code == 404
+
+
+def _all_panels(d: dict) -> list[dict]:
+    out = []
+    for p in d["panels"]:
+        out.append(p)
+        out += p.get("panels", [])
+    return out
+
+
+def test_grafana_dashboards_valid() -> None:
+    """Keine fest eingetragenen Datenquellen, Variablen für Datenquelle, Node und Host, Sankey."""
+    from tesseract.grafana import DASHBOARDS, dashboard
+
+    uids = set()
+    for kind in DASHBOARDS:
+        d = dashboard(kind)
+        uids.add(d["uid"])
+        names = [v["name"] for v in d["templating"]["list"]]
+        assert names[:3] == ["datasource", "node", "host"], kind
+        panels = _all_panels(d)
+        ids = [p["id"] for p in panels]
+        assert len(ids) == len(set(ids)), kind
+        for p in panels:
+            if p["type"] == "row":
+                continue
+            assert p["datasource"]["uid"] == "${datasource}", (kind, p["title"])
+            assert p["targets"], (kind, p["title"])
+        assert any(p["type"] == "netsage-sankey-panel" for p in panels), kind
+    assert len(uids) == len(DASHBOARDS)
+
+
+def test_origin_label_and_cert_metrics(auth_client: TestClient, caddy: FakeCaddy) -> None:
+    agent, _ = _joined(auth_client)
+    auth_client.post("/api/ip-lists", json={"name": "Heimnetz", "entries": ["192.168.178.0/24"]})
+    _enable(auth_client, metrics_auth="ip", metrics_networks=["10.0.0.0/8"])
+    _local_ingest(
+        auth_client,
+        [access(ip="192.168.178.20"), access(ip="10.1.2.3"), access(ip="203.0.113.9")],
+    )
+    text = auth_client.get("/metrics", headers={"X-Forwarded-For": "10.0.0.1"}).text
+    for origin in ("Heimnetz", "LAN", "Internet"):
+        assert f'origin="{origin}"' in text, origin
+    assert 'tesseract_certificate_expiry_timestamp_seconds{kind="node",name="pi-eltern"}' in text
+    assert 'tesseract_node_info{node="local",kind="local",agent_version="' in text

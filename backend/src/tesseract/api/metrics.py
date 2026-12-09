@@ -2,7 +2,6 @@
 
 import hashlib
 import ipaddress
-import json
 import secrets
 from datetime import datetime
 from typing import Any, Literal
@@ -267,11 +266,27 @@ def new_metrics_token(db: DB, actor: CurrentActor) -> dict[str, str]:
 
 @router.get("/observability/grafana.json")
 def grafana_dashboard(_: CurrentActor) -> Response:
-    """Fertiges Grafana-Dashboard für die Tesseract-Metriken."""
-    from tesseract.grafana import dashboard
+    """Fertiges Grafana-Dashboard für die Tesseract-Metriken (Prometheus)."""
+    return _grafana("prometheus")
 
+
+@router.get("/observability/grafana/{kind}.json")
+def grafana_dashboard_kind(kind: str, _: CurrentActor) -> Response:
+    """Grafana-Dashboard für Prometheus, Loki oder VictoriaLogs."""
+    return _grafana(kind)
+
+
+def _grafana(kind: str) -> Response:
+    from tesseract.grafana import DASHBOARDS, dashboard_bytes
+
+    if kind not in DASHBOARDS:
+        raise HTTPException(404, "Unbekanntes Dashboard")
+    try:
+        body = dashboard_bytes(kind)
+    except OSError as e:
+        raise HTTPException(503, "Dashboard-Datei fehlt") from e
     return Response(
-        json.dumps(dashboard(), indent=2, ensure_ascii=False),
+        body,
         media_type="application/json",
-        headers={"Content-Disposition": 'attachment; filename="tesseract-grafana.json"'},
+        headers={"Content-Disposition": f'attachment; filename="{DASHBOARDS[kind]}"'},
     )

@@ -91,7 +91,7 @@ services:
   # Starten mit: docker compose --profile victorialogs up -d
   # und in der .env: TESSERACT_LOKI_URL=http://victorialogs:9428 und TESSERACT_LOKI_KIND=victorialogs
   victorialogs:
-    image: victoriametrics/victoria-logs:${VICTORIALOGS_VERSION:-v1.53.0}
+    image: victoriametrics/victoria-logs:${VICTORIALOGS_VERSION:-v1.54.0}
     profiles: [victorialogs]
     restart: unless-stopped
     command:
@@ -106,6 +106,35 @@ services:
     #   - "127.0.0.1:9428:9428"
     volumes:
       - victorialogs-data:/vlogs
+    networks: [internal]
+
+  # Optional: Grafana mit fertigen Dashboards (Metriken, Loki, VictoriaLogs) und Datenquellen.
+  # Starten mit: docker compose --profile grafana up -d  (zusammen mit loki bzw. victorialogs)
+  # Erreichbar machen: in Tesseract einen Host mit Ziel http://grafana:3000 anlegen
+  # (z. B. „Nur mit Zertifikat“) oder unten den Port freigeben.
+  grafana:
+    image: grafana/grafana:${GRAFANA_VERSION:-13.4.0}
+    profiles: [grafana]
+    restart: unless-stopped
+    environment:
+      # Plugins für das Sankey-Panel und VictoriaLogs – vor dem Start installiert
+      GF_PLUGINS_PREINSTALL_SYNC: netsage-sankey-panel@1.1.4,victoriametrics-logs-datasource@0.35.0
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      # leer = „admin“, Grafana verlangt dann beim ersten Anmelden ein neues Passwort
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GRAFANA_PROMETHEUS_URL: ${GRAFANA_PROMETHEUS_URL:-http://prometheus:9090}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # ports:
+    #   - "127.0.0.1:3000:3000"
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/etc/grafana/dashboards/tesseract:ro
+      - grafana-data:/var/lib/grafana
     networks: [internal]
 
   # Optional: Hosts aus Docker-Labels. Socket-Proxy mit Nur-Lese-Rechten auf die Container-Liste –
@@ -251,3 +280,4 @@ volumes:
   caddy-logs:
   loki-data:
   victorialogs-data:
+  grafana-data:
