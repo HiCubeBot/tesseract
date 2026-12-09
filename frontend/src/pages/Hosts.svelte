@@ -11,7 +11,11 @@
   import Icon from '../lib/components/Icon.svelte';
   import Switch from '../lib/components/Switch.svelte';
   import Sparkline from '../lib/components/Sparkline.svelte';
-  import { api, type Host, type NodeInfo } from '../lib/api';
+  import Button from '../lib/components/Button.svelte';
+  import MaintenanceDialog from '../lib/components/MaintenanceDialog.svelte';
+  import { api, type Host, type MaintenanceApplied, type NodeInfo } from '../lib/api';
+  import { maintenanceState } from '../lib/maintenance';
+  import { toasts } from '../lib/toast.svelte';
   import { accessLabel, hostStatus, protectionLabel, setEnabled, upstreamLabel } from '../lib/hosts';
 
   let hosts = $state<Host[]>([]);
@@ -47,6 +51,31 @@
     const updated = await setEnabled(h, enabled);
     if (updated) hosts = hosts.map((x) => (x.id === updated.id ? updated : x));
     toggling = null;
+  }
+
+  // Mehrere Hosts auswählen (Wartung für alle auf einmal)
+  let selected = $state<number[]>([]);
+  let maintenanceFor = $state<Host[] | null>(null);
+  let ending = $state(false);
+  const picked = $derived(hosts.filter((h) => selected.includes(h.id)));
+
+  function pick(id: number, on: boolean) {
+    selected = on ? [...selected, id] : selected.filter((x) => x !== id);
+  }
+
+  async function endMaintenance() {
+    ending = true;
+    try {
+      const r = await api.post<MaintenanceApplied>('/maintenance/hosts/end', { host_ids: selected });
+      toasts.show('ok', t('Wartung für {0} Host(s) beendet.', r.hosts.length));
+      if (r.errors.length) toasts.show('warn', t('Nicht übertragen: {0}', r.errors.join('; ')), 12000);
+      selected = [];
+      await load();
+    } catch (e) {
+      toasts.show('bad', e instanceof Error ? e.message : String(e));
+    } finally {
+      ending = false;
+    }
   }
 
   const counts = $derived({
@@ -108,6 +137,18 @@
     {/if}
   </div>
 
+  {#if selected.length && session.isAdmin}
+    <div class="bulk" role="region" aria-label={t('Auswahl')}>
+      <span>{t('{0} ausgewählt', selected.length)}</span>
+      <span class="spacer"></span>
+      <Button size="sm" label={t('Wartung …')} onClick={() => (maintenanceFor = picked)} />
+      {#if picked.some((h) => h.maintenance)}
+        <Button variant="secondary" size="sm" label={ending ? t('Beendet …') : t('Wartung beenden')} disabled={ending} onClick={endMaintenance} />
+      {/if}
+      <Button variant="ghost" size="sm" label={t('Auswahl aufheben')} onClick={() => (selected = [])} />
+    </div>
+  {/if}
+
   <section aria-label={t('Host-Liste')}>
     {#if loaded && hosts.length === 0}
       <EmptyState
@@ -122,6 +163,16 @@
         <table class="table">
           <thead>
             <tr>
+              {#if session.isAdmin}
+                <th scope="col" class="pick">
+                  <input
+                    type="checkbox"
+                    aria-label={t('Alle sichtbaren auswählen')}
+                    checked={visible.length > 0 && visible.every((h) => selected.includes(h.id))}
+                    onchange={(e) => (selected = e.currentTarget.checked ? [...new Set([...selected, ...visible.map((h) => h.id)])] : selected.filter((id) => !visible.some((h) => h.id === id)))}
+                  />
+                </th>
+              {/if}
               <th scope="col">{t('Domain')}</th>
               <th scope="col">{t('Ziel')}</th>
               <th scope="col">{t('Node')}</th>
@@ -135,7 +186,13 @@
           <tbody>
             {#each visible as h (h.id)}
               {@const st = hostStatus(h)}
+              {@const ms = maintenanceState(h)}
               <tr class:off={!h.draft && !h.enabled}>
+                {#if session.isAdmin}
+                  <td class="pick">
+                    <input type="checkbox" aria-label={t('{0} auswählen', h.domain)} checked={selected.includes(h.id)} onchange={(e) => pick(h.id, e.currentTarget.checked)} />
+                  </td>
+                {/if}
                 <td>
                   <a class="mono domain" href={hostHref(session.role, h.id)}>{h.domain}</a>
                   {#if h.source === 'docker'}<span class="src" title={t('aus den Docker-Labels von {0}', h.source_ref?.split(':').slice(1).join(':'))}>{t('Docker')}</span>{/if}
@@ -170,7 +227,12 @@
                     <span class="muted num-val">0</span>
                   {/if}
                 </td>
-                <td><StatusPill tone={st.tone} label={st.label} /></td>
+                <td>
+                  <span class="pills">
+                    <StatusPill tone={st.tone} label={st.label} />
+                    {#if ms}<span title={ms.title}><StatusPill tone={ms.tone} label={ms.label} /></span>{/if}
+                  </span>
+                </td>
                 <td class="switch-cell">
                   {#if !h.draft && session.isAdmin}
                     <Switch
@@ -183,16 +245,49 @@
                 </td>
               </tr>
             {:else}
-              <tr><td colspan="8" class="muted">{t('Keine Treffer.')}</td></tr>
+              <tr><td colspan={session.isAdmin ? 9 : 8} class="muted">{t('Keine Treffer.')}</td></tr>
             {/each}
           </tbody>
         </table>
       </div>
     {/if}
   </section>
+  {#if maintenanceFor}
+    <MaintenanceDialog
+      hosts={maintenanceFor}
+      onDone={() => ((selected = []), load())}
+      onClose={() => (maintenanceFor = null)}
+    />
+  {/if}
 </AppShell>
 
 <style>
+  .bulk {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 10px 14px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--accent);
+    background: var(--surface);
+    font-size: 14px;
+  }
+  .pick {
+    width: 36px;
+    padding-right: 0;
+  }
+  .pick input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  .pills {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
   .search {
     flex: 1 1 240px;
     display: flex;

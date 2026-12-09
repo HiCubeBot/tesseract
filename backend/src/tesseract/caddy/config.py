@@ -81,6 +81,23 @@ class AreaSpec:
 
 
 @dataclass(frozen=True)
+class MaintenanceSpec:
+    """Aktive Wartung eines Hosts (#48): Caddy antwortet selbst mit 503 und der Seite."""
+
+    body: str
+    # Englische Fassung (leer = immer body), Auswahl nach Accept-Language
+    body_en: str = ""
+    retry_after: str = "600"
+    csp: str = "default-src 'none'"
+    # nur diese Pfade in Wartung (leer = ganzer Host)
+    paths: tuple[str, ...] = ()
+    # Ausnahmen: diese Pfade, Netze (echte Verbindungs-IP) und Geräte (Fingerabdrücke)
+    exempt_paths: tuple[str, ...] = ()
+    exempt_ranges: tuple[str, ...] = ()
+    exempt_fingerprints: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class NetRuleSpec:
     """Regel „je nach Netz“: aus diesen Netzen gelten abweichende Einstellungen.
     None = wie beim Host. Die erste passende Regel gewinnt, sonst gilt der Host („Alle
@@ -152,6 +169,15 @@ class HostSpec:
     robots: str = ""
     # Sicherheit je nach Netz (Erweitert): Regeln in fester Reihenfolge
     net_rules: tuple[NetRuleSpec, ...] = ()
+    # Wartungsmodus (None = keiner aktiv)
+    maintenance: MaintenanceSpec | None = None
+
+    @property
+    def asks_cert(self) -> bool:
+        """Client-Zertifikat erfragen, ohne es zu verlangen (Geräte erkennen)."""
+        return self.ask_client_cert or bool(
+            self.maintenance and self.maintenance.exempt_fingerprints
+        )
 
     @property
     def needs_client_auth(self) -> bool:
@@ -176,7 +202,7 @@ class HostSpec:
 
     @property
     def wants_tls_policy(self) -> bool:
-        return self.needs_client_auth or self.ask_client_cert or self.custom_cert is not None
+        return self.needs_client_auth or self.asks_cert or self.custom_cert is not None
 
     @property
     def strict(self) -> bool:
@@ -1068,6 +1094,60 @@ def robots_route(body: str) -> JSON:
     }
 
 
+def _maintenance_page(m: MaintenanceSpec, body: str) -> JSON:
+    return {
+        "handler": "static_response",
+        "status_code": 503,
+        "headers": {
+            "Content-Type": ["text/html; charset=utf-8"],
+            "Retry-After": [m.retry_after],
+            "Cache-Control": ["no-store"],
+            "Content-Security-Policy": [m.csp],
+            "X-Content-Type-Options": ["nosniff"],
+            "Referrer-Policy": ["no-referrer"],
+            "Vary": ["Accept-Language"],
+        },
+        "body": body,
+    }
+
+
+def maintenance_route(m: MaintenanceSpec) -> JSON:
+    """Wartung: 503 + Retry-After mit der Wartungsseite – außer für die Ausnahmen.
+    Geprüft wird die echte Verbindungs-IP (remote_ip) und der Fingerabdruck, den Caddy nach
+    Prüfung gegen die eigene CA setzt."""
+    exceptions: list[JSON] = []
+    if m.exempt_paths:
+        exceptions.append({"path": path_patterns(m.exempt_paths)})
+    if m.exempt_ranges:
+        exceptions.append({"remote_ip": {"ranges": list(m.exempt_ranges)}})
+    if m.exempt_fingerprints:
+        exceptions.append({"vars": {FINGERPRINT: list(m.exempt_fingerprints)}})
+    matcher: JSON = {}
+    if m.paths:
+        matcher["path"] = path_patterns(m.paths)
+    if exceptions:
+        matcher["not"] = exceptions
+    page: JSON
+    if m.body_en:
+        page = {
+            "handler": "subroute",
+            "routes": [
+                {
+                    "match": GERMAN_FIRST,
+                    "handle": [_maintenance_page(m, m.body)],
+                    "terminal": True,
+                },
+                {"handle": [_maintenance_page(m, m.body_en)]},
+            ],
+        }
+    else:
+        page = _maintenance_page(m, m.body)
+    route: JSON = {"handle": [_tagged(page, "maintenance")], "terminal": True}
+    if matcher:
+        route["match"] = [matcher]
+    return route
+
+
 def host_route(
     host: HostSpec,
     authelia: JSON | None = None,
@@ -1076,6 +1156,9 @@ def host_route(
     login: LoginContext | None = None,
 ) -> JSON:
     handle = host_handlers(host, authelia, bot, login)
+    if host.maintenance is not None:
+        # vor IP-Filter, Zertifikat, WAF und Dienst – nach „nur intern“ und robots.txt
+        handle[0]["routes"].insert(0, maintenance_route(host.maintenance))
     if host.robots:
         handle[0]["routes"].insert(0, robots_route(host.robots))
     if host.internal:
@@ -1098,7 +1181,7 @@ def tls_policy(host: HostSpec, ca_der_b64: str | tuple[str, ...]) -> JSON:
     if host.custom_cert is not None:
         # genau dieses hochgeladene Zertifikat ausliefern
         policy["certificate_selection"] = {"any_tag": [custom_tag(host.custom_cert)]}
-    if not (host.needs_client_auth or host.ask_client_cert) or not ca_der_b64:
+    if not (host.needs_client_auth or host.asks_cert) or not ca_der_b64:
         return policy
     client_auth: JSON = {
         "ca": {

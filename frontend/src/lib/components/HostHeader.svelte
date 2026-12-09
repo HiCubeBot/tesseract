@@ -5,7 +5,11 @@
   // (Allgemein · Zugriff · Sicherheit · Statistik · Verlauf)
   import StatusPill from './StatusPill.svelte';
   import Switch from './Switch.svelte';
-  import type { Host } from '../api';
+  import Button from './Button.svelte';
+  import MaintenanceDialog from './MaintenanceDialog.svelte';
+  import { api, type Host, type MaintenanceApplied } from '../api';
+  import { formatWhen, maintenanceState } from '../maintenance';
+  import { toasts } from '../toast.svelte';
   import { hostStatus, setEnabled, type HostTab } from '../hosts';
   import { session } from '../session.svelte';
 
@@ -48,6 +52,30 @@
   }
 
   const st = $derived(host ? hostStatus(host) : null);
+
+  // Wartungsmodus (#48)
+  let maintenanceOpen = $state(false);
+  const maint = $derived(host ? maintenanceState(host) : null);
+
+  async function reload() {
+    if (!host) return;
+    onChange?.(await api.get<Host>(`/hosts/${host.id}`));
+  }
+
+  async function endMaintenance() {
+    if (!host) return;
+    busy = true;
+    try {
+      const r = await api.del<MaintenanceApplied>(`/hosts/${host.id}/maintenance`);
+      toasts.show('ok', host.maintenance_active ? t('Wartung beendet.') : t('Geplante Wartung abgesagt.'));
+      if (r?.errors?.length) toasts.show('warn', t('Nicht übertragen: {0}', r.errors.join('; ')), 12000);
+      await reload();
+    } catch (e) {
+      toasts.show('bad', e instanceof Error ? e.message : String(e));
+    } finally {
+      busy = false;
+    }
+  }
 </script>
 
 <header class="head">
@@ -55,8 +83,10 @@
   <div class="title-row">
     <h1 class="mono">{host?.domain ?? '…'}</h1>
     {#if st}<StatusPill tone={st.tone} label={st.label} />{/if}
+    {#if maint}<StatusPill tone={maint.tone} label={maint.label} />{/if}
     <span class="spacer"></span>
     {#if host && !host.draft && session.isAdmin}
+      <Button variant="secondary" size="sm" label={host.maintenance ? t('Wartung bearbeiten') : t('Wartung …')} disabled={busy} onClick={() => (maintenanceOpen = true)} />
       <span class="enabled">
         <span class="muted small">{host.enabled ? t('Aktiv') : t('Deaktiviert')}</span>
         <Switch
@@ -73,6 +103,21 @@
       {t('{0} · Version {1}{2}', host.node.name, host.version, host.enabled || host.draft ? '' : t(' · deaktiviert, wird nicht an Caddy übertragen'))}
     </span>
   {/if}
+  {#if host && maint}
+    <div class="maint" role="status">
+      <span>
+        {#if host.maintenance_active}
+          {maint.title}{host.maintenance?.reason ? ` · ${host.maintenance.reason}` : ''}
+        {:else}
+          {t('Wartung geplant: {0}{1}', formatWhen(host.maintenance?.start), host.maintenance?.end ? ` – ${formatWhen(host.maintenance.end)}` : '')}
+        {/if}
+      </span>
+      {#if session.isAdmin}
+        <span class="spacer"></span>
+        <Button variant="secondary" size="sm" label={host.maintenance_active ? t('Wartung beenden') : t('Absagen')} disabled={busy} onClick={endMaintenance} />
+      {/if}
+    </div>
+  {/if}
   <nav use:showCurrentTab class="tabs" aria-label={t('Bereiche des Hosts')}>
     {#each tabs as item (item.id)}
       <a
@@ -85,7 +130,22 @@
   </nav>
 </header>
 
+{#if maintenanceOpen && host}
+  <MaintenanceDialog hosts={[host]} onDone={reload} onClose={() => (maintenanceOpen = false)} />
+{/if}
+
 <style>
+  .maint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    border: 1px solid rgba(229, 164, 67, 0.45);
+    background: rgba(229, 164, 67, 0.1);
+    font-size: 13px;
+  }
   .head {
     display: flex;
     flex-direction: column;

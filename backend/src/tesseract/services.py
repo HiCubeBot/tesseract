@@ -10,6 +10,7 @@ from tesseract.caddy.client import CaddyClient, CaddyError
 from tesseract.caddy.config import (
     AreaSpec,
     HostSpec,
+    MaintenanceSpec,
     NetRuleSpec,
     NodeSpec,
     build_config,
@@ -549,6 +550,7 @@ def host_spec(
     robots: str | None = None,
     waf_exceptions: list[tuple[int, int, str, str]] | None = None,
     net_rules: list[NetRuleSpec] | None = None,
+    maintenance: MaintenanceSpec | None = None,
 ) -> HostSpec:
     """`controller`: (Fingerabdruck, PEM) des Controller-Zertifikats, falls der Host es zulässt.
     `robots`: fertiger Inhalt der robots.txt (None = aus den Host-Feldern, ohne Einstellungen)."""
@@ -593,6 +595,7 @@ def host_spec(
         else (),
         robots=robots,
         net_rules=tuple(net_rules or ()),
+        maintenance=maintenance,
     )
 
 
@@ -689,12 +692,32 @@ def node_config(db: Session, node: Node, settings: Settings, bans: bool = True) 
     from tesseract.wafrules import host_exceptions
 
     ctl = allowed_entry(db)
+    from tesseract import maintenance as maint
+
+    admin_fps = sorted({d.fingerprint for d in [*admin_devices(db), *ui_devices(db)]})
+    status_url = (
+        f"https://{settings.controller_domain}/status"
+        if general["status_page_enabled"] and settings.controller_domain
+        else ""
+    )
+
+    def maintenance_of(h: Host, devices: list[Device]) -> MaintenanceSpec | None:
+        return maint.caddy_spec(
+            db,
+            h,
+            internal_networks=internal_nets,
+            host_devices=[d.fingerprint for d in devices],
+            admin_devices=admin_fps,
+            status_url=status_url,
+        )
+
+    allowed_by_host = {h.id: allowed_devices(db, h) for h in hosts}
     spec = NodeSpec(
         admin_listen=node.admin_listen or settings.caddy_admin_listen,
         hosts=[
             host_spec(
                 h,
-                allowed=allowed_devices(db, h),
+                allowed=allowed_by_host[h.id],
                 ip_ranges=resolve_ranges(db, h.ip_entries or [], h.ip_list_ids or []),
                 areas=area_specs(db, h, ctl if h.allow_controller else None),
                 net_rules=net_rule_specs(db, h, ctl if h.allow_controller else None),
@@ -702,6 +725,7 @@ def node_config(db: Session, node: Node, settings: Settings, bans: bool = True) 
                 controller=ctl if h.allow_controller else None,
                 robots=robots_body(h, general),
                 waf_exceptions=host_exceptions(db, h.id),
+                maintenance=maintenance_of(h, allowed_by_host[h.id]),
             )
             for h in hosts
         ],

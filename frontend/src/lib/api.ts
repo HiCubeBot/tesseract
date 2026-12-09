@@ -216,9 +216,70 @@ export interface Host {
   dns_proxied: boolean;
   dns_records: DnsRecord[];
   dns_error: string | null;
+  /** Wartungsmodus: Plan (ohne Seiteninhalt) und ob er gerade gilt */
+  maintenance: (MaintenancePlan & { own_page: boolean; by?: string }) | null;
+  maintenance_active: boolean;
   version: number;
   created_at: string;
   updated_at: string;
+}
+
+/** Wartungsseite: einfach (Titel, Markdown …) oder eigenes HTML/CSS mit Dateien */
+export interface MaintenancePage {
+  mode: 'simple' | 'html';
+  title: string;
+  text: string;
+  title_en: string;
+  text_en: string;
+  /** data:image/…;base64,… oder leer */
+  logo: string;
+  color: string;
+  theme: 'auto' | 'light' | 'dark';
+  countdown: boolean;
+  /** Sekunden bis zum Neuladen, 0 = aus */
+  reload: number;
+  status_link: boolean;
+  html: string;
+  files: { name: string; type: string; data: string }[];
+}
+
+export interface MaintenanceTemplate {
+  id: number;
+  name: string;
+  page: MaintenancePage;
+  /** Hosts, deren Wartung die Vorlage gerade nutzt */
+  used: string[];
+}
+
+/** Wartung eines Hosts (Zeiten in UTC, ISO) */
+export interface MaintenancePlan {
+  /** null = sofort */
+  start: string | null;
+  /** null = bis zum Beenden */
+  end: string | null;
+  reason: string;
+  contact: string;
+  /** nur diese Pfade, leer = ganzer Host */
+  paths: string[];
+  exempt_paths: string[];
+  exempt_list_ids: number[];
+  exempt_internal: boolean;
+  exempt_host_devices: boolean;
+  exempt_admin_devices: boolean;
+  template_id: number | null;
+  page?: MaintenancePage | null;
+}
+
+export interface MaintenanceApplied {
+  hosts: { host_id: number; domain: string; active: boolean; maintenance: MaintenancePlan | null }[];
+  errors: string[];
+}
+
+export interface MaintenancePreview {
+  html: string;
+  size: number;
+  max_bytes: number;
+  csp: string;
 }
 
 export type WafMode = 'off' | 'detect' | 'block';
@@ -408,6 +469,8 @@ export type HostInput = Omit<
   | 'source_disabled'
   | 'dns_records'
   | 'dns_error'
+  | 'maintenance'
+  | 'maintenance_active'
   | 'login_password_set'
   | 'login_password_changed_at'
   | 'login_sessions'
@@ -848,6 +911,13 @@ export const ACTION_LABELS: Record<string, string> = {
   node_update_done: t('Node aktualisiert'),
   node_update_failed: t('Node-Update fehlgeschlagen'),
   node_outdated: t('Node veraltet'),
+  maintenance_planned: t('Wartung eingerichtet'),
+  maintenance_started: t('Wartung begonnen'),
+  maintenance_ended: t('Wartung beendet'),
+  maintenance_cancelled: t('Wartung abgesagt'),
+  maintenance_template_created: t('Wartungsseite angelegt'),
+  maintenance_template_updated: t('Wartungsseite geändert'),
+  maintenance_template_deleted: t('Wartungsseite gelöscht'),
   custom_cert_expiring: t('Eigenes Zertifikat läuft bald ab'),
   passkey_added: t('Passkey hinzugefügt'),
   passkey_removed: t('Passkey entfernt'),
@@ -1040,7 +1110,7 @@ export const ENROLLMENT_STATUS: Record<Enrollment['status'], { label: string; to
 
 // ---------- Phase 5: Logs ----------
 
-export type LogReason = 'ok' | 'waf' | 'ip' | 'ban' | 'mtls' | 'internal' | 'websocket' | 'authelia' | 'bot' | 'login';
+export type LogReason = 'ok' | 'waf' | 'ip' | 'ban' | 'mtls' | 'internal' | 'websocket' | 'authelia' | 'bot' | 'login' | 'maintenance';
 
 export interface LogEntry {
   id: number;
@@ -1157,7 +1227,8 @@ export const LOG_REASONS: Record<LogReason, { label: string; tone: 'ok' | 'waf' 
   websocket: { label: t('WebSocket gesperrt'), tone: 'bad' },
   authelia: { label: t('Authelia fehlt'), tone: 'bad' },
   bot: { label: t('Bot-Schutz'), tone: 'waf' },
-  login: { label: t('nicht angemeldet'), tone: 'mtls' }
+  login: { label: t('nicht angemeldet'), tone: 'mtls' },
+  maintenance: { label: t('Wartung'), tone: 'bad' }
 };
 
 /** Land (ISO-Code) als Name auf Deutsch */

@@ -4,6 +4,26 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.39.0] – 2026-12-09
+
+### Hinzugefügt
+- **Wartungsmodus** ([#48](https://github.com/HiCubeBot/tesseract/issues/48)):
+  - Wartung pro Host (Kopf der Host-Seite) oder für mehrere Hosts (Auswahl in der Host-Liste),
+    sofort oder geplant mit Beginn und Ende, für den ganzen Host oder nur bestimmte Pfade.
+  - Besucher bekommen `503` mit `Retry-After` und eine frei gestaltbare Wartungsseite:
+    Markdown oder eigenes HTML, Logo und Dateien eingebettet (bis 1 MB), Countdown,
+    deutsch/englisch, Vorschau im Editor, strenge Content-Security-Policy.
+  - Vorlagen unter Einstellungen › Wartungsseiten (Standard, Geplante Wartung, Umzug).
+  - Ausnahmen: Admin-Geräte, freigegebene Geräte des Hosts, interne Netze, IP-Listen, Pfade.
+  - Uptime-Monitor meldet während der Wartung keinen Ausfall; die Statusseite zeigt laufende und
+    geplante Wartungen.
+  - Audit-Log und – optional – Benachrichtigungen „Wartung begonnen“/„Wartung beendet“.
+  - Details: [docs/operations.md](docs/operations.md#wartungsmodus).
+
+### Hinweis
+- Datenbank-Migration `0038` (neue Spalten an `hosts`, Tabelle `maintenance_templates`).
+- Geplanter Beginn und geplantes Ende brauchen einen laufenden Controller.
+
 ## [1.38.0] – 2026-12-09
 
 ### Hinzugefügt

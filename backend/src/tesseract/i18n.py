@@ -62,6 +62,11 @@ EN: dict[str, str] = {
     "Node aktualisiert": "Node updated",
     "Update eines Nodes fehlgeschlagen": "Node update failed",
     "Node veraltet": "Node outdated",
+    "Wartung begonnen": "Maintenance started",
+    "Wartung beendet": "Maintenance ended",
+    "{0} ist in Wartung bis {1} UTC": "{0} is under maintenance until {1} UTC",
+    "{0} ist in Wartung": "{0} is under maintenance",
+    "{0} ist wieder erreichbar (Wartung beendet)": "{0} is available again (maintenance ended)",
     "{0} läuft jetzt mit Version {1}": "{0} now runs version {1}",
     "{0}: Update auf {1} fehlgeschlagen – {2}": "{0}: update to {1} failed – {2}",
     "{0} hat Agent {1}, der Controller {2} – unter Nodes aktualisieren": (

@@ -96,6 +96,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             from tesseract.wafrules import watch as waf_watch
 
             tasks.append(asyncio.create_task(waf_watch(app)))
+            from tesseract.maintenance import watch as maintenance_watch
+
+            tasks.append(asyncio.create_task(maintenance_watch(app)))
         yield
         for task in tasks:
             task.cancel()

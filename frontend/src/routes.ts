@@ -55,6 +55,7 @@ import StatsUsagePage from "./pages/StatsUsage.svelte";
 import StatsMapPage from "./pages/StatsMap.svelte";
 import StatsOpsPage from "./pages/StatsOps.svelte";
 import SettingsMetricsPage from "./pages/SettingsMetrics.svelte";
+import SettingsMaintenancePage from "./pages/SettingsMaintenance.svelte";
 import SettingsNotifyPage from "./pages/SettingsNotify.svelte";
 import SettingsBackupPage from "./pages/SettingsBackup.svelte";
 import SettingsAuthPage from "./pages/SettingsAuth.svelte";
@@ -89,6 +90,7 @@ export const pages: Page[] = [
   { pattern: "stats-ops", title: "Statistik · Betrieb", component: StatsOpsPage },
   { pattern: "stats-bots", title: "Statistik · Bot-Schutz", component: StatsBotsPage },
   { pattern: "settings-metrics", title: "Einstellungen · Metriken", component: SettingsMetricsPage },
+  { pattern: "settings-maintenance", title: "Einstellungen · Wartungsseiten", component: SettingsMaintenancePage },
   { pattern: "settings-notify", title: "Einstellungen · Benachrichtigungen", component: SettingsNotifyPage },
   { pattern: "settings-backup", title: "Einstellungen · Backup", component: SettingsBackupPage },
   { pattern: "settings-auth", title: "Einstellungen · Anmeldung", component: SettingsAuthPage },
