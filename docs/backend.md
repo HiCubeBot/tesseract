@@ -177,13 +177,16 @@ Hintergrundaufgabe alle 30 s (laufende Config, alle 10 Min. die Module).
 | `GET /api/logs/{id}` · `POST /api/logs/{id}/exclude` | Details (Host, IP heute) · Regeln als Ausnahme am Host |
 | `GET /api/stats/security\|traffic\|usage?range=24h\|7d\|30d&node=` | Statistik |
 | `GET /api/stats/host\|traffic\|security\|bots\|geo\|countries?from=…&to=…` | Eigener Ausschnitt (ISO, 5 Minuten bis 90 Tage) statt `range`; Vorzeitraum gleich lang direkt davor; Schritte bis 2 h je Minute, bis 8 h je 5 Minuten, sonst stündlich (`step` in Sekunden in der Antwort) |
+| `GET /api/stats/person?person_id=&range=…` bzw. `from`/`to` | Statistik einer Person (#53): Verlauf mit Vorzeitraum, Hosts, Geräte (System/Browser aus dem User-Agent), Heatmap, Abgelehnte, Host-Anmeldungen, Standorte |
+| `GET /api/stats/me` | Dasselbe für die eigene Person (per Gerätezertifikat angemeldet, auch Rolle „Eigene Dienste“) |
+| `GET /api/stats/people?range=7d\|30d&group_id=&inactive_days=30` | Übersicht Personen: aktiv je Tag/Woche, neue Personen und Geräte, ungenutzte, bald ablaufende Zertifikate, Host-Anmeldungen, Ranking |
 | `GET /api/audit?kind=admin\|system\|guest\|agent` · `/api/audit/verify` · `/api/audit/export.csv` | Audit-Log, Kettenprüfung, CSV |
 | `GET/PUT /api/settings/observability` · `POST …/token` · `GET …/grafana.json` | Logs-Aufbewahrung, Metriken, Token, Dashboard |
 | `GET /metrics` | Prometheus (an der Wurzel, Schutz siehe Einstellungen) |
 | `GET/PUT /api/settings/notify` · `POST /api/settings/notify/test` | Benachrichtigungen |
 
 Filtersyntax der Logs: `host:git status:403 status:5xx ip:198.51.100.7 ip:198.51.100.0/24
-reason:waf rule:942100 node:pi method:POST device:iphone country:DE` und freier Text.
+reason:waf rule:942100 node:pi method:POST device:iphone person:anna country:DE` und freier Text.
 Filter: `all`, `denied`, `mtls`, `waf`, `ip`.
 
 ## Datenbank & Migrationen

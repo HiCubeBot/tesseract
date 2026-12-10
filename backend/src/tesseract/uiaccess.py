@@ -57,7 +57,7 @@ _OWN_GET = [
     r"/api/hosts",
     r"/api/hosts/\d+",
     r"/api/hosts/\d+/versions(/\d+)?",
-    r"/api/stats/(host|activity)",
+    r"/api/stats/(host|activity|me)",
     r"/api/me/devices",
 ]
 _ANY_METHOD = [r"/api/auth/logout"]

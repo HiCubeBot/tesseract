@@ -24,7 +24,7 @@ from typing import Any
 from sqlalchemy import Select, String, cast, delete, or_, select
 from sqlalchemy.orm import Session
 
-from tesseract.db.models import Device, IpList, LogEntry, Node, utcnow
+from tesseract.db.models import Device, IpList, LogEntry, Node, Person, utcnow
 
 log = logging.getLogger("tesseract.logs")
 
@@ -511,6 +511,7 @@ SEARCH_KEYS = (
     "rule",
     "method",
     "device",
+    "person",
     "country",
     "net",
     "city",
@@ -594,6 +595,13 @@ def apply_query(stmt: Select, q: str) -> Select:
             stmt = stmt.where(LogEntry.asn == int(num))
         elif key == "device":
             ids = select(Device.id).where(Device.name.ilike(f"%{value}%"))
+            stmt = stmt.where(LogEntry.device_id.in_(ids))
+        elif key == "person":
+            ids = (
+                select(Device.id)
+                .join(Person, Person.id == Device.person_id)
+                .where(Person.name.ilike(f"%{value}%"))
+            )
             stmt = stmt.where(LogEntry.device_id.in_(ids))
     return stmt
 

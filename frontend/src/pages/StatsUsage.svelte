@@ -5,6 +5,7 @@
   import StatsTabs from '../lib/components/StatsTabs.svelte';
   import SegmentedControl from '../lib/components/SegmentedControl.svelte';
   import Alert from '../lib/components/Alert.svelte';
+  import PeopleOverview from '../lib/components/PeopleOverview.svelte';
   import { api, countryName, formatAgo, formatBytes } from '../lib/api';
   import { fmt, weekGrid, WEEKDAYS } from '../lib/stats';
 
@@ -163,6 +164,8 @@
       </section>
     {/if}
   {/if}
+
+  <PeopleOverview range={range === 0 ? '7d' : '30d'} />
 </AppShell>
 
 <style>

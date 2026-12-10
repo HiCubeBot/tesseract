@@ -303,7 +303,7 @@ wheels = [
 
 [[package]]
 name = "tesseract-agent"
-version = "1.42.0"
+version = "1.43.0"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },

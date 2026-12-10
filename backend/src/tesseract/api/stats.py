@@ -243,3 +243,61 @@ def activity(request: Request, db: DB, actor: CurrentActor) -> dict[str, Any]:
         return {**data, "source": store.kind}
     except StoreError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from e
+
+
+# ---------- Personen (#53) ----------
+
+
+def _person_stats(request: Request, db, p, w: tr.Window) -> dict[str, Any]:
+    from tesseract import personstats
+
+    store = _any_store(request, db)
+    try:
+        data = personstats.person(store, db, p, w)
+    except StoreError as e:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from e
+    return {**data, "source": store.kind}
+
+
+@router.get("/person")
+def person(request: Request, db: DB, _: CurrentActor, person_id: int, w: Win) -> dict[str, Any]:
+    """Statistik einer Person (Nutzer › Person › Statistik)."""
+    from tesseract.db.models import Person
+
+    p = db.get(Person, person_id)
+    if p is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Person nicht gefunden")
+    return _person_stats(request, db, p, w)
+
+
+@router.get("/me")
+def me(request: Request, db: DB, actor: CurrentActor, w: Win) -> dict[str, Any]:
+    """Eigene Statistik unter „Mein Zugang“ (per Gerätezertifikat angemeldet)."""
+    from tesseract.db.models import Person
+
+    p = db.get(Person, actor.person_id) if actor.person_id else None
+    if p is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Nur für Personen, die per Gerätezertifikat angemeldet sind"
+        )
+    return _person_stats(request, db, p, w)
+
+
+@router.get("/people")
+def people(
+    request: Request,
+    db: DB,
+    _: CurrentActor,
+    range: Range = "7d",
+    group_id: int | None = None,
+    inactive_days: Annotated[int, Query(ge=1, le=365)] = 30,
+) -> dict[str, Any]:
+    """Übersicht unter Statistik › Nutzung: aktiv, neu, ungenutzt, Ablauf, Anmeldungen, Ranking."""
+    from tesseract import personstats
+
+    store = _any_store(request, db)
+    try:
+        data = personstats.people(store, db, range, group_id, inactive_days)
+    except StoreError as e:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from e
+    return {**data, "source": store.kind}

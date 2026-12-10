@@ -353,7 +353,7 @@
   </div>
 
   <p class="muted small">
-    {t('Suche:')} <span class="mono">{t('host:git status:403 status:5xx ip:198.51.100.7 ip:198.51.100.0/24 reason:waf rule:942100 node:pi method:POST device:iphone country:DE net:Heimnetz city:Karlsruhe asn:AS3320')}</span>
+    {t('Suche:')} <span class="mono">{t('host:git status:403 status:5xx ip:198.51.100.7 ip:198.51.100.0/24 reason:waf rule:942100 node:pi method:POST device:iphone person:anna country:DE net:Heimnetz city:Karlsruhe asn:AS3320')}</span>
     {t('und freier Text (Teil der Adresse).')} {#if !geoip}{t('Länder: TESSERACT_GEOIP_AUTO=dbip (automatisch) oder TESSERACT_GEOIP_DB setzen.')}{/if}
     {#if store !== 'local'}{t('Quelle: {0} (Einstellungen › Metriken).', store === 'loki' ? t('Loki') : t('VictoriaLogs'))}{/if}
     {#if sources.length}{t('Letzter Eintrag: {0}', sources.map((s) => `${s.node} ${formatAgo(s.last_entry_at)}`).join(' · '))}{/if}
