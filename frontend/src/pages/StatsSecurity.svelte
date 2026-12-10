@@ -5,6 +5,9 @@
   import PageHeader from '../lib/components/PageHeader.svelte';
   import StatsTabs from '../lib/components/StatsTabs.svelte';
   import SegmentedControl from '../lib/components/SegmentedControl.svelte';
+  import RangeBar from '../lib/components/RangeBar.svelte';
+  import { untrack } from 'svelte';
+  import { TimeView } from '../lib/timeview.svelte';
   import ColumnChart from '../lib/components/ColumnChart.svelte';
   import BarList from '../lib/components/BarList.svelte';
   import WorldMap from '../lib/components/WorldMap.svelte';
@@ -18,7 +21,7 @@
     type NodeInfo,
     wafRuleHref
   } from '../lib/api';
-  import { bucketize, fmt, SERIES, type Range } from '../lib/stats';
+  import { bucketize, fmt, isSpan, logsHref, SERIES, spanLabel, stepLabel, viewQuery, type View } from '../lib/stats';
   import { toasts } from '../lib/toast.svelte';
 
   interface Security {
@@ -50,8 +53,9 @@
     }[];
   }
 
-  const RANGES: Range[] = ['24h', '7d', '30d'];
-  let range = $state(0);
+  // Zeitraum der Seite (#51): fester Bereich oder per Ziehen im Diagramm, steht in der URL
+  const tv = new TimeView(['24h', '7d', '30d']);
+  const view = $derived(tv.value as View);
   let node = $state('');
   let nodes = $state<NodeInfo[]>([]);
   let data = $state<Security | null>(null);
@@ -69,7 +73,7 @@
   async function loadGeo() {
     try {
       geo = await api.get(
-        `/stats/countries?range=${RANGES[range]}&node=${encodeURIComponent(node)}&which=${WHICH[which]}`
+        `/stats/countries?${viewQuery(view)}&node=${encodeURIComponent(node)}&which=${WHICH[which]}`
       );
     } catch {
       geo = null;
@@ -78,23 +82,31 @@
 
   async function load() {
     try {
-      data = await api.get<Security>(`/stats/security?range=${RANGES[range]}&node=${encodeURIComponent(node)}`);
+      data = await api.get<Security>(`/stats/security?${viewQuery(view)}&node=${encodeURIComponent(node)}`);
       error = '';
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }
     loadGeo();
   }
-  load();
+  // neu laden, wenn sich der Zeitraum ändert (auch beim ersten Mal)
+  $effect(() => {
+    void viewQuery(view);
+    untrack(load);
+  });
   api.get<NodeInfo[]>('/nodes').then((n) => (nodes = n.filter((x) => x.state !== 'pending')));
 
   const series = Object.entries(SERIES).map(([key, s]) => ({ key, ...s }));
-  const buckets = $derived(data ? bucketize(data.hourly, RANGES[range], series.map((s) => s.key)) : []);
+  const buckets = $derived(data ? bucketize(data.hourly, view, series.map((s) => s.key)) : []);
   const share = $derived(data && data.total ? Math.round((100 * data.denied) / data.total) : 0);
-  const rangeText = $derived([t('in 24 Stunden'), t('in 7 Tagen'), t('in 30 Tagen')][range]);
+  const rangeText = $derived(
+    isSpan(view) ? spanLabel(view) : { '24h': t('in 24 Stunden'), '7d': t('in 7 Tagen'), '30d': t('in 30 Tagen') }[view]
+  );
+  const logsLink = (q: string, filter = '') =>
+    isSpan(view) ? logsHref(view.from, view.to, q, filter) : `#/logs?q=${encodeURIComponent(q)}${filter ? `&filter=${filter}` : ''}`;
   // Verlaufslinien der Kennzahlen
   const kpiBuckets = $derived(
-    data ? bucketize(data.hourly_all, RANGES[range], ['total', 'denied', 'mtls', 'waf', 'ip', 'login_failed']) : []
+    data ? bucketize(data.hourly_all, view, ['total', 'denied', 'mtls', 'waf', 'ip', 'login_failed']) : []
   );
   const spark = (k: string) => kpiBuckets.map((b) => b.values[k] ?? 0);
   const sumOf = (k: 'mtls' | 'waf' | 'ip') => (data ? data.hourly_all.reduce((s, h) => s + (h[k] ?? 0), 0) : 0);
@@ -136,7 +148,7 @@
   <StatsTabs current="#/stats" />
 
   <div class="row">
-    <SegmentedControl groupLabel={t('Zeitraum')} options={[t('Letzte 24 Stunden'), t('7 Tage'), t('30 Tage')]} bind:selected={range} onChange={load} />
+    <RangeBar {tv} labels={[t('Letzte 24 Stunden'), t('7 Tage'), t('30 Tage')]} />
     <label class="node-select">
       <span>{t('Node')}</span>
       <select class="input" bind:value={node} onchange={load}>
@@ -190,11 +202,18 @@
     <div class="main-grid">
       <section class="card" aria-labelledby="denied-title">
         <div class="row">
-          <h2 id="denied-title">{t('Abgelehnt pro {0}', range === 0 ? t('Stunde') : range === 1 ? t('6 Stunden') : t('Tag'))}</h2>
+          <h2 id="denied-title">{t('Abgelehnt pro {0}', stepLabel(view))}</h2>
           <span class="spacer"></span>
           {#if data.waf_detected}<span class="muted small">{t('{0} nur erkannt (WAF protokolliert)', fmt(data.waf_detected))}</span>{/if}
         </div>
-        <ColumnChart {buckets} {series} label={t('Abgelehnte Anfragen nach Grund')} height={220} />
+        <ColumnChart
+          {buckets}
+          {series}
+          label={t('Abgelehnte Anfragen nach Grund')}
+          height={220}
+          onselect={(f, to) => tv.select(f, to)}
+          onpick={(b) => (location.hash = logsHref(b.start, b.end ?? b.start, '', 'denied'))}
+        />
       </section>
 
       <section class="card" aria-labelledby="ips-title">
@@ -210,7 +229,7 @@
                 <i style:background={reasonColor(i.reason)}></i>
                 <div class="ip-main">
                   <span class="ip-line">
-                    <a class="mono" href={`#/logs?q=${encodeURIComponent('ip:' + i.ip)}`}>{i.ip}</a>
+                    <a class="mono" href={logsLink('ip:' + i.ip)}>{i.ip}</a>
                     {#if i.own}<span class="badge" title={t('Diese Adresse nutzt auch ein freigegebenes Gerät oder deine Sitzung')}>{t('eigene')}</span>{/if}
                     {#if i.internal}<span class="badge" title={t('Aus einem der internen Netze')}>{t('intern')}</span>{/if}
                   </span>
@@ -220,7 +239,7 @@
                 </div>
                 <span class="num">{fmt(i.count)}</span>
                 {#if i.own || i.internal}
-                  <a class="act" href={`#/logs?q=${encodeURIComponent('ip:' + i.ip)}&filter=denied`} title={t('Welche Dienste wurden abgelehnt?')}>{t('Wohin?')}</a>
+                  <a class="act" href={logsLink('ip:' + i.ip, 'denied')} title={t('Welche Dienste wurden abgelehnt?')}>{t('Wohin?')}</a>
                 {:else if session.isAdmin}
                   <button type="button" class="act" disabled={banning !== null || banned.has(i.ip)} onclick={() => ban(i.ip)}>
                     {banned.has(i.ip) ? t('Gesperrt') : t('Sperren')}
@@ -300,7 +319,7 @@
             {#each data.by_host as h (h.host)}
               <li>
                 <div class="row-top">
-                  <a href={`#/logs?q=${encodeURIComponent('host:' + h.host)}&filter=denied`}>{h.host}</a>
+                  <a href={logsLink('host:' + h.host, 'denied')}>{h.host}</a>
                   <span>{fmt(h.total)}</span>
                 </div>
                 <div class="stack" role="img" aria-label={t('{0}: {1} ohne Zertifikat, {2} WAF, {3} IP-Filter, {4} sonstige', h.host, h.mtls, h.waf, h.ip, h.other)}>

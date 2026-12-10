@@ -1,10 +1,12 @@
 """Statistik (Phase 5): Sicherheit, Traffic & Leistung, Nutzung."""
 
+from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from tesseract import stats, stats_external, statsview
+from tesseract import timerange as tr
 from tesseract.deps import DB, CurrentActor
 from tesseract.logstore import StoreError, store_for
 from tesseract.services import get_general
@@ -13,6 +15,15 @@ router = APIRouter(prefix="/stats", tags=["stats"])
 
 Range = Literal["24h", "7d", "30d"]
 RangeAll = Literal["24h", "7d", "30d", "all"]
+From = Annotated[datetime | None, Query(alias="from")]
+
+
+def _window(range: Range = "24h", frm: From = None, to: datetime | None = None) -> tr.Window:
+    """Zeitraum der Seite: `range` oder ein eigener Ausschnitt `from`/`to` (#51)."""
+    return tr.window(range, frm, to)
+
+
+Win = Annotated[tr.Window, Depends(_window)]
 
 
 def _store(request: Request, db):
@@ -34,14 +45,12 @@ def _external(fn, *args) -> dict[str, Any]:
 
 
 @router.get("/security")
-def security(
-    request: Request, db: DB, _: CurrentActor, range: Range = "24h", node: str = ""
-) -> dict[str, Any]:
+def security(request: Request, db: DB, _: CurrentActor, w: Win, node: str = "") -> dict[str, Any]:
     store = _store(request, db)
     data = (
-        _external(stats_external.security, store, range, node or None)
+        _external(stats_external.security, store, w, node or None)
         if store
-        else stats.security(db, range, node or None)
+        else stats.security(db, w, node or None)
     )
     from tesseract.deps import client_ip
     from tesseract.geoip import status as geoip_status
@@ -53,7 +62,7 @@ def security(
         statsview.security_extra,
         _any_store(request, db),
         db,
-        range,
+        w,
         node or None,
         client_ip(request),
         internal,
@@ -61,6 +70,7 @@ def security(
     return {
         **data,
         **extra,
+        **w.info(),
         "geoip": request.app.state.logs.geo.ready,
         # Quellenangabe (DB-IP verlangt sie bei Weitergabe von Auswertungen)
         "geoip_attribution": geoip_status(request.app)["attribution"],
@@ -69,18 +79,25 @@ def security(
 
 @router.get("/traffic")
 def traffic(
-    request: Request, db: DB, _: CurrentActor, range: RangeAll = "24h", node: str = ""
+    request: Request,
+    db: DB,
+    _: CurrentActor,
+    range: RangeAll = "24h",
+    frm: From = None,
+    to: datetime | None = None,
+    node: str = "",
 ) -> dict[str, Any]:
-    if range == "all":
+    if range == "all" and frm is None and to is None:
         # gesamter Zeitraum aus den verdichteten Tageswerten (immer aus SQLite)
         return {"range": "all", **statsview.traffic_all(db, node or None)}
+    w = tr.window("24h" if range == "all" else range, frm, to)
     store = _store(request, db)
     if store:
-        data = _external(stats_external.traffic, store, range, node or None)
+        data = _external(stats_external.traffic, store, w, node or None)
     else:
-        data = stats.traffic(db, range, node or None)
-    extra = _run(statsview.traffic_extra, _any_store(request, db), range, node or None)
-    return {**data, **extra, "range": range}
+        data = stats.traffic(db, w, node or None)
+    extra = _run(statsview.traffic_extra, _any_store(request, db), w, node or None)
+    return {**data, **extra, **w.info()}
 
 
 @router.get("/geo")
@@ -88,7 +105,7 @@ def geo(
     request: Request,
     db: DB,
     _: CurrentActor,
-    range: Range = "24h",
+    w: Win,
     node: str = "",
     which: Literal["all", "denied", "allowed"] = "all",
     country: Annotated[str, Query(pattern=r"^([A-Za-z]{2})?$")] = "",
@@ -105,7 +122,7 @@ def geo(
     data = _run(
         statsview.geo,
         _any_store(request, db),
-        range,
+        w,
         node or None,
         which,
         country.upper() or None,
@@ -116,6 +133,7 @@ def geo(
     g = request.app.state.logs.geo
     return {
         **data,
+        **w.info(),
         "geoip": g.ready,
         "cities_db": g.cities,
         "asn_db": g.asn,
@@ -130,12 +148,13 @@ def records(db: DB, _: CurrentActor) -> dict[str, Any]:
 
 
 @router.get("/bots")
-def bots(db: DB, _: CurrentActor, range: Range = "24h", node: str = "") -> dict[str, Any]:
+def bots(db: DB, _: CurrentActor, w: Win, node: str = "") -> dict[str, Any]:
     """Bot-Schutz (Anubis): Prüfungen, Abweisungen, bestanden – immer aus der eigenen Datenbank."""
     from tesseract import botstats
 
     return {
-        **botstats.bots(db, range, node or None),
+        **botstats.bots(db, w, node or None),
+        **w.info(),
         "anubis": bool(get_general(db)["anubis_url"]),
     }
 
@@ -153,16 +172,16 @@ def countries(
     request: Request,
     db: DB,
     _: CurrentActor,
-    range: Range = "24h",
+    w: Win,
     node: str = "",
     which: Literal["all", "denied", "allowed"] = "all",
 ) -> dict[str, Any]:
     """Herkunft der Anfragen für die Karte: alle, nur abgelehnte oder nur angenommene."""
     store = _store(request, db)
     data = (
-        _external(stats_external.countries, store, range, node or None, which)
+        _external(stats_external.countries, store, w, node or None, which)
         if store
-        else stats.countries(db, range, node or None, which)
+        else stats.countries(db, w, node or None, which)
     )
     return {**data, "geoip": request.app.state.logs.geo.ready}
 
@@ -194,9 +213,7 @@ def _only_domains(data: dict[str, Any], domains: set[str]) -> dict[str, Any]:
 
 
 @router.get("/host")
-def host(
-    request: Request, db: DB, actor: CurrentActor, domain: str, range: Range = "24h"
-) -> dict[str, Any]:
+def host(request: Request, db: DB, actor: CurrentActor, domain: str, w: Win) -> dict[str, Any]:
     """Statistik eines Hosts: Kennzahlen mit Vorzeitraum, Verlauf, Herkunft, Pfade, Abgelehnte."""
     from tesseract import hoststats
 
@@ -206,7 +223,7 @@ def host(
 
     store = _any_store(request, db)
     try:
-        data = hoststats.host(store, domain.lower(), range)
+        data = hoststats.host(store, domain.lower(), w)
     except StoreError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from e
     return {**data, "source": store.kind}

@@ -2166,5 +2166,17 @@
  "Nächste Fenster:": "Next windows:",
  "Wartung bis {0}": "Maintenance until {0}",
  "Wartungsfenster des Monitors bis {0}{1} – keine Meldungen": "Monitor maintenance window until {0}{1} – no alerts",
- "Wartungsfenster bis {0}{1} – zählt nicht als Ausfall": "Maintenance window until {0}{1} – not counted as outage"
+ "Wartungsfenster bis {0}{1} – zählt nicht als Ausfall": "Maintenance window until {0}{1} – not counted as outage",
+ "jetzt": "now",
+ "Eigener Zeitraum": "Custom time range",
+ "Eigenen Zeitraum aufheben": "Clear custom time range",
+ "Vorherige Auswahl": "Previous selection",
+ "Zeitraum verdoppeln": "Double the time range",
+ "Minute": "minute",
+ "5 Minuten": "5 minutes",
+ "zum {0}": "vs. {0}",
+ "Zeitraum mit gedrückter Maustaste aufziehen (Touch: lang drücken und ziehen), Klick auf einen Punkt zeigt die Logs.": "Drag across the chart to pick a time range (touch: long-press and drag), click a point to see its logs.",
+ "Nur Einträge aus diesem Zeitfenster": "Only entries from this time window",
+ "Zeitfenster aufheben": "Clear time window",
+ "zum Vorzeitraum": "vs. previous period"
 }

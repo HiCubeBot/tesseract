@@ -8,7 +8,10 @@
   import KpiCard from '../lib/components/KpiCard.svelte';
   import Alert from '../lib/components/Alert.svelte';
   import { api, formatBytes, type NodeInfo } from '../lib/api';
-  import { bucketize, compact, fmt, type Bucket, type Range } from '../lib/stats';
+  import { bucketize, compact, fmt, isSpan, logsHref, stepLabel, stepOf, viewQuery, type Bucket, type View } from '../lib/stats';
+  import RangeBar from '../lib/components/RangeBar.svelte';
+  import { untrack } from 'svelte';
+  import { TimeView } from '../lib/timeview.svelte';
 
   interface Kpi {
     requests: number;
@@ -67,9 +70,10 @@
     }[];
   }
 
-  const RANGES = ['24h', '7d', '30d', 'all'] as const;
-  const RANGE_TEXT = [t('zum Vortag'), t('zur Vorwoche'), t('zum Vormonat'), ''];
-  let range = $state(0);
+  const RANGE_TEXT: Record<string, string> = { '24h': t('zum Vortag'), '7d': t('zur Vorwoche'), '30d': t('zum Vormonat'), all: '' };
+  // Zeitraum der Seite (#51): fester Bereich oder per Ziehen im Diagramm, steht in der URL
+  const tv = new TimeView(['24h', '7d', '30d', 'all'], '24h');
+  const view = $derived(tv.value as View | 'all');
   let node = $state('');
   let nodes = $state<NodeInfo[]>([]);
   let data = $state<Traffic | null>(null);
@@ -81,7 +85,7 @@
   async function load() {
     loading = true;
     try {
-      data = await api.get<Traffic>(`/stats/traffic?range=${RANGES[range]}&node=${encodeURIComponent(node)}`);
+      data = await api.get<Traffic>(`/stats/traffic?${viewQuery(view)}&node=${encodeURIComponent(node)}`);
       error = '';
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
@@ -89,16 +93,21 @@
       loading = false;
     }
   }
-  load();
+  $effect(() => {
+    void viewQuery(view);
+    untrack(load);
+  });
   api.get<NodeInfo[]>('/nodes').then((n) => (nodes = n.filter((x) => x.state !== 'pending')));
 
-  const isAll = $derived(RANGES[range] === 'all');
+  const isAll = $derived(view === 'all');
+  // ohne „Gesamt“: fester Bereich oder eigener Ausschnitt
+  const hv = $derived((view === 'all' ? '24h' : view) as View);
   const k = $derived(data?.kpi);
   const delta = (cur: number | null | undefined, prev: number | null | undefined) =>
     cur == null || prev == null || prev === 0 ? null : ((cur - prev) / prev) * 100;
 
   const KEYS = ['requests', 'previous', 'visitors', 'bytes', 'errors'];
-  const hourBuckets = $derived(data?.series && !isAll ? bucketize(data.series as never, RANGES[range] as Range, KEYS) : []);
+  const hourBuckets = $derived(data?.series && !isAll ? bucketize(data.series as never, hv, KEYS) : []);
   const latencyHourly = $derived((data?.series ?? []).map((s) => s.latency ?? null));
 
   /** Gesamter Zeitraum: Monate – bei weniger als drei Monaten Aufzeichnung Tage */
@@ -136,11 +145,10 @@
   // Antwortzeit je Bucket: Median der Stundenwerte im Bucket
   const latencyBuckets = $derived.by((): Bucket[] => {
     if (!data?.series || isAll) return [];
-    const r = RANGES[range] as Range;
-    const base = bucketize([], r, ['latency']);
+    const base = bucketize([], hv, ['latency']);
     const groups = base.map(() => [] as number[]);
     const idx = new Map(base.map((b, i) => [b.start.getTime(), i]));
-    const step = r === '24h' ? 3600e3 : r === '7d' ? 6 * 3600e3 : 24 * 3600e3;
+    const step = stepOf(hv);
     for (const s of data.series) {
       if (s.latency == null) continue;
       const ts = new Date(s.t).getTime();
@@ -166,7 +174,8 @@
         ]
       : [{ key: chartMetric, label: METRIC[chartMetric].label, color: '#8B7CF6' }]
   );
-  const unit = $derived(isAll ? (byDay ? t('Tag') : t('Monat')) : range === 0 ? t('Stunde') : range === 1 ? t('6 Stunden') : t('Tag'));
+  const unit = $derived(isAll ? (byDay ? t('Tag') : t('Monat')) : stepLabel(hv));
+  const logsLink = (q: string) => (isSpan(hv) ? logsHref(hv.from, hv.to, q) : `#/logs?q=${encodeURIComponent(q)}`);
 
   const spark = (key: string) => hourBuckets.map((b) => b.values[key] ?? 0);
   const monthSpark = (key: 'requests' | 'bytes' | 'errors') => monthBuckets.map((b) => b.values[key] ?? 0);
@@ -195,12 +204,7 @@
   <StatsTabs current="#/stats-traffic" />
 
   <div class="row">
-    <SegmentedControl
-      groupLabel={t('Zeitraum')}
-      options={[t('Letzte 24 Stunden'), t('7 Tage'), t('30 Tage'), t('Gesamter Zeitraum')]}
-      bind:selected={range}
-      onChange={load}
-    />
+    <RangeBar {tv} labels={[t('Letzte 24 Stunden'), t('7 Tage'), t('30 Tage'), t('Gesamter Zeitraum')]} />
     <label class="node-select">
       <span>{t('Node')}</span>
       <select class="input" bind:value={node} onchange={load}>
@@ -219,7 +223,7 @@
         label={t('Anfragen')}
         value={compact(k.requests)}
         delta={isAll ? null : delta(k.requests, k.requests_prev)}
-        sub={isAll ? (sinceText ? `seit ${sinceText}` : t('seit Beginn der Aufzeichnung')) : RANGE_TEXT[range]}
+        sub={isAll ? (sinceText ? `seit ${sinceText}` : t('seit Beginn der Aufzeichnung')) : (isSpan(hv) ? t('zum Vorzeitraum') : RANGE_TEXT[hv])}
         spark={isAll ? monthSpark('requests') : spark('requests')}
         selected={metric === 'requests'}
         onclick={() => (metric = 'requests')}
@@ -271,7 +275,15 @@
       <section class="card" aria-labelledby="req-title">
         <h2 id="req-title">{t('{0} pro {1}', METRIC[chartMetric].label, unit)}</h2>
         {#if chartBuckets.length}
-          <LineChart buckets={chartBuckets} series={chartSeries} height={240} label={`${METRIC[chartMetric].label} pro ${unit}`} format={METRIC[chartMetric].format} />
+          <LineChart
+            buckets={chartBuckets}
+            series={chartSeries}
+            height={240}
+            label={`${METRIC[chartMetric].label} pro ${unit}`}
+            format={METRIC[chartMetric].format}
+            onselect={isAll ? undefined : (f, to) => tv.select(f, to)}
+            onpick={isAll ? undefined : (b) => (location.hash = logsHref(b.start, b.end ?? b.start))}
+          />
         {:else}
           <p class="muted small">{t('Noch keine Daten.')}</p>
         {/if}
@@ -317,7 +329,7 @@
                 {@const v = pathTab === 0 ? p.count : p.errors + p.client_errors}
                 <li>
                   <div class="bar-top">
-                    <a class="mono path" href={`#/logs?q=${encodeURIComponent(`host:${p.host} ${p.path.replaceAll('*', '')}`)}`} title={`${p.host}${p.path}`}
+                    <a class="mono path" href={logsLink(`host:${p.host} ${p.path.replaceAll('*', '')}`)} title={`${p.host}${p.path}`}
                       >{p.path} <span class="muted host">{short(p.host)}</span></a
                     >
                     <span class="val">
@@ -395,13 +407,13 @@
             <tbody>
               {#each data.hosts as h (h.host)}
                 <tr>
-                  <td><a href={`#/logs?q=${encodeURIComponent('host:' + h.host)}`}>{h.host}</a></td>
+                  <td><a href={logsLink('host:' + h.host)}>{h.host}</a></td>
                   <td class="num">{fmt(h.requests)}{#if h.denied} <span class="muted small">{t('({0} abgelehnt)', fmt(h.denied))}</span>{/if}</td>
                   <td class="num">{formatBytes(h.bytes)}</td>
                   <td class="num">{ms(h.median_ms)}</td>
                   <td class="num">{ms(h.p95_ms)}</td>
                   <td class="num" class:bad={h.errors > 0}>
-                    {#if h.errors}<a href={`#/logs?q=${encodeURIComponent(`host:${h.host} status:5xx`)}`}>{fmt(h.errors)}</a>{:else}0{/if}
+                    {#if h.errors}<a href={logsLink(['host:' + h.host, 'status:5xx'].join(' '))}>{fmt(h.errors)}</a>{:else}0{/if}
                   </td>
                   <td class="num" class:bad={h.availability !== null && h.availability < 99}>
                     {h.availability === null ? '–' : `${h.availability.toLocaleString(locale)} %`}

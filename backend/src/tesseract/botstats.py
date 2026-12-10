@@ -8,18 +8,18 @@ Dazu Besucher (IPs), die geprüft wurden und nie bestanden haben – meist Bots 
 """
 
 from collections import defaultdict
-from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from tesseract import timerange as tr
 from tesseract.caddy.config import ANUBIS_PASS
 from tesseract.clients import classify
-from tesseract.db.models import Host, LogEntry, Node, utcnow
+from tesseract.db.models import Host, LogEntry, Node
+from tesseract.stats import bucket
 
-RANGES = {"24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta(days=30)}
-HOUR = func.strftime("%Y-%m-%dT%H:00:00Z", LogEntry.ts)
+RANGES = tr.RANGES
 KEYS = ("challenged", "denied", "passed", "failed")
 
 
@@ -62,12 +62,12 @@ def _totals(db: Session, since, until, node) -> dict[str, int]:
     return out
 
 
-def bots(db: Session, range_: str, node: str | None = None) -> dict[str, Any]:
-    span = RANGES.get(range_, RANGES["24h"])
-    now = utcnow()
-    since = now - span
+def bots(db: Session, range_: "str | tr.Window", node: str | None = None) -> dict[str, Any]:
+    w = tr.window(range_)
+    since, now = w.start, w.end
+    HOUR = bucket(w.step)
     totals = _totals(db, since, now, node)
-    previous = _totals(db, since - span, since, node)
+    previous = _totals(db, w.prev, since, node)
 
     # Verlauf je Stunde
     hourly: dict[str, dict[str, int]] = defaultdict(lambda: dict.fromkeys(KEYS, 0))

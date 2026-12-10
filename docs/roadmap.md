@@ -25,6 +25,7 @@ für sich nutzbar ist. Details zu den einzelnen Features: [features.md](features
 | 1.10 | Nodes über DNS | Node-Schnittstelle wahlweise von den Admin-Netzen ausgenommen, DNS-Eintrag für die Tesseract-Domain – **fertig** |
 | 1.11 | Herkunftskarte | Karte zeigt alle Anfragen, Filter Abgelehnt / Angenommen – **fertig** |
 | 1.12 | Intern ohne Zertifikat | mTLS-Hosts wahlweise aus den internen Netzen ohne Zertifikat – **fertig** |
+| 1.41 | Zeitraum aufziehen | Ausschnitt per Ziehen in Linien- und Säulendiagrammen, für die ganze Seite, mit Zurück, Herauszoomen und URL, feinere Schritte, Logs aus dem Fenster; Backend `from`/`to` für SQLite, Loki und VictoriaLogs ([#51](https://github.com/HiCubeBot/tesseract/issues/51)) – **fertig** |
 | 1.40 | Wartungsfenster | Monitor-Fenster pro Host (wiederkehrend oder einmalig, mit Nachfrist), keine Meldung im Fenster, Meldung, wenn der Dienst danach noch ausfällt, Verfügbarkeit und Statusseite zählen Wartung nicht als Ausfall ([#54](https://github.com/HiCubeBot/tesseract/issues/54)) – **fertig** |
 | 1.39 | Wartungsmodus | Wartung pro Host oder für viele Hosts, sofort oder geplant, eigene Wartungsseiten mit Vorlagen, Ausnahmen für Geräte/Netze/Pfade, Monitor und Statusseite kennen die Wartung ([#48](https://github.com/HiCubeBot/tesseract/issues/48)) – **fertig** |
 | 1.38 | Nodes aktualisieren | Update verfügbar, Aktualisieren aus dem Controller über einen Updater-Dienst, gestaffelt mit Zurückrollen ([#30](https://github.com/HiCubeBot/tesseract/issues/30)) – **fertig** |

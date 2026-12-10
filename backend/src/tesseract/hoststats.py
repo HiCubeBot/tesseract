@@ -11,11 +11,12 @@ from datetime import datetime, timedelta
 from statistics import median
 from typing import Any
 
+from tesseract import timerange as tr
 from tesseract.db.models import utcnow
 from tesseract.logstore import HOUR, Cond, Sel, denied
 from tesseract.sqlstore import BOT_PATTERN
 
-RANGES = {"24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta(days=30)}
+RANGES = tr.RANGES
 
 # Pfad-Segmente, die nur IDs sind → zusammenfassen
 _ID_SEGMENT = re.compile(
@@ -106,12 +107,11 @@ def _pct(part: float, whole: float) -> float | None:
     return round(100 * part / whole, 1) if whole else None
 
 
-def host(store, domain: str, range_: str) -> dict[str, Any]:
-    span = RANGES.get(range_, RANGES["24h"])
-    step = HOUR  # stündlich – das Frontend fasst in Ortszeit zusammen
-    end = utcnow()
-    start = end - span
-    prev = start - span
+def host(store, domain: str, range_: "str | tr.Window") -> dict[str, Any]:
+    w = tr.window(range_)
+    # stündlich (das Frontend fasst in Ortszeit zusammen), bei kurzen Ausschnitten feiner
+    step = w.step
+    start, end, prev, span = w.start, w.end, w.prev, w.span
 
     base = _sel(domain)
     ok = _with(base, Cond("reason", "eq", "ok"))
@@ -119,8 +119,8 @@ def host(store, domain: str, range_: str) -> dict[str, Any]:
     den = _with(base, denied())
 
     # Anfragen (stündlich, auch für den Vorzeitraum)
-    cur_rows = store.count(base, start, end, [], HOUR)
-    prev_rows = store.count(base, prev, start, [], HOUR)
+    cur_rows = store.count(base, start, end, [], step)
+    prev_rows = store.count(base, prev, start, [], step)
     requests = _series(cur_rows, start, end, step)
     previous = _series(prev_rows, start, end, step, shift=span)
 
@@ -136,7 +136,7 @@ def host(store, domain: str, range_: str) -> dict[str, Any]:
     )
 
     # Daten
-    bytes_out_rows = store.total(base, start, end, "size", [], HOUR)
+    bytes_out_rows = store.total(base, start, end, "size", [], step)
     bytes_out = _sum(bytes_out_rows)
     bytes_in = _sum(store.total(base, start, end, "bytes_in"))
     prev_bytes = _sum(store.total(base, prev, start, "size"))
@@ -159,7 +159,7 @@ def host(store, domain: str, range_: str) -> dict[str, Any]:
     compressed = sum(n for e, n in enc.items() if e and e != "identity")
 
     # Abgelehnt je Stunde nach Grund
-    denied_rows = store.count(den, start, end, ["reason"], HOUR)
+    denied_rows = store.count(den, start, end, ["reason"], step)
     groups: dict[str, list] = defaultdict(list)
     for (reason,), t, n in denied_rows:
         g = "ip" if reason in ("ip", "ban", "internal") else reason
@@ -198,7 +198,7 @@ def host(store, domain: str, range_: str) -> dict[str, Any]:
     hourly = []
     for i, b in enumerate(_buckets(start, end, step)):
         row: dict[str, Any] = {
-            "t": b.strftime("%Y-%m-%dT%H:00:00Z"),
+            "t": tr.bucket_key(b, step),
             "requests": int(requests[i]),
             "previous": int(previous[i]),
             "visitors": int(visitor_series[i]),
@@ -210,7 +210,7 @@ def host(store, domain: str, range_: str) -> dict[str, Any]:
         hourly.append(row)
     return {
         "host": domain,
-        "range": range_,
+        **w.info(),
         "since": start,
         "requests": {"total": int(total), "previous": int(_sum(prev_rows))},
         "visitors": {"total": len(visitors_rows), "previous": prev_visitors},

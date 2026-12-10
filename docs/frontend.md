@@ -52,6 +52,8 @@ frontend/src/
 | `StatusPill` | Status-Kennzeichen | `tone` (ok/warn/bad/mtls/neutral), `label`, `dot` |
 | `AccessChip` | Gruppe/Person/Gerät in Freigaben | `kind`, `label`, `removable`, `onRemove` |
 | `SegmentedControl` | Filter-Umschalter | `options`, `bind:selected`, `onChange` |
+| `RangeBar` | Zeitraum einer Statistik-Seite: feste Bereiche, eigener Ausschnitt als Chip, Zurück, Herauszoomen (#51) | `tv` (`TimeView` aus `lib/timeview.svelte.ts`), `labels` |
+| `LineChart` · `ColumnChart` | Verlaufsdiagramme; Ausschnitt per Ziehen (`lib/brush.svelte.ts`), Klick auf Punkt/Balken | `buckets`, `series`, `label`, `onselect(from, to)`, `onpick(bucket)` |
 | `Toggle` | Schalter mit Beschreibung | `label`, `description`, `bind:checked` |
 | `TextField` | Eingabefeld mit Hinweis/Fehler | `label`, `bind:value`, `hint`, `error`, `mono` |
 | `SelectField` | Auswahlfeld | `label`, `options`, `bind:value` |

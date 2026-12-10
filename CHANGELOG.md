@@ -4,6 +4,30 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.41.0] – 2026-12-10
+
+### Hinzugefügt
+- **Zeitraum im Diagramm aufziehen** ([#51](https://github.com/HiCubeBot/tesseract/issues/51)):
+  - In den Linien- und Säulendiagrammen von Host › Statistik, Statistik › Verkehr, Sicherheit
+    und Bot-Schutz einen Zeitraum mit gedrückter Maustaste aufziehen, wie in Grafana. Auf
+    Touch-Geräten lang drücken und ziehen oder mit zwei Fingern aufspannen.
+  - Der Ausschnitt gilt für die ganze Seite (Kennzahlen, Herkunft, Pfade, Abgelehnte) und steht
+    als Chip neben 24 Stunden, 7 Tage, 30 Tage („Sa 19:00 – 21:00 ✕“), mit **Zurück** und
+    **Herauszoomen**.
+  - Feinere Schritte bei kurzen Ausschnitten: bis 2 Stunden je Minute, bis 8 Stunden je
+    5 Minuten.
+  - Zeitraum in der URL (`?from=…&to=…`) zum Teilen.
+  - Klick auf einen Balken bzw. Punkt öffnet die Logs aus genau diesem Zeitfenster; die
+    Logs-Seite zeigt das Fenster als Chip.
+  - API: `/api/stats/{host,traffic,security,bots,geo,countries}` und `/api/logs` nehmen `from`
+    und `to` an, für SQLite, Loki und VictoriaLogs. Der Vorzeitraum ist gleich lang und liegt
+    direkt davor.
+
+### Behoben
+- SQLite: Zeitreihen wurden pro Sekunde statt pro Stunde gruppiert (Kommazahl-Division); die
+  Ergebnisse stimmten, die Abfragen waren aber unnötig groß.
+- Loki: Zeitreihen sind jetzt an der Schrittweite ausgerichtet (nicht nur an der vollen Stunde).
+
 ## [1.40.0] – 2026-12-10
 
 ### Hinzugefügt

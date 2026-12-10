@@ -1,6 +1,8 @@
 <script lang="ts">
   // Liniendiagramm mit Fläche, wahlweise mit einer gestrichelten Vergleichslinie (Vorzeitraum).
+  import { t } from '../i18n';
   import { compact, fmt, niceMax, type Bucket } from '../stats';
+  import { Brush } from '../brush.svelte';
 
   interface Series {
     key: string;
@@ -17,9 +19,13 @@
     label: string;
     /** Wertformat im Tooltip und an der Achse */
     format?: (n: number) => string;
+    /** Zeitraum aufgezogen (#51): Beginn des ersten und Ende des letzten Buckets */
+    onselect?: (from: Date, to: Date) => void;
+    /** Klick auf einen Punkt, z. B. Logs aus genau diesem Zeitfenster */
+    onpick?: (b: Bucket) => void;
   }
 
-  let { buckets, series, height = 200, label, format = fmt }: Props = $props();
+  let { buckets, series, height = 200, label, format = fmt, onselect, onpick }: Props = $props();
 
   let width = $state(0);
   const W = $derived(Math.max(320, width || 720));
@@ -56,13 +62,32 @@
     })
   );
 
-  function onMove(e: PointerEvent) {
-    const svg = e.currentTarget as SVGElement;
-    const r = svg.getBoundingClientRect();
+  let svgEl = $state<SVGSVGElement | null>(null);
+  function indexAt(e: PointerEvent): number {
+    const r = svgEl?.getBoundingClientRect();
+    if (!r || buckets.length < 2) return 0;
     const px = ((e.clientX - r.left) / r.width) * W;
-    if (buckets.length < 2) return;
     const i = Math.round(((px - PAD.left) / plotW) * (buckets.length - 1));
-    hover = Math.max(0, Math.min(buckets.length - 1, i));
+    return Math.max(0, Math.min(buckets.length - 1, i));
+  }
+  const end = (b: Bucket) => b.end ?? b.start;
+  const brush = new Brush({
+    index: indexAt,
+    onselect: (a, b) => onselect?.(buckets[a].start, end(buckets[b])),
+    onpick: (i) => onpick?.(buckets[i]),
+    ontap: (i) => {
+      if (hover === i && onpick) onpick(buckets[i]);
+      else hover = i;
+    }
+  });
+  const interactive = $derived(!!(onselect || onpick));
+  // Breite eines Punkts (halber Abstand nach links und rechts) für die Auswahl
+  const half = $derived(buckets.length > 1 ? plotW / (buckets.length - 1) / 2 : plotW / 2);
+
+  function onMove(e: PointerEvent) {
+    brush.move(e);
+    if (buckets.length < 2) return;
+    if (e.pointerType !== 'touch' || brush.active) hover = indexAt(e);
   }
 
   const gid = `lc${Math.random().toString(36).slice(2, 8)}`;
@@ -74,13 +99,18 @@
   </div>
   <div class="plot" bind:clientWidth={width}>
     <svg
+      bind:this={svgEl}
       viewBox="0 0 {W} {height}"
       role="img"
       aria-label={label}
       width={W}
       {height}
+      class:interactive
+      onpointerdown={brush.down}
       onpointermove={onMove}
-      onpointerleave={() => (hover = null)}
+      onpointerup={brush.up}
+      onpointercancel={brush.cancel}
+      onpointerleave={(e) => e.pointerType !== 'touch' && (hover = null)}
     >
       <defs>
         {#each paths as p (p.key)}
@@ -99,7 +129,12 @@
           <text x={x(i)} y={height - 6} class="tick" text-anchor="middle">{b.label}</text>
         {/if}
       {/each}
-      {#if buckets.length}<text x={x(buckets.length - 1)} y={height - 6} class="tick" text-anchor="end">jetzt</text>{/if}
+      {#if buckets.length}<text x={x(buckets.length - 1)} y={height - 6} class="tick" text-anchor="end">{buckets[buckets.length - 1].now !== false ? t('jetzt') : buckets[buckets.length - 1].label}</text>{/if}
+      {#if brush.range}
+        {@const [a, b] = brush.range}
+        {@const x0 = Math.max(PAD.left, x(a) - half)}
+        <rect class="brush" x={x0} y={PAD.top} width={Math.min(W - PAD.right, x(b) + half) - x0} height={plotH} />
+      {/if}
       {#each paths as p (p.key)}
         {#if !p.dashed}<path d={p.area} fill="url(#{gid}-{p.key})" />{/if}
         <path d={p.line} class="line" class:dashed={p.dashed} stroke={p.color} />
@@ -124,6 +159,19 @@
 </figure>
 
 <style>
+  svg.interactive {
+    cursor: crosshair;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .brush {
+    fill: var(--accent);
+    fill-opacity: 0.16;
+    stroke: var(--accent);
+    stroke-opacity: 0.5;
+    pointer-events: none;
+  }
   .chart {
     margin: 0;
     display: flex;

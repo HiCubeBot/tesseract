@@ -11,14 +11,15 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from tesseract.db.models import Device, Person, utcnow
+from tesseract import timerange as tr
+from tesseract.db.models import Device, Person
 from tesseract.logstore import HOUR, Cond, Sel, denied
-from tesseract.stats import RANGES, family
+from tesseract.stats import family
 
 
-def _window(range_: str) -> tuple[datetime, datetime]:
-    end = utcnow()
-    return end - RANGES.get(range_, RANGES["24h"]), end
+def _window(range_: "str | tr.Window") -> tuple[datetime, datetime]:
+    w = tr.window(range_)
+    return w.start, w.end
 
 
 def _hour_key(t: datetime) -> str:
@@ -50,16 +51,17 @@ def _rules(raw: str) -> list[int]:
         return []
 
 
-def security(store, range_: str, node: str | None) -> dict[str, Any]:
-    start, end = _window(range_)
+def security(store, range_: "str | tr.Window", node: str | None) -> dict[str, Any]:
+    w = tr.window(range_)
+    start, end, step = w.start, w.end, w.step
     base = _base(node)
     den = _with(base, denied())
 
     hourly: dict[str, dict[str, int]] = defaultdict(dict)
-    for (reason,), t, n in store.count(den, start, end, ["reason"], HOUR):
+    for (reason,), t, n in store.count(den, start, end, ["reason"], step):
         group = "ip" if reason in ("ip", "ban", "internal") else reason
         group = group if group in ("mtls", "waf", "ip") else "other"
-        key = _hour_key(t)
+        key = tr.bucket_key(t, step)
         hourly[key][group] = hourly[key].get(group, 0) + int(n)
 
     # IPs: Anzahl je IP, Grund und Land in einer Abfrage, danach die zehn häufigsten
@@ -143,18 +145,19 @@ def _status_class(status: str) -> int:
     return 5 if s >= 500 else 4 if s >= 400 else 3 if s >= 300 else 2
 
 
-def traffic(store, range_: str, node: str | None) -> dict[str, Any]:
-    start, end = _window(range_)
+def traffic(store, range_: "str | tr.Window", node: str | None) -> dict[str, Any]:
+    w = tr.window(range_)
+    start, end, step = w.start, w.end, w.step
     base = _base(node)
 
     hourly = defaultdict(lambda: {"ok": 0, "redirect": 0, "client": 0, "server": 0, "denied": 0})
-    for (reason, status), t, n in store.count(base, start, end, ["reason", "status"], HOUR):
+    for (reason, status), t, n in store.count(base, start, end, ["reason", "status"], step):
         key = (
             "denied"
             if reason != "ok"
             else {2: "ok", 3: "redirect", 4: "client", 5: "server"}[_status_class(status)]
         )
-        hourly[_hour_key(t)][key] += int(n)
+        hourly[tr.bucket_key(t, step)][key] += int(n)
 
     # Summen über das genaue Zeitfenster (die Stunden-Buckets beginnen zur vollen Stunde)
     composition: Counter[str] = Counter(
@@ -264,7 +267,9 @@ def usage(db: Session, store, range_: str) -> dict[str, Any]:
     }
 
 
-def countries(store, range_: str, node: str | None, which: str = "all") -> dict[str, Any]:
+def countries(
+    store, range_: "str | tr.Window", node: str | None, which: str = "all"
+) -> dict[str, Any]:
     start, end = _window(range_)
     sel = _base(node)
     if which == "denied":
