@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n';
-  import { coveringWildcard, zoneFor, type CustomCert, type DnsZone, type HostInput, type NodeInfo } from '../api';
+  import { coveringWildcard, zoneFor, type CustomCert, type DnsZone, type HostInput, type MonitorSpan, type NodeInfo } from '../api';
+  import MonitorWindows from './MonitorWindows.svelte';
 
   interface Props {
     value: HostInput;
@@ -15,6 +16,10 @@
     customCerts?: CustomCert[];
     /** Domains mit automatischem DNS-Eintrag (Einstellungen › Integrationen) */
     dnsZones?: DnsZone[];
+    /** Wartungsfenster: Zeitzone, laufendes und nächste (nur beim Bearbeiten) */
+    monitorTz?: string;
+    monitorWindow?: MonitorSpan | null;
+    monitorNext?: MonitorSpan[];
   }
 
   let {
@@ -24,7 +29,10 @@
     dnsAvailable = false,
     wildcards = [],
     customCerts = [],
-    dnsZones = []
+    dnsZones = [],
+    monitorTz = '',
+    monitorWindow = null,
+    monitorNext = []
   }: Props = $props();
   const zone = $derived(zoneFor(value.domain, dnsZones));
   const node = $derived(nodes.find((n) => n.id === value.node_id));
@@ -224,6 +232,9 @@
       <input type="checkbox" bind:checked={value.monitor} />
       <span>{t('Erreichbarkeit überwachen')} <span class="muted">{t('– prüft jede Minute, ob das Ziel vom Node aus antwortet')}</span></span>
     </label>
+    {#if value.monitor}
+      <MonitorWindows bind:windows={value.monitor_windows} bind:grace={value.monitor_grace} tz={monitorTz} current={monitorWindow} next={monitorNext} />
+    {/if}
     <label class="check">
       <input type="checkbox" bind:checked={value.status_public} />
       <span>{t('Auf der öffentlichen Statusseite zeigen')} <span class="muted">{t('– nur Name und Erreichbarkeit, ohne Domain; die Seite selbst wird unter Einstellungen › Allgemein eingeschaltet')}</span></span>

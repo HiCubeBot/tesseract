@@ -67,6 +67,15 @@ export function formatWhen(iso: string | null | undefined): string {
   });
 }
 
+/** Uhrzeit, bei anderem Tag mit Datum (z. B. „00:45“ oder „12.12. 08:00“) */
+export function formatTimeShort(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === new Date().toDateString()) return time;
+  return `${d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })} ${time}`;
+}
+
 /** Datei → MIME-Typ und Base64 (ohne data:-Präfix) */
 export function readFile(file: File): Promise<{ type: string; data: string }> {
   return new Promise((resolve, reject) => {
@@ -105,6 +114,12 @@ export function maintenanceState(
         : t('Wartung{0} bis zum Beenden', scope),
     };
   }
+  if (h.monitor_window)
+    return {
+      label: t('Wartung bis {0}', formatTimeShort(h.monitor_window.until ?? h.monitor_window.end)),
+      tone: 'neutral',
+      title: t('Wartungsfenster des Monitors bis {0}{1} – keine Meldungen', formatWhen(h.monitor_window.until ?? h.monitor_window.end), h.monitor_window.note ? ` (${h.monitor_window.note})` : ''),
+    };
   if (m?.start)
     return {
       label: t('Wartung geplant'),

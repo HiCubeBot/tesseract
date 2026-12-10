@@ -10,6 +10,10 @@
   öffentliche Statusseite.
 - Wartung (#48, ganzer Host): keine Prüfung, Stand „maint“, zählt nicht als Ausfall und meldet
   nichts; ein offener Ausfall endet still. Danach zählt erst wieder ein bestätigter Ausfall.
+- Wartungsfenster (#54, monitorwindows.py): Prüfung läuft weiter. Ein Fehlschlag im Fenster
+  (samt Nachfrist) setzt den Stand „maint“, zählt nicht gegen die Verfügbarkeit und meldet
+  nichts. Ist der Dienst nach dem Fenster noch nicht erreichbar, wird nach CONFIRM Fehlschlägen
+  normal gemeldet. Ein Ausfall, der schon vor dem Fenster begann, bleibt offen.
 """
 
 import asyncio
@@ -24,6 +28,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tesseract import audit
+from tesseract import monitorwindows as mw
 from tesseract import nodes as node_svc
 from tesseract.agent_tasks import supports_tasks
 from tesseract.db.models import Host, Incident, MonitorState, Node, UptimeDaily, utcnow
@@ -45,11 +50,20 @@ class Result:
     error: str | None = None
     # Host in Wartung – nicht geprüft
     maint: bool = False
+    # Wartungsfenster (#54): bis wann (UTC, samt Nachfrist) – geprüft, aber ohne Meldung
+    window_until: datetime | None = None
 
 
 def in_maintenance(h: Host) -> bool:
     """Ganzer Host in Wartung (nur einzelne Pfade zählen nicht)."""
     return h.maintenance_active and not (h.maintenance or {}).get("paths")
+
+
+def window_until(h: Host, now: datetime) -> datetime | None:
+    """Ende (UTC, samt Nachfrist) des Wartungsfensters, in dem der Host gerade ist."""
+    grace = h.monitor_grace or 0
+    span = mw.active(h.monitor_windows or [], now, grace=grace)
+    return span.end + timedelta(minutes=grace) if span else None
 
 
 def tcp_check(host: str, port: int, timeout: float = 3.0) -> tuple[bool, float | None, str | None]:
@@ -86,6 +100,7 @@ async def check_all(app, now: datetime | None = None) -> list[Result]:
         )
         node_info = {n.id: (n, *_node_up(n, now)) for n in nodes}
         maint = [h.domain for h in hosts if in_maintenance(h)]
+        windows = {h.domain: window_until(h, now) for h in hosts}
         targets = [
             (h.domain, h.node_id, h.upstream_host, h.upstream_port)
             for h in hosts
@@ -99,6 +114,11 @@ async def check_all(app, now: datetime | None = None) -> list[Result]:
     sem = asyncio.Semaphore(PARALLEL)
 
     async def one(domain: str, node_id: int, host: str, port: int) -> Result:
+        r = await probe(domain, node_id, host, port)
+        r.window_until = windows.get(domain)
+        return r
+
+    async def probe(domain: str, node_id: int, host: str, port: int) -> Result:
         _node, up, _err = node_info[node_id]
         if not up:
             return Result("host", domain, False, error="Node getrennt")
@@ -155,6 +175,13 @@ def record(
             if st.status != "maint":
                 st.status, st.since = "maint", now
             st.checked_at, st.ms, st.error = now, None, None
+            continue
+        if r.window_until is not None and not r.ok:
+            # Wartungsfenster: nichts zählen, nichts melden – ein schon laufender Ausfall bleibt
+            fails[key] = 0
+            if st.status not in ("down", "maint"):
+                st.status, st.since = "maint", now
+            st.checked_at, st.ms, st.error = now, None, r.error
             continue
         fails[key] = 0 if r.ok else fails.get(key, 0) + 1
         # erst nach CONFIRM Fehlschlägen als Ausfall werten

@@ -179,6 +179,13 @@ export interface Host {
   allow_controller: boolean;
   /** Uptime-Monitor: Ziel regelmäßig prüfen */
   monitor: boolean;
+  /** Wartungsfenster des Monitors (#54) und Nachfrist in Minuten */
+  monitor_windows: MonitorWindow[];
+  monitor_grace: number;
+  /** laufendes Fenster, die nächsten und die Zeitzone des Controllers (berechnet) */
+  monitor_window: MonitorSpan | null;
+  monitor_next: MonitorSpan[];
+  monitor_tz: string;
   /** auf der öffentlichen Statusseite zeigen, mit Anzeigename */
   status_public: boolean;
   status_name: string;
@@ -222,6 +229,23 @@ export interface Host {
   version: number;
   created_at: string;
   updated_at: string;
+}
+
+/** Wartungsfenster: wöchentlich (Wochentage 0 = Mo, leer = täglich; HH:MM) oder einmalig (Ortszeit des Controllers) */
+export interface MonitorWindow {
+  kind: 'weekly' | 'once';
+  days: number[];
+  start: string;
+  end: string;
+  note: string;
+}
+
+/** Ein Vorkommen eines Wartungsfensters (UTC); until = Ende samt Nachfrist */
+export interface MonitorSpan {
+  start: string;
+  end: string;
+  until?: string;
+  note: string;
 }
 
 /** Wartungsseite: einfach (Titel, Markdown …) oder eigenes HTML/CSS mit Dateien */
@@ -471,6 +495,9 @@ export type HostInput = Omit<
   | 'dns_error'
   | 'maintenance'
   | 'maintenance_active'
+  | 'monitor_window'
+  | 'monitor_next'
+  | 'monitor_tz'
   | 'login_password_set'
   | 'login_password_changed_at'
   | 'login_sessions'
@@ -805,6 +832,8 @@ export const FIELD_LABELS: Record<string, string> = {
   internal_no_cert: t('Intern ohne Zertifikat'),
   allow_controller: t('Tesseract darf zugreifen'),
   monitor: t('Überwachung'),
+  monitor_windows: t('Wartungsfenster'),
+  monitor_grace: t('Nachfrist nach Wartungsfenster'),
   status_public: t('Statusseite'),
   status_name: t('Name auf der Statusseite'),
   robots: 'robots.txt',

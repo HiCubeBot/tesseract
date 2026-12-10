@@ -177,7 +177,7 @@
     {#if tab === 'general'}
       <div class="layout">
         <section class="card main" aria-label={t('Domain und Ziel')}>
-          <HostForm bind:value={form} {nodes} {dnsAvailable} {wildcards} {customCerts} {dnsZones} />
+          <HostForm bind:value={form} {nodes} {dnsAvailable} {wildcards} {customCerts} {dnsZones} monitorTz={host.monitor_tz} monitorWindow={host.monitor_window} monitorNext={host.monitor_next} />
         </section>
         <aside class="side">
           <section class="card" aria-labelledby="checks-title">

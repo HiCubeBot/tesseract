@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tesseract import audit, checks, hostauth
+from tesseract import monitorwindows as mw
 from tesseract import robots as robots_mod
 from tesseract.api.iplists import normalize_networks
 from tesseract.auth import hash_password
@@ -231,6 +232,9 @@ class HostIn(BaseModel):
     allow_controller: bool = False
     # Uptime-Monitor und öffentliche Statusseite
     monitor: bool = True
+    # Wartungsfenster des Monitors (#54): {kind, days, start, end, note}, Nachfrist in Minuten
+    monitor_windows: list[dict[str, Any]] = Field(default_factory=list, max_length=mw.MAX_WINDOWS)
+    monitor_grace: int = Field(0, ge=0, le=mw.MAX_GRACE)
     status_public: bool = False
     status_name: str = Field("", max_length=64)
     # robots.txt von Caddy; None = Standard aus den Einstellungen (nur beim Anlegen)
@@ -261,6 +265,11 @@ class HostIn(BaseModel):
     @classmethod
     def _ip_entries(cls, v: list[str]) -> list[str]:
         return normalize_networks(v)
+
+    @field_validator("monitor_windows")
+    @classmethod
+    def _monitor_windows(cls, v: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [mw.validate(w) for w in v]
 
     @field_validator("login_password")
     @classmethod
@@ -424,6 +433,13 @@ class HostOut(BaseModel):
     internal_no_cert: bool = False
     allow_controller: bool = False
     monitor: bool = True
+    monitor_windows: list[dict[str, Any]] = Field(default_factory=list)
+    monitor_grace: int = 0
+    # laufendes Wartungsfenster {start, end, until, note} und die nächsten (berechnet)
+    monitor_window: dict[str, Any] | None = None
+    monitor_next: list[dict[str, Any]] = Field(default_factory=list)
+    # Zeitzone des Controllers, in der die Fenster gelten
+    monitor_tz: str = "UTC"
     status_public: bool = False
     status_name: str = ""
     robots: str = "off"
@@ -511,6 +527,9 @@ _COMPUTED = {
     "login_password_set",
     "login_sessions",
     "maintenance",
+    "monitor_window",
+    "monitor_next",
+    "monitor_tz",
 }
 
 
@@ -525,6 +544,16 @@ def _out(db: Session, host: Host) -> HostOut:
     grants.sort(key=lambda g: (g.kind != "group", g.name.lower()))
     data = {c: getattr(host, c) for c in HostOut.model_fields if c not in _COMPUTED}
     data["dns_records"] = list(host.dns_records or [])
+    data["monitor_windows"] = list(host.monitor_windows or [])
+    data["monitor_tz"] = mw.tz_name()
+    if data["monitor_windows"]:
+        now, grace = utcnow(), host.monitor_grace or 0
+        data["monitor_window"] = mw.span_out(
+            mw.active(data["monitor_windows"], now, grace=grace), grace
+        )
+        data["monitor_next"] = [
+            mw.span_out(x) for x in mw.upcoming(data["monitor_windows"], now, limit=3)
+        ]
     if host.maintenance:
         m = dict(host.maintenance)
         m["own_page"] = bool(m.pop("page", None))

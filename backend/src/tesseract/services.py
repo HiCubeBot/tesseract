@@ -74,6 +74,8 @@ SNAPSHOT_FIELDS = (
     "internal_no_cert",
     "allow_controller",
     "monitor",
+    "monitor_windows",
+    "monitor_grace",
     "status_public",
     "status_name",
     "robots",

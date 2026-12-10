@@ -347,6 +347,34 @@ Suchmaschinen und Monitore werten das als vorübergehend.
 
 In Logs und Statistik erscheinen Antworten der Wartungsseite mit dem Grund „Wartung“.
 
+## Wartungsfenster im Uptime-Monitor
+
+Für Dienste, die regelmäßig kurz weg sind (z. B. Nextcloud fährt jede Nacht für das Backup
+herunter), gibt es pro Host **Wartungsfenster**: Host › Allgemein › Überwachung.
+
+- **Wiederkehrend:** an ausgewählten Wochentagen (keiner gewählt = täglich) von–bis. Ist „bis“
+  nicht später als „von“, endet das Fenster am Folgetag (23:30–01:00). Der Wochentag ist der des
+  Beginns: „So 23:30–01:00“ gilt in der Nacht von Sonntag auf Montag.
+- **Einmalig:** Datum und Uhrzeit von–bis, höchstens 31 Tage, z. B. für ein Update.
+- **Notiz** (z. B. „Nextcloud-Backup“) erscheint in Betrieb, Host-Liste und Host-Seite.
+- **Nachfrist:** so viele Minuten nach dem Ende gilt das Fenster noch (0–120).
+
+Im Fenster prüft der Monitor weiter. Ist der Dienst erreichbar, zählt das normal. Fällt er aus,
+gibt es **keine Benachrichtigung und keinen Vorfall**, der Stand heißt „Wartung“ und die Prüfung
+zählt nicht gegen die Verfügbarkeit (Statistik › Betrieb, Statusseite). **Ist der Dienst nach dem
+Fenster samt Nachfrist noch nicht erreichbar**, meldet der Monitor nach zwei Fehlschlägen wie
+sonst „Dienst nicht erreichbar“. Ein Ausfall, der schon vor dem Fenster begann, bleibt offen.
+
+**Zeitzone:** Fenster gelten in der Ortszeit des Controllers: `TESSERACT_TIMEZONE` (z. B.
+`Europe/Berlin`), sonst `TZ`, sonst UTC. Die Host-Seite zeigt die Zeitzone. Bei der Zeitumstellung
+bleibt das Fenster bei seiner Ortszeit (täglich 00:00–00:45 bleibt 00:00–00:45). Ein Fenster, das
+die Umstellung umfasst, ist entsprechend eine Stunde kürzer oder länger.
+
+Der **Wartungsmodus** (siehe oben) unterdrückt die Meldungen ebenfalls; er prüft den Host gar nicht.
+Fenster für die Verbindung der Nodes gibt es noch nicht.
+
+Änderungen an den Fenstern landen wie jede Host-Änderung im Audit-Log und im Verlauf des Hosts.
+
 ## DNS-Einträge automatisch (Cloudflare)
 
 Unter **Einstellungen › Integrationen › DNS-Einträge** pro Domain festlegen, wie neue Hosts

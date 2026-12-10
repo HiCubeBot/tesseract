@@ -244,6 +244,9 @@ class Host(Base):
     monitor: Mapped[bool] = mapped_column(default=True, server_default="1")
     status_public: Mapped[bool] = mapped_column(default=False, server_default="0")
     status_name: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    # Wartungsfenster des Monitors (#54, monitorwindows.py) und Nachfrist in Minuten
+    monitor_windows: Mapped[list[dict]] = mapped_column(JSON, default=list, server_default="[]")
+    monitor_grace: Mapped[int] = mapped_column(default=0, server_default="0")
     # robots.txt von Caddy: off | allow | deny | deny_ai | paths | custom (siehe robots.py)
     robots: Mapped[str] = mapped_column(String(16), default="off", server_default="off")
     robots_paths: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
