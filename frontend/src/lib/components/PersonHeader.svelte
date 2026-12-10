@@ -17,7 +17,8 @@
 
   const tabs: { id: PersonTab; label: string; path: string }[] = [
     { id: 'overview', label: t('Übersicht'), path: '' },
-    { id: 'locations', label: t('Standorte'), path: '/locations' }
+    { id: 'locations', label: t('Standorte'), path: '/locations' },
+    { id: 'stats', label: t('Statistik'), path: '/stats' }
   ];
   const suspended = $derived(person?.devices.filter((d) => d.suspended_at).length ?? 0);
 </script>

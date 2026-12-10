@@ -6,6 +6,7 @@
   import PageHeader from '../lib/components/PageHeader.svelte';
   import Alert from '../lib/components/Alert.svelte';
   import StatusPill from '../lib/components/StatusPill.svelte';
+  import PersonStatsView from '../lib/components/PersonStatsView.svelte';
   import { api, DEVICE_STATUS, formatDay, UI_ROLES, UI_ROLE_HINTS, type MyAccess } from '../lib/api';
   import { session } from '../lib/session.svelte';
 
@@ -63,6 +64,12 @@
         <p class="muted small">{t('Für dich ist noch kein Dienst freigegeben.')}</p>
       {/if}
     </section>
+
+    <section class="stats" aria-labelledby="stats-title">
+      <h2 id="stats-title">{t('Meine Statistik')}</h2>
+      <p class="muted small">{t('Deine Zugriffe mit deinen Geräten und deine Host-Anmeldungen.')}</p>
+      <PersonStatsView endpoint="/stats/me" />
+    </section>
   {/if}
 </AppShell>
 
@@ -99,5 +106,10 @@
   .grow {
     flex: 1;
     min-width: 0;
+  }
+  .stats {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
   }
 </style>

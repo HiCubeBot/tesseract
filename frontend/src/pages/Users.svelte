@@ -360,6 +360,7 @@
           <nav class="ptabs" aria-label={t('Bereiche der Person')}>
             <a href={`#/users/${selected.id}`} class="on" aria-current="page">{t('Übersicht')}</a>
             <a href={`#/users/${selected.id}/locations`}>{t('Standorte')}{#if alertsFor(selected.id)}<span class="dot" aria-label={t('offene Warnungen')}></span>{/if}</a>
+            <a href={`#/users/${selected.id}/stats`}>{t('Statistik')}</a>
           </nav>
         {/if}
 

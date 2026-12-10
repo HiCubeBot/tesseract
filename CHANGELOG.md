@@ -4,6 +4,23 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.43.0] – 2026-12-10
+
+### Hinzugefügt
+- **Mehr Statistik zu Personen** ([#53](https://github.com/HiCubeBot/tesseract/issues/53)):
+  - Neuer Reiter **Nutzer › Person › Statistik**: Anfragen und Daten über die Zeit mit
+    Vorzeitraum (Ausschnitt aufziehbar wie bei Host › Statistik), genutzte Dienste mit Anteil und
+    zuletzt genutzt, Geräte im Vergleich mit System und Browser bzw. App aus dem User-Agent,
+    Heatmap Wochentag × Uhrzeit, Abgelehnte nach Grund, Host-Anmeldungen (Erfolg, Fehlversuche,
+    Faktoren) und Standorte.
+  - **Mein Zugang** zeigt dieselbe Statistik für die eigene Person (auch Rolle „Eigene Dienste“).
+  - **Statistik › Nutzung** erweitert: aktive Personen je Tag und Woche, neue Personen und
+    Geräte, ungenutzt seit 14/30/90 Tagen (zum Aufräumen), bald ablaufende Zertifikate mit
+    letzter Nutzung, Host-Anmeldungen, Ranking nach Anfragen bzw. Daten, Filter nach Gruppe.
+  - Funktioniert mit SQLite, Loki und VictoriaLogs. API: `/api/stats/person`, `/api/stats/me`,
+    `/api/stats/people`.
+  - Log-Suche: `person:anna` (bzw. `person:"Anna Muster"`).
+
 ## [1.42.0] – 2026-12-10
 
 ### Hinzugefügt

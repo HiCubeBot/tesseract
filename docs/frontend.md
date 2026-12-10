@@ -100,6 +100,10 @@ Beim Ausbau einer Seite empfiehlt sich:
 `#/hosts/:id/history` · `#/settings` · `#/audit`
 
 Die Host-Seiten teilen sich den Kopf `HostHeader` (Domain, Status, Aktiv-Schalter, Tabs).
+Die Personen-Seiten `#/users/:id/locations` (Standorte, 1.42) und `#/users/:id/stats`
+(Statistik, 1.43) teilen sich `PersonHeader`; `#/users/:id` ist weiter die Nutzerliste mit
+Seitenleiste und denselben Tabs. Die Statistik-Ansicht `PersonStatsView` nutzt auch
+„Mein Zugang“ (`/stats/me`).
 
 **Farbschema:** Alle Farben kommen aus den Tokens in `app.css`. Hell gilt bei
 `prefers-color-scheme: light` oder `<html data-theme="light">`; `lib/theme.svelte.ts` setzt

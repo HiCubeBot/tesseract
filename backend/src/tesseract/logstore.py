@@ -137,6 +137,8 @@ def sel_from_query(q: str, filter_name: str = "all") -> Sel:
             s.add("asn", "eq", int(num))
         elif key == "device":
             s.add("device", "ire", re.escape(value))
+        elif key == "person":
+            s.add("person", "ire", re.escape(value))
     f = FILTERS.get(filter_name)
     if f == "denied":
         s.any_of.append([Cond("reason", "ne", "ok"), Cond("status", "gte", 400)])

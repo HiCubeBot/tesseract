@@ -20,7 +20,6 @@
     type PersonLocations
   } from '../lib/api';
   import { fmt, logsHref } from '../lib/stats';
-  import { labelTables } from '../lib/mobile';
   import { toasts } from '../lib/toast.svelte';
 
   let { params = {} }: { params?: Record<string, string> } = $props();
@@ -125,7 +124,7 @@
 
   <section class="card" aria-labelledby="places-title">
     <h2 id="places-title">{t('Orte')}</h2>
-    <div class="scroll" use:labelTables>
+    <div class="scroll">
       <table class="table">
         <thead>
           <tr>
@@ -161,7 +160,7 @@
   <section class="card" aria-labelledby="history-title">
     <h2 id="history-title">{t('Verlauf')}</h2>
     <p class="muted small">{t('Je Gerät, IP-Adresse und Stunde ein Eintrag.')}</p>
-    <div class="scroll" use:labelTables>
+    <div class="scroll">
       <table class="table">
         <thead>
           <tr>
