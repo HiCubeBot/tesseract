@@ -175,7 +175,7 @@ async def watch(
                 from tesseract.audit import seal
 
                 seal(db)
-                if changed:
+                if changed or collector.take_reapply():
                     for b in changed:
                         log.warning(
                             "IP %s %s", b.ip, "entsperrt (Ablauf)" if b.lifted_at else "gesperrt"

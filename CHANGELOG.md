@@ -4,6 +4,29 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.42.0] – 2026-12-10
+
+### Hinzugefügt
+- **Standorte und auffällige Ortswechsel** ([#52](https://github.com/HiCubeBot/tesseract/issues/52)):
+  - Neuer Tab **Nutzer › Person › Standorte**: Karte, Orte mit Netzbetreiber und Geräten,
+    Verlauf je Gerät, IP-Adresse und Stunde (mit Link zu den Logs dieser Stunde), Warnungen.
+  - Erfasst beim Einlesen der Zugriffs-Logs (Geräte mit Zertifikat) und bei der
+    Host-Anmeldung (Personen ohne Zertifikat) – mit SQLite, Loki und VictoriaLogs.
+  - Erkennung: unmöglicher Ortswechsel (> 900 km/h, einstellbar; Toleranz für Mobilfunk und
+    VPN), gleichzeitige Nutzung eines Geräts, neues Land, neuer Netzbetreiber, Zugriff aus einem
+    Rechenzentrum. Bekannte Netze und private Adressen zählen nie.
+  - Reaktion je Regel: aus, nur anzeigen, benachrichtigen (neues Ereignis „Auffälliger
+    Standortwechsel“) oder **Gerät vorläufig sperren** – das Zertifikat bleibt gültig, Caddy
+    lässt das Gerät bis zur Freigabe nicht durch, Host-Anmeldungen der Person enden.
+  - „Bekannt“ (Land bzw. Netzbetreiber gilt X Tage als normal) und „Erledigt“; alles im
+    Audit-Log. Offene Warnungen und vorläufig gesperrte Geräte stehen unter Nutzer.
+  - Einstellungen › Allgemein › Standorte; abschalten löscht alle Standortdaten. Aufbewahrung
+    wie die Logs. Doku mit Datenschutz-Abschnitt: [docs/standorte.md](docs/standorte.md).
+
+### Upgrade
+- Nach dem Update ist die Erfassung an und jede Regel steht auf „nur anzeigen“ – es wird nichts
+  gesperrt und nichts gemeldet, bis du das unter Einstellungen › Allgemein › Standorte änderst.
+
 ## [1.41.0] – 2026-12-10
 
 ### Hinzugefügt

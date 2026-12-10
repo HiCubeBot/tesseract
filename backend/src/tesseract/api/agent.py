@@ -304,7 +304,7 @@ async def _ingest(
     node.last_seen_at = utcnow()
     changed = request.app.state.autoban.feed(db, violations) + expire_bans(db)
     db.commit()
-    if changed:
+    if changed or request.app.state.logs.take_reapply():
         await asyncio.to_thread(apply_all, db, settings, request.app.state.caddy_transport)
         db.commit()
     return {

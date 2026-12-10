@@ -161,6 +161,17 @@ GENERAL_DEFAULTS: dict[str, Any] = {
     "anubis_url": "",
     "bot_allow_agents": [],
     "bot_skip_internal": True,
+    # Standorte und Warnung bei auffälligem Standortwechsel (#52), siehe locations.py
+    "locations_enabled": True,
+    "location_rules": {
+        "travel": "show",
+        "concurrent": "show",
+        "country": "show",
+        "asn": "show",
+        "datacenter": "show",
+    },
+    "location_speed_kmh": 900,
+    "location_known_days": 14,
 }
 CLOUDFLARE_CONTEXT = "cloudflare-token"
 ADMIN_GROUP = "Admin"
@@ -496,6 +507,8 @@ def allowed_devices(db: Session, host: Host) -> list[Device]:
                 Device.person_id.in_([p.id for p in persons]),
                 Device.revoked_at.is_(None),
                 Device.not_after > utcnow(),
+                # vorläufig gesperrt (Standort-Warnung, #52): Caddy lässt das Gerät nicht durch
+                Device.suspended_at.is_(None),
             )
             .order_by(Device.id)
         )

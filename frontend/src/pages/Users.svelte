@@ -11,6 +11,7 @@
   import IssuedCertificate from '../lib/components/IssuedCertificate.svelte';
   import InviteCard from '../lib/components/InviteCard.svelte';
   import Icon from '../lib/components/Icon.svelte';
+  import LocationAlerts from '../lib/components/LocationAlerts.svelte';
   import {
     api,
     DEVICE_STATUS,
@@ -23,6 +24,7 @@
     type Group,
     type Invite,
     type IssuedDevice,
+    type LocationAlert,
     type Person,
     type UiRole
   } from '../lib/api';
@@ -36,6 +38,8 @@
   let groups = $state<Group[]>([]);
   let ca = $state<CAStatus | null>(null);
   let invites = $state<Invite[]>([]);
+  // offene Standort-Warnungen (#52)
+  let alerts = $state<LocationAlert[]>([]);
   let inviting = $state(false);
   let error = $state('');
 
@@ -74,6 +78,23 @@
       error = '';
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
+    }
+    try {
+      alerts = await api.get<LocationAlert[]>('/locations/alerts');
+    } catch {
+      alerts = [];
+    }
+  }
+
+  const alertsFor = (id: number) => alerts.filter((a) => a.person_id === id).length;
+
+  async function release(id: number, name: string) {
+    try {
+      await api.post(`/devices/${id}/unsuspend`);
+      toasts.show('ok', t('{0} ist wieder freigegeben.', name));
+      await load();
+    } catch (e) {
+      toasts.show('bad', e instanceof Error ? e.message : String(e));
     }
   }
   load();
@@ -292,10 +313,18 @@
                 {#if p.ldap}<StatusPill tone="neutral" label={t('LDAP')} dot={false} />{/if}
                 {#if p.disabled}<StatusPill tone="bad" label={t('gesperrt')} />{/if}
                 {#if pendingFor(p.id)}<StatusPill tone="warn" label={t('Gerät wartet')} />{/if}
+                {#if alertsFor(p.id)}<StatusPill tone="warn" label={t('Standort prüfen')} />{/if}
               </a>
             </li>
           {/each}
         </ul>
+      {/if}
+
+      {#if alerts.length}
+        <section class="card" aria-labelledby="loc-alerts-title">
+          <h2 id="loc-alerts-title">{t('Auffällige Standorte')}</h2>
+          <LocationAlerts {alerts} showPerson onChange={load} />
+        </section>
       {/if}
 
       <section class="card groups" aria-labelledby="groups-title">
@@ -327,6 +356,12 @@
           <h2 id="person-title">{creating ? t('Person anlegen') : selected?.name}</h2>
           <a href="#/users" class="close" aria-label={t('Schließen')}><Icon name="close" size={16} /></a>
         </div>
+        {#if selected && !creating}
+          <nav class="ptabs" aria-label={t('Bereiche der Person')}>
+            <a href={`#/users/${selected.id}`} class="on" aria-current="page">{t('Übersicht')}</a>
+            <a href={`#/users/${selected.id}/locations`}>{t('Standorte')}{#if alertsFor(selected.id)}<span class="dot" aria-label={t('offene Warnungen')}></span>{/if}</a>
+          </nav>
+        {/if}
 
         <form class="form" onsubmit={savePerson}>
           {#if selected?.ldap && !creating}
@@ -476,7 +511,10 @@
                     </span>
                   </span>
                   <span class="spacer"></span>
-                  {#if expiresSoon(d)}<StatusPill tone="warn" label={t('läuft bald ab')} />{:else}<StatusPill tone={st.tone} label={st.label} />{/if}
+                  {#if d.suspended_at}
+                    <StatusPill tone="bad" label={t('vorläufig gesperrt')} />
+                    <Button size="sm" label={t('Freigeben')} onClick={() => release(d.id, d.name)} />
+                  {:else if expiresSoon(d)}<StatusPill tone="warn" label={t('läuft bald ab')} />{:else}<StatusPill tone={st.tone} label={st.label} />{/if}
                   {#if d.status === 'active'}
                     <Button variant="ghost" size="sm" label={t('Sperren')} onClick={() => (revokeId = d.id)} />
                   {:else}
@@ -523,6 +561,40 @@
   .panel {
     flex: 999 1 460px;
     border-color: var(--accent-border);
+  }
+  .ptabs {
+    display: flex;
+    gap: 4px;
+    margin: -4px 0 12px;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ptabs a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-bottom: 2px solid transparent;
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .ptabs a:hover {
+    color: var(--text);
+  }
+  .ptabs a.on {
+    color: var(--text);
+    border-bottom-color: var(--accent);
+  }
+  .ptabs .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--warn);
   }
   .people,
   .group-list,

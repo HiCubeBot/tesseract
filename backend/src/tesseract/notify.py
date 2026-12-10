@@ -59,6 +59,8 @@ EVENTS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "node_outdated": ("Node veraltet", "warn", ("node_outdated",)),
     "maintenance_started": ("Wartung begonnen", "info", ("maintenance_started",)),
     "maintenance_ended": ("Wartung beendet", "info", ("maintenance_ended",)),
+    "location_warning": ("Auffälliger Standortwechsel", "warn", ("location_warning",)),
+    "device_suspended": ("Gerät vorläufig gesperrt", "critical", ("device_suspended",)),
 }
 # Ereignisse, die erst nach Einschalten (Kanal wählen) melden
 OPTIONAL_EVENTS = {"maintenance_started", "maintenance_ended"}
@@ -208,6 +210,17 @@ def describe(e: AuditEntry, lang: str = "de") -> str:
         return _("{0} ist in Wartung", e.target)
     if a == "maintenance_ended":
         return _("{0} ist wieder erreichbar (Wartung beendet)", e.target)
+    if a == "location_warning":
+        who = f"{e.target} ({d['device']})" if d.get("device") else e.target
+        return _(
+            "{0}: {1} – {2} von {3}",
+            who,
+            _(d.get("rule") or "?"),
+            d.get("place") or "?",
+            e.ip or "?",
+        )
+    if a == "device_suspended":
+        return _("{0} vorläufig gesperrt – {1}", e.target, d.get("reason") or "?")
     if a == "backup_failed":
         return _("Sicherung fehlgeschlagen: {0}", d.get("error", "?"))
     if a == "enrollment_code_wrong":

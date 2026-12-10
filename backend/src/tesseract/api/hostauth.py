@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from tesseract import audit, hostauth, passkeys, totp
 from tesseract.auth import verify_password
 from tesseract.config import Settings
-from tesseract.db.models import Host, Person
+from tesseract.db.models import Host, Person, utcnow
 from tesseract.deps import DB, AppSettings, client_ip
 
 public = APIRouter(prefix="/hostauth", tags=["hostauth"])
@@ -298,6 +298,29 @@ def _check_factor(
     return None, person, "totp", False
 
 
+def _observe_login(request: Request, db: Session, person: Person, host: Host, ip: str) -> None:
+    """Standort der Anmeldung (#52) – für Personen ohne Zertifikat die einzige Quelle.
+    Fehlgeschlagene Versuche zählen bewusst nicht: Sonst könnte ein Angreifer mit falschen
+    Anmeldungen den Verlauf verfälschen und Sperren auslösen."""
+    from tesseract import locations
+    from tesseract.logs import named_networks
+    from tesseract.services import get_general
+
+    places = locations.tracker(db, get_general(db), named_networks(db))
+    if not places.cfg["enabled"] or ip == "?":
+        return
+    where = request.app.state.logs.geo.lookup(ip)
+    places.observe(
+        ts=utcnow(), ip=ip, where=where, person_id=person.id, host=host.domain, source="login"
+    )
+    if any(a.action == "suspend" for a in places.alerts):
+        # Anmeldungen sind schon beendet (Tracker.suspend); diese Anmeldung ablehnen
+        db.commit()
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Anmeldung vorläufig gesperrt – bitte an den Admin wenden"
+        )
+
+
 @public.post("/{host_id}/login")
 def login(host_id: int, body: LoginIn, request: Request, db: DB, settings: AppSettings) -> Response:
     check_origin(request, settings)
@@ -323,6 +346,8 @@ def login(host_id: int, body: LoginIn, request: Request, db: DB, settings: AppSe
         request.app.state.hostauth_person_throttle.reset(str(person.id))
     request.app.state.hostauth_throttle.reset(key)
     hostauth.prune(db)
+    if person is not None:
+        _observe_login(request, db, person, host, ip)
     # Wiederherstellungscode zählt wie TOTP
     factor = "totp" if kind == "recovery" else kind
     method = hostauth.method_for(host, factor)

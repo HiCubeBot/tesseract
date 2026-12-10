@@ -16,6 +16,7 @@ und in dieser Übersicht verlinken.
 | [deployment.md](deployment.md) | Docker-Images, Compose-Stack, Umgebungsvariablen |
 | [anmeldung.md](anmeldung.md) | Admin-Anmeldung per Passkey und SSO (OIDC), LDAP-Abgleich |
 | [host-anmeldung.md](host-anmeldung.md) | Hosts per Passwort, TOTP und Passkey schützen (eingebaute Host-Anmeldung) |
+| [standorte.md](standorte.md) | Standorte je Person, Warnung bei auffälligem Ortswechsel, vorläufige Sperre, Datenschutz |
 | [security.md](security.md) | Angriffsfläche, Härtung, Geheimnisse, Sicherheits-Review |
 | [security-audit-2026-11.md](security-audit-2026-11.md) | Security-Audit 11/2026: Funde nach Schwere mit Szenario und Fix |
 | [contributing.md](contributing.md) | Git-Workflow: Feature-Branches, Pull Requests, lokale Regeln |

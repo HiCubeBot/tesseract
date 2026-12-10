@@ -96,6 +96,9 @@ class DeviceOut(BaseModel):
     created_at: datetime
     # .p12 und Passwort hinterlegt – später erneut abrufbar
     p12_stored: bool = False
+    # vorläufig gesperrt (Standort-Warnung, #52) – Zertifikat bleibt gültig
+    suspended_at: datetime | None = None
+    suspend_reason: str = ""
 
 
 class PersonOut(BaseModel):
@@ -178,6 +181,8 @@ def device_out(d: Device) -> DeviceOut:
         last_seen_at=d.last_seen_at,
         created_at=d.created_at,
         p12_stored=bool(d.p12_enc),
+        suspended_at=d.suspended_at,
+        suspend_reason=d.suspend_reason or "",
     )
 
 

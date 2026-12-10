@@ -950,6 +950,13 @@ export const ACTION_LABELS: Record<string, string> = {
   custom_cert_expiring: t('Eigenes Zertifikat läuft bald ab'),
   passkey_added: t('Passkey hinzugefügt'),
   passkey_removed: t('Passkey entfernt'),
+  location_alert: t('Auffälliger Standort'),
+  location_warning: t('Auffälliger Standortwechsel'),
+  location_known: t('Standort als bekannt markiert'),
+  location_closed: t('Standort-Warnung erledigt'),
+  location_settings: t('Standort-Einstellungen geändert'),
+  device_suspended: t('Gerät vorläufig gesperrt'),
+  device_unsuspended: t('Vorläufige Sperre aufgehoben'),
   ldap_synced: t('Abgleich mit LDAP'),
   ldap_sync_failed: t('Abgleich mit LDAP fehlgeschlagen')
 };
@@ -1010,6 +1017,9 @@ export interface Device {
   created_at: string;
   /** .p12 und Passwort hinterlegt – unter Geräte erneut abrufbar */
   p12_stored: boolean;
+  /** vorläufig gesperrt (Standort-Warnung, #52) – Zertifikat bleibt gültig */
+  suspended_at?: string | null;
+  suspend_reason?: string;
 }
 
 export interface Person {
@@ -1280,4 +1290,118 @@ export function formatBytes(n: number): string {
     i++;
   }
   return `${v.toLocaleString(locale, { maximumFractionDigits: v < 10 ? 1 : 0 })} ${units[i]}`;
+}
+
+// ---------- Standorte (#52) ----------
+
+export type LocationRule = 'travel' | 'concurrent' | 'country' | 'asn' | 'datacenter';
+export type LocationAction = 'off' | 'show' | 'notify' | 'suspend';
+
+export const LOCATION_RULES: Record<LocationRule, { label: string; hint: string }> = {
+  travel: { label: t('Unmöglicher Ortswechsel'), hint: t('Zwei Orte, die in der Zeit dazwischen nicht erreichbar sind (schneller als die Höchstgeschwindigkeit).') },
+  concurrent: { label: t('Gleichzeitige Nutzung'), hint: t('Dasselbe Gerät innerhalb von 15 Minuten an zwei weit entfernten Orten.') },
+  country: { label: t('Neues Land'), hint: t('Zugriff aus einem Land, aus dem die Person bisher nie kam.') },
+  asn: { label: t('Neuer Netzbetreiber'), hint: t('Zugriff über einen Netzbetreiber (ASN), den die Person bisher nie nutzte. Mobilfunk und VPN zählen nicht.') },
+  datacenter: { label: t('Zugriff aus einem Rechenzentrum'), hint: t('Netzbetreiber ist ein Hoster oder eine Cloud (z. B. AWS, Hetzner) – typisch für Proxys und Tor.') }
+};
+export const LOCATION_ACTIONS: Record<LocationAction, string> = {
+  off: t('aus'),
+  show: t('nur anzeigen'),
+  notify: t('benachrichtigen'),
+  suspend: t('Gerät vorläufig sperren')
+};
+
+export interface LocationSettings {
+  enabled: boolean;
+  rules: Record<LocationRule, LocationAction>;
+  speed_kmh: number;
+  known_days: number;
+}
+
+export interface LocationPlace {
+  ip: string;
+  net: string | null;
+  country: string | null;
+  city: string | null;
+  lat: number | null;
+  lon: number | null;
+  asn: number | null;
+  as_org: string | null;
+  at: string | null;
+}
+
+export interface LocationAlert {
+  id: number;
+  created_at: string;
+  person_id: number;
+  person: string;
+  device_id: number | null;
+  device: string | null;
+  device_suspended: boolean;
+  kind: LocationRule;
+  action: LocationAction;
+  ip: string;
+  details: {
+    from?: LocationPlace;
+    to?: LocationPlace;
+    km?: number;
+    kmh?: number;
+    minutes?: number;
+    host?: string;
+    source?: 'mtls' | 'login';
+  };
+  status: 'open' | 'known' | 'closed';
+  resolved_at: string | null;
+  resolved_by: string | null;
+}
+
+export interface PersonPlace {
+  net: string | null;
+  country: string | null;
+  city: string | null;
+  lat: number | null;
+  lon: number | null;
+  asn: number | null;
+  as_org: string | null;
+  datacenter: boolean;
+  count: number;
+  first_seen: string;
+  last_seen: string;
+  ips: string[];
+  devices: string[];
+  sources: ('mtls' | 'login')[];
+}
+
+export interface PersonLocationRow {
+  hour: string;
+  first_seen: string;
+  last_seen: string;
+  ip: string;
+  net: string | null;
+  country: string | null;
+  city: string | null;
+  asn: number | null;
+  as_org: string | null;
+  lat: number | null;
+  lon: number | null;
+  device: string | null;
+  source: 'mtls' | 'login';
+  host: string;
+  count: number;
+}
+
+export interface PersonLocations {
+  enabled: boolean;
+  days: number;
+  places: PersonPlace[];
+  history: PersonLocationRow[];
+  alerts: LocationAlert[];
+}
+
+/** „Berlin, DE · Deutsche Telekom“ bzw. der Name des bekannten Netzes */
+export function placeLabel(p: { net?: string | null; city?: string | null; country?: string | null; as_org?: string | null; ip?: string }, withOrg = true): string {
+  if (p.net) return p.net;
+  const parts = [p.city, p.country ? countryName(p.country) : null].filter(Boolean).join(', ');
+  const org = withOrg && p.as_org ? p.as_org : '';
+  return [parts, org].filter(Boolean).join(' · ') || p.ip || '–';
 }
