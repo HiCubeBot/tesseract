@@ -11,6 +11,7 @@
   import Alert from '../lib/components/Alert.svelte';
   import { api, formatAgo, formatBytes } from '../lib/api';
   import { compact, fmt } from '../lib/stats';
+  import { formatTimeShort } from '../lib/maintenance';
 
   interface Day {
     day: string;
@@ -28,6 +29,10 @@
     pct: number | null;
     outages: number;
     down_minutes: number;
+    /** Wartungsmodus (#48) oder Wartungsfenster (#54) */
+    maint_kind?: 'mode' | 'window' | null;
+    maint_until?: string | null;
+    maint_note?: string;
   }
   interface Monitor {
     days: string[];
@@ -105,6 +110,8 @@
   function summary(r: Row): string {
     if (r.status === 'down') return t('nicht erreichbar seit {0}{1}', formatAgo(r.since), r.error ? ` · ${r.error}` : '');
     if (r.status === 'unknown') return r.error ?? t('noch nicht geprüft');
+    if (r.status === 'maint' && r.maint_kind === 'window')
+      return t('Wartungsfenster bis {0}{1} – zählt nicht als Ausfall', formatTimeShort(r.maint_until), r.maint_note ? ` · ${r.maint_note}` : '');
     if (r.status === 'maint') return t('in Wartung seit {0} – zählt nicht als Ausfall', formatAgo(r.since));
     if (!r.outages) return t('kein Ausfall');
     return r.outages === 1

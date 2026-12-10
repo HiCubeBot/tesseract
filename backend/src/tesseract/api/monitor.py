@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 
 from tesseract import maintenance as maint
 from tesseract import monitor
+from tesseract import monitorwindows as mw
 from tesseract.db.models import Host, Incident, Node, StatsDaily, utcnow
 from tesseract.deps import DB, AppSettings, CurrentActor
 from tesseract.services import get_general
@@ -32,6 +33,25 @@ def _state(st) -> dict[str, Any]:
     }
 
 
+def _maint(h: Host, now) -> dict[str, Any]:
+    """Wartung des Hosts für die Anzeige: Wartungsmodus (#48) oder Wartungsfenster (#54)."""
+    if monitor.in_maintenance(h):
+        return {
+            "maint_kind": "mode",
+            "maint_until": maint.end_of(h.maintenance or {}),
+            "maint_note": "",
+        }
+    grace = h.monitor_grace or 0
+    span = mw.active(h.monitor_windows or [], now, grace=grace)
+    if span is None:
+        return {"maint_kind": None, "maint_until": None, "maint_note": ""}
+    return {
+        "maint_kind": "window",
+        "maint_until": span.end + timedelta(minutes=grace),
+        "maint_note": span.note,
+    }
+
+
 @router.get("/monitor")
 def overview(db: DB, _: CurrentActor, days: int = 30) -> dict[str, Any]:
     """Nodes und überwachte Hosts: aktueller Stand, Erreichbarkeit je Tag, letzte Vorfälle."""
@@ -48,6 +68,7 @@ def overview(db: DB, _: CurrentActor, days: int = 30) -> dict[str, Any]:
     av_nodes = monitor.availability(db, "node", [n.name for n in nodes], days)
     av_hosts = monitor.availability(db, "host", [h.domain for h in hosts], days)
     incidents = db.scalars(select(Incident).order_by(Incident.started_at.desc()).limit(20)).all()
+    now = utcnow()
     host_rows = [
         {
             "id": h.id,
@@ -57,6 +78,7 @@ def overview(db: DB, _: CurrentActor, days: int = 30) -> dict[str, Any]:
             "name": h.status_name,
             **_state(states.get(("host", h.domain))),
             **av_hosts[h.domain],
+            **_maint(h, now),
         }
         for h in hosts
     ]
@@ -157,15 +179,25 @@ def status_page(db: DB) -> dict[str, Any]:
         st = states.get(("host", h.domain))
         paused = not h.enabled or not h.monitor
         status = "paused" if paused else (st.status if st else "unknown")
+        win = None
+        if not paused:
+            grace = h.monitor_grace or 0
+            span = mw.active(h.monitor_windows or [], now, grace=grace)
+            win = (
+                {"start": span.start, "end": span.end + timedelta(minutes=grace)} if span else None
+            )
         if monitor.in_maintenance(h) and h.enabled:
             status = "maintenance"
         elif status == "maint":
-            status = "unknown"
+            # Ausfall im Wartungsfenster: „Wartung“; sonst ist der Stand veraltet
+            status = "maintenance" if win else "unknown"
         m = h.maintenance or {}
         planned = None
         start = maint.start_of(m) if m else None
         if m and not m.get("paths") and (status == "maintenance" or (start and start > now)):
             planned = {"start": start, "end": maint.end_of(m)}
+        elif status == "maintenance" and win:
+            planned = win
         a = av[h.domain]
         services.append(
             {

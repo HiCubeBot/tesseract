@@ -4,6 +4,27 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.40.0] – 2026-12-10
+
+### Hinzugefügt
+- **Wartungsfenster im Uptime-Monitor** ([#54](https://github.com/HiCubeBot/tesseract/issues/54)):
+  - Pro Host unter Allgemein › Überwachung: wiederkehrende Fenster (täglich oder an bestimmten
+    Wochentagen, auch über Mitternacht wie 23:30–01:00) und einmalige Fenster mit Datum, je mit
+    Notiz, dazu eine optionale Nachfrist in Minuten.
+  - Im Fenster prüft der Monitor weiter, meldet aber nichts. Ein Ausfall zählt als „Wartung“,
+    nicht als Vorfall, und nicht gegen die Verfügbarkeit (Statistik › Betrieb, Statusseite).
+  - Ist der Dienst nach dem Fenster (samt Nachfrist) noch nicht erreichbar, kommt die Meldung
+    wie sonst.
+  - Zeiten gelten in der Zeitzone des Controllers, neu: `TESSERACT_TIMEZONE` (sonst `TZ`, sonst
+    UTC). Bei der Zeitumstellung bleibt ein Fenster bei seiner Ortszeit.
+  - Host-Liste („Wartung bis 00:45“), Statistik › Betrieb und Statusseite zeigen das laufende
+    Fenster, die Host-Seite die nächsten Fenster. Änderungen stehen im Audit-Log und im Verlauf.
+  - Der Wartungsmodus aus #48 unterdrückt die Meldungen wie bisher.
+  - Details: [docs/operations.md](docs/operations.md#wartungsfenster-im-uptime-monitor).
+
+### Hinweis
+- Datenbank-Migration `0039` (Spalten `monitor_windows`, `monitor_grace` an `hosts`).
+
 ## [1.39.0] – 2026-12-09
 
 ### Hinzugefügt

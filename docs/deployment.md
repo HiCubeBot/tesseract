@@ -92,6 +92,7 @@ Leer lassen = nur Tesseract und Caddy. Einmalig zusätzlich geht auch
 |---|---|
 | `TESSERACT_DOMAIN` | Domain des Controller-UIs (Standard `localhost`) |
 | `TESSERACT_LOG_LEVEL` | Log-Level des Controllers |
+| `TESSERACT_TIMEZONE` | Zeitzone für Wartungsfenster des Monitors, z. B. `Europe/Berlin` (Standard UTC) |
 | `TESSERACT_ADMIN_NETWORKS` | Netze, aus denen die Oberfläche erreichbar ist (Standard alle). Öffentliche Seiten für Gäste bleiben erreichbar, die Schnittstelle für Nodes je nach `TESSERACT_AGENT_API_PUBLIC` (Standard: erreichbar) |
 | `TESSERACT_ADMIN_USERNAME` · `TESSERACT_ADMIN_PASSWORD` (oder `…_FILE`) | Admin-Zugang. Mit Passwort gilt es bei jedem Start und ist in der Oberfläche gesperrt |
 | `TESSERACT_CLOUDFLARE_TOKEN` (oder `…_FILE`) | Cloudflare-Token für DNS-01 – auch die Oberfläche holt ihr Zertifikat dann per DNS (ohne Portweiterleitung). In der Oberfläche gesperrt |

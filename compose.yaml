@@ -24,6 +24,8 @@ services:
       TESSERACT_CADDY_ADMIN_URL: http://caddy:2019
       TESSERACT_CONTROLLER_DOMAIN: ${TESSERACT_DOMAIN:-localhost}
       TESSERACT_LOG_LEVEL: ${TESSERACT_LOG_LEVEL:-info}
+      # Zeitzone für Wartungsfenster des Monitors (z. B. Europe/Berlin), leer = UTC
+      TESSERACT_TIMEZONE: ${TESSERACT_TIMEZONE:-}
       # WAF-Treffer für die Auto-Sperre: Caddy schreibt, der Controller liest
       TESSERACT_CADDY_WAF_LOG: /var/log/tesseract/waf.log
       TESSERACT_WAF_LOG_PATH: /var/log/tesseract/waf.log
