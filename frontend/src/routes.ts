@@ -64,6 +64,7 @@ import MePage from "./pages/Me.svelte";
 import ProfilePage from "./pages/Profile.svelte";
 import WafPage from "./pages/Waf.svelte";
 import StatsBotsPage from "./pages/StatsBots.svelte";
+import PersonLocationsPage from "./pages/PersonLocations.svelte";
 
 export interface Page {
   /** Muster ohne "#/", Parameter mit ":" – z. B. "hosts/:id/history" */
@@ -105,6 +106,7 @@ export const pages: Page[] = [
   { pattern: "audit", title: "Audit-Log", component: AuditPage },
   { pattern: "users", title: "Nutzer", component: UsersPage },
   { pattern: "users/:id", title: "Nutzer", component: UsersPage },
+  { pattern: "users/:id/locations", title: "Nutzer · Standorte", component: PersonLocationsPage },
   { pattern: "devices", title: "Geräte", component: DevicesPage },
   { pattern: "access", title: "Zugriffsmatrix", component: AccessPage },
   { pattern: "settings-ca", title: "Einstellungen · Zertifizierungsstelle", component: SettingsCAPage },

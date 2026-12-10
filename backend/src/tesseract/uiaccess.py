@@ -87,7 +87,7 @@ def device_for(db: Session, fingerprint: str) -> Device | None:
     if not fingerprint:
         return None
     d = db.scalar(select(Device).where(Device.fingerprint == fingerprint))
-    if d is None or d.status != "active":
+    if d is None or d.status != "active" or d.suspended_at is not None:
         return None
     p = d.person
     if p.disabled or (p.ui_role or "none") == "none":

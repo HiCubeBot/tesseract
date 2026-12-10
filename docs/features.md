@@ -57,6 +57,7 @@ Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`).
 | Gültigkeit | Befristet (z. B. 1 Jahr) oder „unbegrenzt“ (begrenzt durch Zwischenzertifikat) | 2 |
 | Export gesperrter Zertifikate | Liste der widerrufenen Zertifikate | 2 |
 | LDAP-Sync | Personen und Gruppen aus einem LDAP-Verzeichnis übernehmen und regelmäßig abgleichen (Name, E-Mail, Gruppen), Freigaben an LDAP-Gruppen; in LDAP deaktiviert oder entfernt → gesperrt samt Geräten; Vorschau, Vorlagen für OpenLDAP, AD, FreeIPA. Geräte und Zertifikate bleiben in Tesseract | 1.3 |
+| Standorte und auffällige Ortswechsel | Je Person Karte, Orte (Ort, Netzbetreiber, Geräte), Verlauf je Gerät × IP × Stunde – aus den Zugriffs-Logs (Geräte) und der Host-Anmeldung (Personen ohne Zertifikat), für SQLite, Loki und VictoriaLogs. Warnung bei unmöglichem Ortswechsel (> 900 km/h, Toleranz für Mobilfunk/VPN), gleichzeitiger Nutzung, neuem Land, neuem Netzbetreiber und Zugriff aus Rechenzentren; Reaktion je Regel: nur anzeigen, benachrichtigen oder Gerät vorläufig sperren (Zertifikat bleibt gültig, Caddy blockt bis zur Freigabe). „Bekannt“ für X Tage, Audit-Log, abschaltbar, Aufbewahrung wie die Logs ([standorte.md](standorte.md)) | 1.42 |
 
 ## 4. Einladungen
 

@@ -380,6 +380,7 @@ def ingest(
     geo: Geo | None = None,
     metrics=None,
     sink=None,
+    places=None,
 ) -> IngestResult:
     """Speichert neue Zeilen eines Nodes. Commit macht der Aufrufer."""
     result = IngestResult(violations=tracker.feed(waf_lines))
@@ -467,6 +468,16 @@ def ingest(
             )
         if device is not None:
             seen[device.id] = max(seen.get(device.id, ts), ts)
+            # Standort des Geräts verdichten und prüfen (#52)
+            if places is not None:
+                places.observe(
+                    ts=ts,
+                    ip=p["ip"],
+                    where=where,
+                    person_id=device.person_id,
+                    device=device,
+                    host=p["host"],
+                )
         result.entries += 1
     # „zuletzt gesehen“ der Geräte
     for dev_id, ts in seen.items():
@@ -608,14 +619,36 @@ class Collector:
         self.metrics = Metrics()
         # zusätzlicher Speicher in Loki (optional)
         self.loki = LokiShipper()
+        self.reapply = False
 
     def node(
         self, db: Session, node: Node, access_lines: list[str], waf_lines: list[str]
     ) -> list[tuple[str, str]]:
+        from tesseract import locations
+        from tesseract.services import get_general
+
         tracker = self.trackers.setdefault(node.id, WafTracker())
-        return ingest(
-            db, node, access_lines, waf_lines, tracker, self.geo, self.metrics, self.loki.add
+        places = locations.tracker(db, get_general(db), named_networks(db))
+        violations = ingest(
+            db,
+            node,
+            access_lines,
+            waf_lines,
+            tracker,
+            self.geo,
+            self.metrics,
+            self.loki.add,
+            places if places.cfg["enabled"] else None,
         ).violations
+        # Gerät vorläufig gesperrt: Config muss neu zu Caddy (siehe take_reapply)
+        if places.suspended:
+            self.reapply = True
+        return violations
+
+    def take_reapply(self) -> bool:
+        """True, wenn seit dem letzten Aufruf ein Gerät gesperrt wurde (Config übertragen)."""
+        r, self.reapply = self.reapply, False
+        return r
 
     def local(
         self, db: Session, access_lines: list[str], waf_lines: list[str]
@@ -636,4 +669,12 @@ class Collector:
         except Exception:  # pragma: no cover – Statistik darf das Aufräumen nie verhindern
             log.exception("Statistik: Verdichten fehlgeschlagen")
             db.rollback()
-        return prune(db, int(get_general(db)["logs_days"]))
+        from tesseract import locations
+
+        g = get_general(db)
+        # Standorte leben so lange wie die Logs; abgeschaltet: alles löschen
+        if g.get("locations_enabled", True):
+            locations.prune(db, int(g["logs_days"]))
+        else:
+            locations.wipe(db)
+        return prune(db, int(g["logs_days"]))

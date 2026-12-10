@@ -7,6 +7,7 @@
   import SettingsTabs from '../lib/components/SettingsTabs.svelte';
   import Toggle from '../lib/components/Toggle.svelte';
   import ChipInput from '../lib/components/ChipInput.svelte';
+  import LocationSettingsCard from '../lib/components/LocationSettingsCard.svelte';
   import { api, ROBOTS_MODES, type AdminAccess, type GeneralSettings, type RobotsMode } from '../lib/api';
   import { session } from '../lib/session.svelte';
   import { toasts } from '../lib/toast.svelte';
@@ -234,6 +235,8 @@
         </p>
       {/if}
     </section>
+
+    <LocationSettingsCard />
 
     <section class="card" aria-labelledby="robots-title">
       <h2 id="robots-title">robots.txt</h2>
