@@ -4,13 +4,15 @@
   import AppShell from '../lib/components/AppShell.svelte';
   import PageHeader from '../lib/components/PageHeader.svelte';
   import StatsTabs from '../lib/components/StatsTabs.svelte';
-  import SegmentedControl from '../lib/components/SegmentedControl.svelte';
+  import RangeBar from '../lib/components/RangeBar.svelte';
+  import { untrack } from 'svelte';
+  import { TimeView } from '../lib/timeview.svelte';
   import ColumnChart from '../lib/components/ColumnChart.svelte';
   import BarList from '../lib/components/BarList.svelte';
   import KpiCard from '../lib/components/KpiCard.svelte';
   import Alert from '../lib/components/Alert.svelte';
   import { api, countryName, type NodeInfo } from '../lib/api';
-  import { bucketize, fmt, type Range } from '../lib/stats';
+  import { bucketize, fmt, isSpan, logsHref, spanLabel, viewQuery, type View } from '../lib/stats';
 
   type Counts = { challenged: number; denied: number; passed: number; failed: number };
   interface Bots {
@@ -27,8 +29,9 @@
     anubis: boolean;
   }
 
-  const RANGES: Range[] = ['24h', '7d', '30d'];
-  let range = $state(0);
+  // Zeitraum der Seite (#51): fester Bereich oder per Ziehen im Diagramm, steht in der URL
+  const tv = new TimeView(['24h', '7d', '30d']);
+  const view = $derived(tv.value as View);
   let node = $state('');
   let nodes = $state<NodeInfo[]>([]);
   let data = $state<Bots | null>(null);
@@ -36,13 +39,16 @@
 
   async function load() {
     try {
-      data = await api.get<Bots>(`/stats/bots?range=${RANGES[range]}&node=${encodeURIComponent(node)}`);
+      data = await api.get<Bots>(`/stats/bots?${viewQuery(view)}&node=${encodeURIComponent(node)}`);
       error = '';
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }
   }
-  load();
+  $effect(() => {
+    void viewQuery(view);
+    untrack(load);
+  });
   api.get<NodeInfo[]>('/nodes').then((n) => (nodes = n.filter((x) => x.state !== 'pending')));
 
   const SERIES = [
@@ -51,10 +57,13 @@
     { key: 'passed', label: t('Bestanden'), color: '#199E70' },
     { key: 'failed', label: t('Gescheitert'), color: '#8A91A0' }
   ];
-  const buckets = $derived(data ? bucketize(data.hourly, RANGES[range], SERIES.map((s) => s.key)) : []);
+  const buckets = $derived(data ? bucketize(data.hourly, view, SERIES.map((s) => s.key)) : []);
   const spark = (k: string) => buckets.map((b) => b.values[k] ?? 0);
   const delta = (cur: number, prev: number) => (prev ? ((cur - prev) / prev) * 100 : null);
-  const rangeText = $derived([t('in 24 Stunden'), t('in 7 Tagen'), t('in 30 Tagen')][range]);
+  const rangeText = $derived(
+    isSpan(view) ? spanLabel(view) : { '24h': t('in 24 Stunden'), '7d': t('in 7 Tagen'), '30d': t('in 30 Tagen') }[view]
+  );
+  const logsLink = (q: string) => (isSpan(view) ? logsHref(view.from, view.to, q) : `#/logs?q=${encodeURIComponent(q)}`);
   const empty = $derived(!!data && !Object.values(data.totals).some(Boolean));
   const KIND = { bot: t('Bot'), app: t('App'), browser: t('Browser') } as Record<string, string>;
 </script>
@@ -64,7 +73,7 @@
   <StatsTabs current="#/stats-bots" />
 
   <div class="row">
-    <SegmentedControl groupLabel={t('Zeitraum')} options={[t('Letzte 24 Stunden'), t('7 Tage'), t('30 Tage')]} bind:selected={range} onChange={load} />
+    <RangeBar {tv} labels={[t('Letzte 24 Stunden'), t('7 Tage'), t('30 Tage')]} />
     <label class="node-select">
       <span>{t('Node')}</span>
       <select class="input" bind:value={node} onchange={load}>
@@ -127,7 +136,14 @@
     {:else}
       <section class="card" aria-labelledby="trend-title">
         <h2 id="trend-title">{t('Verlauf')}</h2>
-        <ColumnChart {buckets} series={SERIES} label={t('Bot-Schutz im Verlauf')} height={220} />
+        <ColumnChart
+          {buckets}
+          series={SERIES}
+          label={t('Bot-Schutz im Verlauf')}
+          height={220}
+          onselect={(f, to) => tv.select(f, to)}
+          onpick={(b) => (location.hash = logsHref(b.start, b.end ?? b.start, 'reason:bot'))}
+        />
         <p class="muted small">
           {t('Gescheitert: {0} – die Lösung wurde abgelehnt (falsch oder zu spät).', fmt(data.totals.failed))}
         </p>
@@ -149,7 +165,7 @@
               <tbody>
                 {#each data.by_host as h (h.host)}
                   <tr>
-                    <td class="mono small nowrap"><a href={`#/logs?q=${encodeURIComponent(`host:${h.host} reason:bot`)}`}>{h.host}</a></td>
+                    <td class="mono small nowrap"><a href={logsLink(['host:' + h.host, 'reason:bot'].join(' '))}>{h.host}</a></td>
                     <td class="num">{fmt(h.challenged)}</td>
                     <td class="num">{fmt(h.denied)}</td>
                     <td class="num">{fmt(h.passed)}</td>
@@ -201,7 +217,7 @@
         <ul class="ips">
           {#each data.top_ips as i (i.ip)}
             <li>
-              <a class="mono" href={`#/logs?q=${encodeURIComponent(`ip:${i.ip}`)}`}>{i.ip}</a>
+              <a class="mono" href={logsLink(`ip:${i.ip}`)}>{i.ip}</a>
               {#if i.country}<span class="muted small">{countryName(i.country)}</span>{/if}
               <span class="grow"></span>
               {#if i.passed}<span class="tag ok">{t('bestanden')}</span>{:else if i.denied}<span class="tag bad">{t('abgewiesen')}</span>{:else}<span class="tag">{t('nie bestanden')}</span>{/if}

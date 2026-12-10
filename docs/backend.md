@@ -173,9 +173,10 @@ Hintergrundaufgabe alle 30 s (laufende Config, alle 10 Min. die Module).
 
 | Methode & Pfad | Zweck |
 |---|---|
-| `GET /api/logs?q=&filter=&limit=&before_id=&after_id=` | Logs, neueste zuerst; `after_id` für Live |
+| `GET /api/logs?q=&filter=&limit=&before_id=&after_id=&from=&to=` | Logs, neueste zuerst; `after_id` für Live; `from`/`to` (ISO) = nur dieses Zeitfenster |
 | `GET /api/logs/{id}` · `POST /api/logs/{id}/exclude` | Details (Host, IP heute) · Regeln als Ausnahme am Host |
 | `GET /api/stats/security\|traffic\|usage?range=24h\|7d\|30d&node=` | Statistik |
+| `GET /api/stats/host\|traffic\|security\|bots\|geo\|countries?from=…&to=…` | Eigener Ausschnitt (ISO, 5 Minuten bis 90 Tage) statt `range`; Vorzeitraum gleich lang direkt davor; Schritte bis 2 h je Minute, bis 8 h je 5 Minuten, sonst stündlich (`step` in Sekunden in der Antwort) |
 | `GET /api/audit?kind=admin\|system\|guest\|agent` · `/api/audit/verify` · `/api/audit/export.csv` | Audit-Log, Kettenprüfung, CSV |
 | `GET/PUT /api/settings/observability` · `POST …/token` · `GET …/grafana.json` | Logs-Aufbewahrung, Metriken, Token, Dashboard |
 | `GET /metrics` | Prometheus (an der Wurzel, Schutz siehe Einstellungen) |

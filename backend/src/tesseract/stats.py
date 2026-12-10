@@ -9,13 +9,14 @@ from datetime import timedelta
 from statistics import median
 from typing import Any
 
-from sqlalchemy import Select, case, func, select
+from sqlalchemy import Integer, Select, case, cast, func, select
 from sqlalchemy.orm import Session
 
+from tesseract import timerange as tr
 from tesseract.caddy.config import ANUBIS_PASS
-from tesseract.db.models import Device, LogEntry, Node, Person, utcnow
+from tesseract.db.models import Device, LogEntry, Node, Person
 
-RANGES = {"24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta(days=30)}
+RANGES = tr.RANGES
 DENIED_REASONS = ("waf", "ip", "ban", "mtls", "internal", "websocket", "authelia", "bot", "login")
 # Angriffsarten nach CRS-Regelbereich
 ATTACK_FAMILIES = [
@@ -46,16 +47,23 @@ def family(rule: int) -> str:
 HOUR = func.strftime("%Y-%m-%dT%H:00:00Z", LogEntry.ts)
 
 
-def _hour() -> Any:
-    return HOUR
+def bucket(step: timedelta = tr.HOUR) -> Any:
+    """Bucket-Anfang als Text wie `timerange.bucket_key` (stündlich oder feiner)."""
+    s = int(step.total_seconds())
+    if s >= 3600:
+        return HOUR
+    if s == 60:
+        return func.strftime("%Y-%m-%dT%H:%M:00Z", LogEntry.ts)
+    epoch = cast(func.strftime("%s", LogEntry.ts), Integer) // s * s
+    return func.strftime("%Y-%m-%dT%H:%M:00Z", epoch, "unixepoch")
 
 
-def _base(range_: str, node: str | None) -> tuple[Select, Any]:
-    since = utcnow() - RANGES.get(range_, RANGES["24h"])
-    stmt = select().select_from(LogEntry).where(LogEntry.ts >= since)
+def _base(range_: "str | tr.Window", node: str | None) -> tuple[Select, Any]:
+    w = tr.window(range_)
+    stmt = select().select_from(LogEntry).where(LogEntry.ts >= w.start, LogEntry.ts < w.end)
     if node:
         stmt = stmt.where(LogEntry.node_id.in_(select(Node.id).where(Node.name == node)))
-    return stmt, since
+    return stmt, w.start
 
 
 def _denied() -> Any:
@@ -66,13 +74,15 @@ def _with(stmt: Select, *cols: Any) -> Select:
     return stmt.add_columns(*cols)
 
 
-def security(db: Session, range_: str, node: str | None) -> dict[str, Any]:
-    base, since = _base(range_, node)
+def security(db: Session, range_: "str | tr.Window", node: str | None) -> dict[str, Any]:
+    w = tr.window(range_)
+    base, since = _base(w, node)
     denied = base.where(_denied())
+    B = bucket(w.step)
 
     hourly: dict[str, dict[str, int]] = defaultdict(dict)
     for hour, reason, n in db.execute(
-        _with(denied, HOUR, LogEntry.reason, func.count()).group_by(HOUR, LogEntry.reason)
+        _with(denied, B, LogEntry.reason, func.count()).group_by(B, LogEntry.reason)
     ):
         group = "ip" if reason in ("ip", "ban", "internal") else reason
         group = group if group in ("mtls", "waf", "ip") else "other"
@@ -190,8 +200,10 @@ def _percentile(values: list[float], p: float) -> float | None:
     return round(values[k], 1)
 
 
-def traffic(db: Session, range_: str, node: str | None) -> dict[str, Any]:
-    base, since = _base(range_, node)
+def traffic(db: Session, range_: "str | tr.Window", node: str | None) -> dict[str, Any]:
+    w = tr.window(range_)
+    base, since = _base(w, node)
+    B = bucket(w.step)
     passed = base.where(LogEntry.reason == "ok")
 
     hourly = defaultdict(lambda: {"ok": 0, "redirect": 0, "client": 0, "server": 0, "denied": 0})
@@ -202,8 +214,8 @@ def traffic(db: Session, range_: str, node: str | None) -> dict[str, Any]:
         else_=2,
     )
     for hour, reason, status, n in db.execute(
-        _with(base, HOUR, LogEntry.reason, status_class, func.count()).group_by(
-            HOUR, LogEntry.reason, status_class
+        _with(base, B, LogEntry.reason, status_class, func.count()).group_by(
+            B, LogEntry.reason, status_class
         )
     ):
         key = (
@@ -340,7 +352,9 @@ def usage(db: Session, range_: str) -> dict[str, Any]:
 COUNTRY_FILTERS = ("all", "denied", "allowed")
 
 
-def countries(db: Session, range_: str, node: str | None, which: str = "all") -> dict[str, Any]:
+def countries(
+    db: Session, range_: "str | tr.Window", node: str | None, which: str = "all"
+) -> dict[str, Any]:
     base, since = _base(range_, node)
     sel = base.where(LogEntry.country.is_not(None))
     if which == "denied":

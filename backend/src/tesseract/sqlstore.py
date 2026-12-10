@@ -95,7 +95,9 @@ class SqlStore:
     @staticmethod
     def _bucket(step: timedelta) -> Any:
         s = int(step.total_seconds())
-        return cast(func.strftime("%s", LogEntry.ts), Integer) / s * s
+        # Ganzzahl-Division (`//`), sonst rechnet SQLite mit Kommazahlen und jede Sekunde
+        # wird ein eigener Bucket
+        return cast(func.strftime("%s", LogEntry.ts), Integer) // s * s
 
     @staticmethod
     def _key(row, n: int) -> tuple[str, ...]:

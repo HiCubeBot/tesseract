@@ -14,13 +14,14 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from tesseract import timerange as tr
 from tesseract.clients import classify
 from tesseract.db.models import AuditEntry, StatsDaily, StatsHourly, VisitorIp, utcnow
 from tesseract.hoststats import path_key
-from tesseract.logstore import HOUR, Cond, Sel, denied
+from tesseract.logstore import Cond, Sel, denied
 from tesseract.sqlstore import BOT_PATTERN
 
-RANGES = {"24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta(days=30)}
+RANGES = tr.RANGES
 
 STATUS_TEXT = {
     "200": "OK",
@@ -47,10 +48,10 @@ STATUS_TEXT = {
 }
 
 
-def _window(range_: str) -> tuple[datetime, datetime, datetime, timedelta]:
-    span = RANGES.get(range_, RANGES["24h"])
-    end = utcnow()
-    return end - span, end, end - 2 * span, span
+def _window(range_: "str | tr.Window") -> tuple[datetime, datetime, datetime, timedelta]:
+    """Beginn, Ende, Beginn des Vorzeitraums und Feinheit der Zeitreihen."""
+    w = tr.window(range_)
+    return w.start, w.end, w.prev, w.step
 
 
 def _base(node: str | None, host: str | None = None) -> Sel:
@@ -98,20 +99,20 @@ def _in_any(ip: str, nets: list) -> bool:
 def security_extra(
     store,
     db: Session,
-    range_: str,
+    range_: "str | tr.Window",
     node: str | None,
     client_ip: str | None = None,
     internal: list[str] = (),
 ) -> dict[str, Any]:
-    start, end, prev, _ = _window(range_)
+    start, end, prev, step = _window(range_)
     base = _base(node)
     den = _with(base, denied())
 
     hourly: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "denied": 0})
-    for _, t, n in store.count(base, start, end, [], HOUR):
-        hourly[_hour_key(t)]["total"] += int(n)
-    for (reason,), t, n in store.count(den, start, end, ["reason"], HOUR):
-        h = hourly[_hour_key(t)]
+    for _, t, n in store.count(base, start, end, [], step):
+        hourly[tr.bucket_key(t, step)]["total"] += int(n)
+    for (reason,), t, n in store.count(den, start, end, ["reason"], step):
+        h = hourly[tr.bucket_key(t, step)]
         h["denied"] += int(n)
         g = "ip" if reason in ("ip", "ban", "internal") else reason
         g = g if g in ("mtls", "waf", "ip") else "other"
@@ -130,10 +131,12 @@ def security_extra(
     failed: Counter[str] = Counter()
     for (ts,) in db.execute(
         select(AuditEntry.created_at).where(
-            AuditEntry.action == "login_failed", AuditEntry.created_at >= start
+            AuditEntry.action == "login_failed",
+            AuditEntry.created_at >= start,
+            AuditEntry.created_at < end,
         )
     ):
-        failed[_hour_key(ts)] += 1
+        failed[tr.bucket_key(ts, step)] += 1
     for k, n in failed.items():
         hourly[k]["login_failed"] = n
 
@@ -216,26 +219,26 @@ def _clients(ua_rows) -> tuple[Counter, list[dict[str, Any]]]:
     ]
 
 
-def traffic_extra(store, range_: str, node: str | None, host: str | None = None):
-    start, end, prev, _ = _window(range_)
+def traffic_extra(store, range_: "str | tr.Window", node: str | None, host: str | None = None):
+    start, end, prev, step = _window(range_)
     base = _base(node, host)
     ok = _with(base, Cond("reason", "eq", "ok"))
     human = _with(ok, Cond("user_agent", "nire", BOT_PATTERN))
 
     hourly: dict[str, dict[str, float]] = defaultdict(lambda: {"requests": 0, "previous": 0})
-    for _, t, n in store.count(base, start, end, [], HOUR):
-        hourly[_hour_key(t)]["requests"] += n
-    for _, t, n in store.count(base, prev, start, [], HOUR):
-        hourly[_hour_key(t + (start - prev))]["previous"] += n
-    for _, t, n in store.total(base, start, end, "size", [], HOUR):
-        hourly[_hour_key(t)]["bytes"] = n
-    for _, t, _n in store.count(human, start, end, ["ip"], HOUR):
-        h = hourly[_hour_key(t)]
+    for _, t, n in store.count(base, start, end, [], step):
+        hourly[tr.bucket_key(t, step)]["requests"] += n
+    for _, t, n in store.count(base, prev, start, [], step):
+        hourly[tr.bucket_key(t + (start - prev), step)]["previous"] += n
+    for _, t, n in store.total(base, start, end, "size", [], step):
+        hourly[tr.bucket_key(t, step)]["bytes"] = n
+    for _, t, _n in store.count(human, start, end, ["ip"], step):
+        h = hourly[tr.bucket_key(t, step)]
         h["visitors"] = h.get("visitors", 0) + 1
-    for _, t, v in store.quantile(0.5, ok, start, end, "duration_ms", [], HOUR):
-        hourly[_hour_key(t)]["latency"] = round(v, 1)
-    for _, t, n in store.count(_with(ok, Cond("status", "gte", 500)), start, end, [], HOUR):
-        hourly[_hour_key(t)]["errors"] = n
+    for _, t, v in store.quantile(0.5, ok, start, end, "duration_ms", [], step):
+        hourly[tr.bucket_key(t, step)]["latency"] = round(v, 1)
+    for _, t, n in store.count(_with(ok, Cond("status", "gte", 500)), start, end, [], step):
+        hourly[tr.bucket_key(t, step)]["errors"] = n
 
     codes: Counter[str] = Counter()
     for (status,), _, n in store.count(base, start, end, ["status"]):
@@ -463,7 +466,7 @@ def records(db: Session) -> dict[str, Any]:
 
 def geo(
     store,
-    range_: str,
+    range_: "str | tr.Window",
     node: str | None,
     which: str = "all",
     country: str | None = None,

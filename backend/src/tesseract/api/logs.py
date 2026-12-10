@@ -1,6 +1,6 @@
 """Zentrale Logs (Phase 5): Suche, Live-Ansicht, Details, Aktionen."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
@@ -137,13 +137,19 @@ def _ext_entry(store, entry_id: int) -> dict[str, Any]:
     raise HTTPException(status.HTTP_404_NOT_FOUND, "Eintrag nicht gefunden (evtl. schon gelöscht)")
 
 
-def _ext_list(store, q: str, filter: str, limit: int, before_id, after_id) -> list[LogOut]:
+def _ext_list(
+    store, q: str, filter: str, limit: int, before_id, after_id, frm=None, to=None
+) -> list[LogOut]:
     try:
         sel = sel_from_query(q, filter).add("reason", "ne", "test")
     except QueryError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
     end = from_id(before_id) if before_id else utcnow() + timedelta(minutes=1)
+    if to is not None:
+        end = min(end, to)
     start = from_id(after_id + 1) if after_id else end - LOOKBACK
+    if frm is not None:
+        start = max(start, frm) if after_id else frm
     try:
         return [_ext_out(e) for e in store.entries(sel, start, end, limit)]
     except StoreError as e:
@@ -160,13 +166,17 @@ def list_logs(
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     before_id: int | None = None,
     after_id: int | None = None,
+    frm: Annotated[datetime | None, Query(alias="from")] = None,
+    to: datetime | None = None,
 ) -> LogPage:
-    """Neueste zuerst. `before_id` blättert zurück, `after_id` holt nur Neues (Live)."""
+    """Neueste zuerst. `before_id` blättert zurück, `after_id` holt nur Neues (Live).
+    `from`/`to` (ISO) beschränken auf ein Zeitfenster, z. B. aus einem Diagramm (#51)."""
     if filter not in FILTERS:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unbekannter Filter")
+    frm, to = _utc(frm), _utc(to)
     store = _store(request, db)
     if store is not None:
-        entries_out = _ext_list(store, q, filter, limit, before_id, after_id)
+        entries_out = _ext_list(store, q, filter, limit, before_id, after_id, frm, to)
         return LogPage(
             entries=entries_out,
             sources=_sources(db),
@@ -183,6 +193,10 @@ def list_logs(
         stmt = stmt.where(LogEntry.id < before_id)
     if after_id:
         stmt = stmt.where(LogEntry.id > after_id)
+    if frm is not None:
+        stmt = stmt.where(LogEntry.ts >= frm)
+    if to is not None:
+        stmt = stmt.where(LogEntry.ts < to)
     entries = list(db.scalars(stmt.order_by(LogEntry.id.desc()).limit(limit)))
     nodes, devices = _lookups(db, entries)
     return LogPage(
@@ -190,6 +204,12 @@ def list_logs(
         sources=_sources(db),
         geoip=request.app.state.logs.geo.ready,
     )
+
+
+def _utc(v: datetime | None) -> datetime | None:
+    if v is None:
+        return None
+    return v.replace(tzinfo=UTC) if v.tzinfo is None else v.astimezone(UTC)
 
 
 def _sources(db) -> list[Source]:

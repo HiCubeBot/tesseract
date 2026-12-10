@@ -4,12 +4,13 @@
   import AppShell from '../lib/components/AppShell.svelte';
   import Alert from '../lib/components/Alert.svelte';
   import HostHeader from '../lib/components/HostHeader.svelte';
-  import SegmentedControl from '../lib/components/SegmentedControl.svelte';
+  import RangeBar from '../lib/components/RangeBar.svelte';
   import KpiCard from '../lib/components/KpiCard.svelte';
   import LineChart from '../lib/components/LineChart.svelte';
   import ColumnChart from '../lib/components/ColumnChart.svelte';
   import { api, countryName, formatBytes, LOG_REASONS, type Host, type LogReason } from '../lib/api';
-  import { bucketize, fmt, SERIES, type Range } from '../lib/stats';
+  import { bucketize, fmt, isSpan, logsHref, SERIES, spanLabel, stepLabel, viewQuery, type Bucket, type Range, type View } from '../lib/stats';
+  import { TimeView } from '../lib/timeview.svelte';
   import { toasts } from '../lib/toast.svelte';
   import { session } from '../lib/session.svelte';
 
@@ -47,10 +48,10 @@
   let { params = {} }: { params?: Record<string, string> } = $props();
   const hostId = $derived(Number(params.id));
 
-  const RANGES: Range[] = ['24h', '7d', '30d'];
   const RANGE_LABEL: Record<Range, string> = { '24h': t('Vortag'), '7d': t('Vorwoche'), '30d': t('Vormonat') };
-  let rangeIdx = $state(0);
-  const range = $derived(RANGES[rangeIdx]);
+  // Zeitraum der Seite (#51): fester Bereich oder per Ziehen im Diagramm, steht in der URL
+  const tv = new TimeView(['24h', '7d', '30d']);
+  const view = $derived(tv.value as View);
 
   let host = $state<Host | null>(null);
   let data = $state<HostStatsData | null>(null);
@@ -70,13 +71,13 @@
 
   $effect(() => {
     const h = host;
-    const r = range;
+    const q = viewQuery(view);
     if (!h) return;
     loading = true;
     api
-      .get<HostStatsData>(`/stats/host?domain=${encodeURIComponent(h.domain)}&range=${r}`)
+      .get<HostStatsData>(`/stats/host?domain=${encodeURIComponent(h.domain)}&${q}`)
       .then((d) => {
-        if (range === r) {
+        if (viewQuery(view) === q) {
           data = d;
           error = '';
         }
@@ -89,7 +90,7 @@
     cur === null || prev === null || prev === 0 ? null : ((cur - prev) / prev) * 100;
 
   const KEYS = ['requests', 'previous', 'visitors', 'bytes', 'mtls', 'waf', 'ip', 'other'];
-  const buckets = $derived(data ? bucketize(data.hourly as never, range, KEYS) : []);
+  const buckets = $derived(data ? bucketize(data.hourly as never, view, KEYS) : []);
   const spark = (key: string) => buckets.map((b) => b.values[key] ?? 0);
   const latencySpark = $derived(data ? data.hourly.map((h) => h.latency) : []);
 
@@ -133,7 +134,10 @@
   const reasonLabel = (r: string) => LOG_REASONS[r as LogReason]?.label ?? r;
   const reasonColor = (r: string) =>
     r === 'mtls' ? SERIES.mtls.color : r === 'waf' ? SERIES.waf.color : ['ip', 'ban', 'internal'].includes(r) ? SERIES.ip.color : SERIES.other.color;
-  const logsLink = (q: string) => `#/logs?q=${encodeURIComponent(q)}`;
+  // Logs passend zum Zeitraum der Seite (bei eigenem Ausschnitt genau dieses Fenster)
+  const logsLink = (q: string) => (isSpan(view) ? logsHref(view.from, view.to, q) : `#/logs?q=${encodeURIComponent(q)}`);
+  const select = (from: Date, to: Date) => tv.select(from, to);
+  const pick = (b: Bucket, filter = '') => (location.hash = logsHref(b.start, b.end ?? b.start, `host:${host?.domain ?? ''}`, filter));
 </script>
 
 <AppShell active="hosts">
@@ -142,13 +146,13 @@
   <div class="toolbar">
     <span class="muted small">
       {#if data}
-        {t('Seit {0}', new Date(data.since).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }))}
+        {isSpan(view) ? spanLabel(view) : t('Seit {0}', new Date(data.since).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }))}
         {#if data.source !== 'sqlite'} {t('· aus {0}', data.source === 'loki' ? t('Loki') : t('VictoriaLogs'))}{/if}
       {/if}
       {#if loading} {t('· lädt …')}{/if}
     </span>
     <span class="spacer"></span>
-    <SegmentedControl options={[t('24 Stunden'), t('7 Tage'), t('30 Tage')]} bind:selected={rangeIdx} groupLabel={t('Zeitraum')} />
+    <RangeBar {tv} labels={[t('24 Stunden'), t('7 Tage'), t('30 Tage')]} />
   </div>
 
   {#if error}<Alert tone="bad" title={t('Statistik nicht verfügbar')} text={error} />{/if}
@@ -160,7 +164,7 @@
         label={t('Anfragen')}
         value={fmt(d.requests.total)}
         delta={delta(d.requests.total, d.requests.previous)}
-        sub={`zum ${RANGE_LABEL[range]}`}
+        sub={t('zum {0}', isSpan(view) ? t('Vorzeitraum') : RANGE_LABEL[view])}
         spark={spark('requests')}
         selected={metric === 'requests'}
         onclick={() => (metric = 'requests')}
@@ -206,8 +210,9 @@
 
     <section class="grid-main">
       <div class="card">
-        <h2>{t('{0} pro {1}', METRIC[metric].label, range === '24h' ? t('Stunde') : range === '7d' ? t('6 Stunden') : t('Tag'))}</h2>
-        <LineChart {buckets} series={lineSeries} label={t('{0} im Zeitraum', METRIC[metric].label)} format={METRIC[metric].format} />
+        <h2>{t('{0} pro {1}', METRIC[metric].label, stepLabel(view))}</h2>
+        <LineChart {buckets} series={lineSeries} label={t('{0} im Zeitraum', METRIC[metric].label)} format={METRIC[metric].format} onselect={select} onpick={(b) => pick(b)} />
+        <p class="muted tiny hint">{t('Zeitraum mit gedrückter Maustaste aufziehen (Touch: lang drücken und ziehen), Klick auf einen Punkt zeigt die Logs.')}</p>
       </div>
       <div class="card">
         <div class="row">
@@ -215,7 +220,7 @@
           <span class="spacer"></span>
           <span class="muted small">{t('{0} im Zeitraum', fmt(d.denied))}</span>
         </div>
-        <ColumnChart {buckets} series={deniedSeries} label={t('Abgelehnte Anfragen nach Grund')} />
+        <ColumnChart {buckets} series={deniedSeries} label={t('Abgelehnte Anfragen nach Grund')} onselect={select} onpick={(b) => pick(b, 'denied')} />
       </div>
     </section>
 
@@ -312,6 +317,9 @@
   }
   .spacer {
     flex: 1;
+  }
+  .hint {
+    margin: 4px 0 0;
   }
   h2 {
     margin: 0;

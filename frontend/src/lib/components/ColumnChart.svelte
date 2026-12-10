@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n';
   import { compact, fmt, niceMax, type Bucket } from '../stats';
+  import { Brush } from '../brush.svelte';
 
   interface Series {
     key: string;
@@ -14,9 +15,13 @@
     height?: number;
     /** Name für Screenreader und Tabelle */
     label: string;
+    /** Zeitraum aufgezogen (#51): Beginn des ersten und Ende des letzten Buckets */
+    onselect?: (from: Date, to: Date) => void;
+    /** Klick auf einen Balken, z. B. Logs aus genau diesem Zeitfenster */
+    onpick?: (b: Bucket) => void;
   }
 
-  let { buckets, series, height = 180, label }: Props = $props();
+  let { buckets, series, height = 180, label, onselect, onpick }: Props = $props();
 
   // In echter Pixelbreite zeichnen – gestreckt würden Schrift und Rundungen verzerrt
   let width = $state(0);
@@ -33,6 +38,30 @@
   const y = (v: number) => PAD.top + plotH - (v / max) * plotH;
   // höchstens eine Beschriftung je ~70 px, damit sich nichts überlappt
   const labelEvery = $derived(Math.ceil(buckets.length / Math.max(2, Math.min(8, Math.floor(W / 70)))));
+
+  let svgEl = $state<SVGSVGElement | null>(null);
+  function indexAt(e: PointerEvent): number {
+    const r = svgEl?.getBoundingClientRect();
+    if (!r || !buckets.length) return 0;
+    const px = ((e.clientX - r.left) / r.width) * W;
+    return Math.max(0, Math.min(buckets.length - 1, Math.floor((px - PAD.left) / slot)));
+  }
+  const end = (b: Bucket) => b.end ?? b.start;
+  const brush = new Brush({
+    index: indexAt,
+    onselect: (a, b) => onselect?.(buckets[a].start, end(buckets[b])),
+    onpick: (i) => onpick?.(buckets[i]),
+    ontap: (i) => {
+      if (hover === i && onpick) onpick(buckets[i]);
+      else hover = hover === i ? null : i;
+    }
+  });
+  const interactive = $derived(!!(onselect || onpick));
+
+  function onMove(e: PointerEvent) {
+    brush.move(e);
+    if (e.pointerType !== 'touch') hover = indexAt(e);
+  }
 
   /** Gestapelte Segmente eines Buckets – 2px Abstand, oben 4px rund */
   function segments(b: Bucket) {
@@ -62,7 +91,20 @@
     </div>
   {/if}
   <div class="plot" bind:clientWidth={width}>
-    <svg viewBox="0 0 {W} {height}" role="img" aria-label={label} width={W} {height}>
+    <svg
+      bind:this={svgEl}
+      viewBox="0 0 {W} {height}"
+      role="img"
+      aria-label={label}
+      width={W}
+      {height}
+      class:interactive
+      onpointerdown={brush.down}
+      onpointermove={onMove}
+      onpointerup={brush.up}
+      onpointercancel={brush.cancel}
+      onpointerleave={(e) => e.pointerType !== 'touch' && (hover = null)}
+    >
       {#each [0, 0.5, 1] as f (f)}
         <line x1={PAD.left} x2={W - PAD.right} y1={y(max * f)} y2={y(max * f)} class="grid" />
         <text x={PAD.left - 8} y={y(max * f) + 4} class="tick" text-anchor="end">{compact(max * f)}</text>
@@ -73,20 +115,14 @@
           <path d={path(x, s.top, s.h, s.last)} fill={s.color} opacity={hover === null || hover === i ? 1 : 0.45} />
         {/each}
         {#if i % labelEvery === 0 || i === buckets.length - 1}
-          <text x={x + barW / 2} y={height - 6} class="tick" text-anchor="middle">{i === buckets.length - 1 ? 'jetzt' : b.label}</text>
+          <text x={x + barW / 2} y={height - 6} class="tick" text-anchor="middle">{i === buckets.length - 1 && b.now !== false ? t('jetzt') : b.label}</text>
         {/if}
-        <rect
-          x={PAD.left + i * slot}
-          y={PAD.top}
-          width={slot}
-          height={plotH}
-          fill="transparent"
-          role="presentation"
-          onpointerenter={(e) => e.pointerType !== 'touch' && (hover = i)}
-          onpointerleave={(e) => e.pointerType !== 'touch' && (hover = null)}
-          onpointerdown={(e) => e.pointerType === 'touch' && (hover = hover === i ? null : i)}
-        />
       {/each}
+      {#if brush.range}
+        {@const [a, b] = brush.range}
+        <rect class="brush" x={PAD.left + a * slot} y={PAD.top} width={(b - a + 1) * slot} height={plotH} />
+      {/if}
+      <rect x={PAD.left} y={PAD.top} width={W - PAD.left - PAD.right} height={plotH} fill="transparent" role="presentation" />
     </svg>
     {#if hover !== null}
       {@const b = buckets[hover]}
@@ -118,6 +154,19 @@
 </figure>
 
 <style>
+  svg.interactive {
+    cursor: crosshair;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .brush {
+    fill: var(--accent);
+    fill-opacity: 0.16;
+    stroke: var(--accent);
+    stroke-opacity: 0.5;
+    pointer-events: none;
+  }
   .chart {
     margin: 0;
     display: flex;

@@ -22,6 +22,7 @@
     wafRuleHref
   } from '../lib/api';
   import { toasts } from '../lib/toast.svelte';
+  import { spanLabel, type Span } from '../lib/stats';
 
   const FILTERS = ['all', 'denied', 'mtls', 'waf', 'ip'] as const;
   // Links aus der Statistik: #/logs?q=…&filter=…
@@ -33,10 +34,21 @@
   let store = $state<'local' | 'loki' | 'victorialogs'>('local');
   let filter = $state(Math.max(0, FILTERS.indexOf((hashParams.get('filter') ?? 'all') as (typeof FILTERS)[number])));
   const initialQuery = hashParams.get('q') ?? '';
+  // Zeitfenster aus einem Diagramm (#51): ?from=…&to=… (ISO)
+  function spanFromHash(): Span | null {
+    const f = hashParams.get('from');
+    const to = hashParams.get('to');
+    if (!f || !to) return null;
+    const s = { from: new Date(f), to: new Date(to) };
+    return Number.isNaN(s.from.getTime()) || Number.isNaN(s.to.getTime()) ? null : s;
+  }
+  const initialSpan = spanFromHash();
+  let span = $state<Span | null>(initialSpan);
   let query = $state(initialQuery);
   let applied = $state(initialQuery);
   let node = $state('');
-  let live = $state(true);
+  // Live nur, wenn das Fenster bis jetzt reicht
+  let live = $state(!initialSpan || initialSpan.to.getTime() > Date.now() - 60e3);
   let error = $state('');
   let loading = $state(false);
   let more = $state(true);
@@ -51,6 +63,10 @@
 
   function params(extra: Record<string, string | number> = {}): string {
     const p = new URLSearchParams({ q: fullQuery(), filter: FILTERS[filter], limit: String(PAGE) });
+    if (span) {
+      p.set('from', span.from.toISOString());
+      p.set('to', span.to.toISOString());
+    }
     for (const [k, v] of Object.entries(extra)) p.set(k, String(v));
     return p.toString();
   }
@@ -95,6 +111,18 @@
   load();
   const timer = setInterval(poll, 3000);
   onDestroy(() => clearInterval(timer));
+
+  function clearSpan() {
+    span = null;
+    const [path, query = ''] = location.hash.split('?');
+    const p = new URLSearchParams(query);
+    p.delete('from');
+    p.delete('to');
+    const qs = p.toString();
+    history.replaceState(history.state, '', `${location.pathname}${location.search}${path}${qs ? `?${qs}` : ''}`);
+    live = true;
+    load();
+  }
 
   function search(e: Event) {
     e.preventDefault();
@@ -213,6 +241,12 @@
     <button type="button" class="live" aria-pressed={live} onclick={() => (live = !live)}>
       <span class="dot"></span>{t('Live')}
     </button>
+    {#if span}
+      <span class="span-chip" title={t('Nur Einträge aus diesem Zeitfenster')}>
+        {spanLabel(span)}
+        <button type="button" aria-label={t('Zeitfenster aufheben')} onclick={clearSpan}><Icon name="close" size={13} /></button>
+      </span>
+    {/if}
   </form>
 
   <div class="layout" class:with-detail={selected !== null}>
@@ -327,6 +361,31 @@
 </AppShell>
 
 <style>
+  .span-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 4px 3px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    color: var(--accent-text);
+    font-size: 0.85rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .span-chip button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
   .toolbar {
     gap: 12px;
   }

@@ -357,8 +357,10 @@ class LokiStore:
         if step is None:
             data = self._get("/loki/api/v1/query", {"query": q, "time": self._ns(end)})
             return [(r["metric"], [(end, _num(r["value"][1]))]) for r in data.get("result", [])]
-        # an Stunden ausrichten, damit die Buckets denen aus SQLite entsprechen
-        s0 = start.replace(minute=0, second=0, microsecond=0)
+        # an der Schrittweite ausrichten (Stunde, 5 Minuten …), damit die Buckets denen aus
+        # SQLite entsprechen
+        sec = int(step.total_seconds())
+        s0 = datetime.fromtimestamp(int(start.timestamp()) // sec * sec, UTC)
         n = -(-(end - s0) // step)  # aufrunden
         data = self._get(
             "/loki/api/v1/query_range",
