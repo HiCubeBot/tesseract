@@ -46,6 +46,7 @@
         authelia_url: general.authelia_url,
         authelia_headers: general.authelia_headers,
         anubis_url: general.anubis_url,
+        preview_url: general.preview_url,
         bot_allow_agents: general.bot_allow_agents,
         bot_skip_internal: general.bot_skip_internal,
         autoban_enabled: general.autoban_enabled,
@@ -299,6 +300,19 @@
       <div class="row">
         <Button type="submit" label={saving ? t('Speichert …') : t('Speichern')} disabled={saving} />
       </div>
+    </form>
+
+    <form class="card" onsubmit={save} aria-labelledby="preview-title">
+      <h2 id="preview-title">{t('Vorschaubilder')}</h2>
+      <p class="muted small">
+        {t('Zeigt unter Host › Allgemein ein Bild des Dienstes, täglich erneuert. Der Dienst dafür (Gotenberg) startet mit')}
+        <code>docker compose --profile preview up -d</code>{t(' – auf jedem Node, dessen Hosts ein Bild bekommen sollen.')}
+      </p>
+      <label class="field">
+        {t('Adresse von Gotenberg (vom Controller aus, leer = aus)')}
+        <input class="input mono" placeholder="http://gotenberg:3000" bind:value={general.preview_url} />
+      </label>
+      <div class="row"><Button type="submit" label={saving ? t('Speichert …') : t('Speichern')} disabled={saving} /></div>
     </form>
 
     <form class="card" onsubmit={save} aria-labelledby="authelia-title">

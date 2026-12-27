@@ -127,6 +127,8 @@ def snapshot(settings: Settings, include_logs: bool = False) -> tuple[bytes, dic
             src.backup(dst)  # konsistent, auch während der Controller schreibt
             if not include_logs:
                 dst.execute("DELETE FROM log_entries")
+                # Vorschaubilder entstehen von selbst neu
+                dst.execute("DELETE FROM host_previews")
                 dst.commit()
                 dst.execute("VACUUM")
             counts = {

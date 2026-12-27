@@ -262,6 +262,42 @@ def task_tcp(params: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, "ms": round((time.perf_counter() - start) * 1000)}
 
 
+def task_preview(
+    params: dict[str, Any], service: str, transport: httpx.BaseTransport | None = None
+) -> dict[str, Any]:
+    """Bildschirmfoto des Ziels über den Vorschau-Dienst (Gotenberg) dieses Nodes."""
+    if not service:
+        return {
+            "ok": False,
+            "error": "kein Vorschau-Dienst auf dem Node (TESSERACT_AGENT_PREVIEW_URL)",
+        }
+    url = str(params["url"])
+    if not url.startswith(("http://", "https://")):
+        return {"ok": False, "error": "ungültige Adresse"}
+    fields = {
+        "url": url,
+        "width": str(int(params.get("width", 1280))),
+        "height": str(int(params.get("height", 800))),
+        "clip": "true",
+        "format": "jpeg",
+        "quality": "70",
+        "waitDelay": "3s",
+    }
+    try:
+        with httpx.Client(transport=transport, timeout=45.0) as c:
+            r = c.post(
+                f"{service}/forms/chromium/screenshot/url",
+                files={k: (None, v) for k, v in fields.items()},
+            )
+    except httpx.HTTPError as e:
+        return {"ok": False, "error": f"Vorschau-Dienst nicht erreichbar: {e or type(e).__name__}"}
+    if r.status_code != 200:
+        return {"ok": False, "error": f"Vorschau-Dienst antwortet {r.status_code}: {r.text[:150]}"}
+    if len(r.content) > 3 * 1024 * 1024:
+        return {"ok": False, "error": "Bild ist zu groß"}
+    return {"ok": True, "image": base64.b64encode(r.content).decode()}
+
+
 def tls_address(settings: Settings) -> tuple[str, int]:
     if settings.caddy_tls_address:
         host, _, port = settings.caddy_tls_address.rpartition(":")
@@ -629,6 +665,8 @@ class Agent:
                 result = task_tcp(params)
             elif kind == "certs":
                 result = task_certs(params, tls_address(self.settings))
+            elif kind == "preview":
+                result = task_preview(params, self.settings.preview_url)
             else:
                 result = {"ok": False, "error": f"unbekannte Aufgabe {kind}"}
         except Exception as e:  # noqa: BLE001 – Ergebnis statt Absturz

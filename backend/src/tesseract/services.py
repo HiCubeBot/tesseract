@@ -159,6 +159,8 @@ GENERAL_DEFAULTS: dict[str, Any] = {
     # Bot-Schutz: Adresse von Anubis vom Node aus (leer = aus), erwünschte Bots (User-Agent,
     # Teilstring), interne Netze ohne Prüfung
     "anubis_url": "",
+    # Vorschaubilder: Adresse des Dienstes vom Controller aus, leer = aus
+    "preview_url": "",
     "bot_allow_agents": [],
     "bot_skip_internal": True,
     # Standorte und Warnung bei auffälligem Standortwechsel (#52), siehe locations.py

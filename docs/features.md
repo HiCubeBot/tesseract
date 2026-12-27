@@ -176,6 +176,7 @@ Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`).
 | Mehrsprachig (Deutsch, Englisch) | Sprache nach Browser, einstellbar unter Profil und auf der Anmeldeseite; Zahlen, Daten und Länder in der gewählten Sprache; API-Fehler übersetzt; öffentliche Seiten nach Browser-Sprache, Kein-Zugang-Seite nach `Accept-Language`; Benachrichtigungen in einstellbarer Sprache. Weitere Sprachen per Übersetzungsdatei ([frontend.md](frontend.md#mehrsprachigkeit-i18n)) | 1.25 |
 | Hosts direkt öffnen | Symbol neben der Domain in Hostliste, Übersicht und Host-Kopf öffnet den Dienst in einem neuen Tab | 1.44 |
 | Notizen zu Hosts | Kurze Stichpunkte je Host (Host › Allgemein), nur Anzeige: keine Version, keine Übertragung, Änderungen im Audit-Log; in der Hostliste als Symbol mit Tooltip und durchsuchbar | 1.44 |
+| Vorschaubild der Hosts | Optionaler Dienst (Gotenberg, Compose-Profil `preview`) nimmt das Ziel täglich und auf Knopfdruck auf, auf weiteren Nodes über den Agent; eigenes Netz ohne Zugang zur Admin-API von Caddy | 1.45 |
 | Heller und dunkler Modus | Folgt der Systemeinstellung; einstellbar unter Profil (Wie System, Hell, Dunkel), pro Browser gemerkt | 1.5 / 1.26 |
 | Favicon | Logo als SVG-Icon für Tab und Lesezeichen | 1.5 |
 | Mobile Ansicht | Ganzes Control Panel auf Handy und Tablet: Menüknopf statt Seitenleiste, Tabellen als Karten, Reiter zum Wischen, Diagramme und Karte per Antippen, Touch-Flächen ab 44 px ([#37](https://github.com/HiCubeBot/tesseract/issues/37)) | 1.31 |

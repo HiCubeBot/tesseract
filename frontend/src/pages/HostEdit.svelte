@@ -9,6 +9,7 @@
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte';
   import HostForm from '../lib/components/HostForm.svelte';
   import AccessForm from '../lib/components/AccessForm.svelte';
+  import HostPreview from '../lib/components/HostPreview.svelte';
   import HostNotes from '../lib/components/HostNotes.svelte';
   import CheckList from '../lib/components/CheckList.svelte';
   import {
@@ -181,6 +182,7 @@
           <HostForm bind:value={form} {nodes} {dnsAvailable} {wildcards} {customCerts} {dnsZones} monitorTz={host.monitor_tz} monitorWindow={host.monitor_window} monitorNext={host.monitor_next} />
         </section>
         <aside class="side">
+          <HostPreview {host} />
           <section class="card" aria-labelledby="checks-title">
             <h2 id="checks-title">{t('Prüfungen')}</h2>
             <CheckList {checks} busy={checking} />

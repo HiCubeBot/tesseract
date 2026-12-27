@@ -4,6 +4,15 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.45.0] – 2026-12-28
+
+### Hinzugefügt
+- **Vorschaubild je Host** (Host › Allgemein): Ein optionaler Dienst (Gotenberg, Compose-Profil
+  `preview`) nimmt das Ziel täglich und auf Knopfdruck auf; auf weiteren Nodes macht das der Agent.
+  Einschalten unter Einstellungen › Integrationen › Vorschaubilder ([Anleitung](docs/deployment.md)).
+- Neue Dienste und Netze in `compose.yaml` und der Node-Vorlage – für Vorschaubilder auf
+  bestehenden Installationen die Dateien übernehmen.
+
 ## [1.44.0] – 2026-12-28
 
 ### Hinzugefügt

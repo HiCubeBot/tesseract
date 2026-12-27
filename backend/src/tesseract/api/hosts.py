@@ -4,12 +4,12 @@ import re
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from tesseract import audit, checks, hostauth
+from tesseract import audit, checks, hostauth, preview
 from tesseract import monitorwindows as mw
 from tesseract import robots as robots_mod
 from tesseract.api.iplists import normalize_networks
@@ -21,6 +21,7 @@ from tesseract.db.models import (
     Host,
     HostArea,
     HostNetRule,
+    HostPreview,
     HostVersion,
     IpList,
     Node,
@@ -1096,6 +1097,41 @@ def update_host(
     result = _apply(request, db, {old_node, host.node_id}, settings)
     db.commit()
     return HostSaved(host=_out(db, host), apply=result, dns=dns)
+
+
+class PreviewOut(BaseModel):
+    enabled: bool
+    image: bool
+    taken_at: datetime | None
+    error: str | None
+
+
+@router.get("/{host_id}/preview")
+def get_preview(host_id: int, db: DB, actor: CurrentActor) -> PreviewOut:
+    return PreviewOut(**preview.meta(db, _visible_host(db, actor, host_id)))
+
+
+@router.get("/{host_id}/preview/image")
+def get_preview_image(host_id: int, db: DB, actor: CurrentActor) -> Response:
+    host = _visible_host(db, actor, host_id)
+    row = db.get(HostPreview, host.id)
+    if row is None or row.image is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Noch kein Vorschaubild")
+    return Response(row.image, media_type="image/jpeg")
+
+
+@router.post("/{host_id}/preview")
+async def refresh_preview(host_id: int, request: Request, db: DB, _: CurrentActor) -> PreviewOut:
+    """Vorschaubild jetzt neu aufnehmen (dauert einige Sekunden)."""
+    host = _get_host(db, host_id)
+    if not get_general(db)["preview_url"]:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Erst unter Einstellungen › Integrationen den Vorschau-Dienst eintragen",
+        )
+    await preview.refresh(request.app, host.id)
+    db.expire_all()
+    return PreviewOut(**preview.meta(db, host))
 
 
 class NotesIn(BaseModel):

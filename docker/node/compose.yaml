@@ -60,6 +60,8 @@ services:
       TESSERACT_AGENT_WAF_LOG: /var/log/tesseract/waf.log
       # Zugriffs-Log für Logs und Statistik (Pfad wie TESSERACT_CADDY_ACCESS_LOG des Controllers)
       TESSERACT_AGENT_ACCESS_LOG: /var/log/tesseract/access.log
+      # Vorschaubilder: Dienst dieses Nodes (Compose-Profil „preview“)
+      TESSERACT_AGENT_PREVIEW_URL: http://gotenberg:3000
       # Nur nötig, wenn das Zertifikat des Controllers nicht öffentlich vertraut ist:
       # TESSERACT_AGENT_CONTROLLER_CA: /data/controller-ca.pem
     volumes:
@@ -67,7 +69,7 @@ services:
       - caddy-logs:/var/log/tesseract:ro
       # Übergabe an den Updater (nur Dateien, kein Zugriff auf Docker)
       - agent-update:/update
-    networks: [node]
+    networks: [node, preview]
 
   # Optional: Updates aus dem Controller (#30). Nur dieser Dienst sieht den Docker-Socket –
   # der Agent legt lediglich die gewünschte Version (z. B. 1.38.0) ins gemeinsame Volume.
@@ -129,8 +131,32 @@ services:
         target: /policy.yaml
     networks: [node]
 
+  # Optional: Vorschaubilder der Hosts (Chromium in Gotenberg macht Bildschirmfotos).
+  # Starten mit: docker compose --profile preview up -d
+  # Einschalten im Controller unter Einstellungen › Integrationen › Vorschaubilder.
+  # Eigenes Netz: Der Browser lädt fremde Seiten und soll weder die Admin-API von Caddy noch
+  # den Agent erreichen. Ziele, die nur per Container-Name erreichbar sind, brauchen
+  # dieses Netz zusätzlich (Name: docker network ls).
+  gotenberg:
+    image: gotenberg/gotenberg:${GOTENBERG_VERSION:-9.17.1-chromium}
+    profiles: [preview]
+    restart: unless-stopped
+    command:
+      - gotenberg
+      # interne Dienste haben oft selbstsignierte Zertifikate
+      - --chromium-ignore-certificate-errors=true
+      - --outbound-deny=agent,127.0.0.0/8,169.254.0.0/16
+      - --chromium-idle-shutdown-timeout=5m
+      - --api-timeout=40s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks: [preview]
+
 networks:
   node:
+  preview:
 
 configs:
   # Updater (#30): „$$“ = ein Dollarzeichen im Skript (Compose ersetzt sonst Variablen)

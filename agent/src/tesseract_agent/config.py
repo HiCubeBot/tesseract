@@ -31,6 +31,8 @@ class Settings:
     # Docker-API für Hosts aus Container-Labels (z. B. tcp://docker-socket-proxy:2375 oder
     # unix:///var/run/docker.sock); leer = keine Container melden
     docker_host: str = ""
+    # Vorschau-Dienst (Gotenberg) auf diesem Node, z. B. http://gotenberg:3000; leer = keine Bilder
+    preview_url: str = ""
     # Gemeinsames Volume mit dem Updater-Dienst (Compose-Profil „updater“, #30); fehlt der
     # Ordner oder meldet sich der Updater nicht, gibt es keine Updates aus dem Controller
     update_dir: Path | None = Path("/update")
@@ -54,6 +56,7 @@ class Settings:
             caddy_bin=get("CADDY_BIN"),
             caddy_tls_address=get("CADDY_TLS_ADDRESS"),
             docker_host=get("DOCKER_HOST"),
+            preview_url=get("PREVIEW_URL").rstrip("/"),
             update_dir=Path(p) if (p := get("UPDATE_DIR", "/update")) else None,
         )
 
