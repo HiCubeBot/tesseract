@@ -4,6 +4,19 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.46.0] – 2026-12-28
+
+### Hinzugefügt
+- **Wer fragt an?** Neuer Reiter Statistik › Absender und Abschnitt in der Statistik jedes Hosts:
+  Anfragen nach Art (Browser, Apps, KI, Suchmaschinen, SEO, Linkvorschau, Überwachung, Scanner,
+  Browser aus Rechenzentren …), nach Dienst (z. B. GPTBot, ClaudeBot, Googlebot) und nach Firma bzw.
+  Netzbetreiber, dazu die häufigsten Adressen. Gilt auch für ältere Einträge.
+- **IP-Listen für die Einordnung** (Einstellungen › Integrationen, einzeln einschaltbar, täglich
+  erneuert): veröffentlichte Adressen von Google, Bing, Apple, DuckDuckGo, OpenAI, Perplexity und
+  Common Crawl prüfen, ob ein Bot echt ist; Spamhaus DROP, FireHOL Level 1, Blocklist.de und
+  Tor-Ausgänge kennzeichnen auffällige Adressen; eine Liste der Rechenzentren erkennt Server und
+  VPNs. Gesperrt wird dadurch nichts.
+
 ## [1.45.0] – 2026-12-28
 
 ### Hinzugefügt

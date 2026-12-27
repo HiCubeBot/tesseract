@@ -19,6 +19,7 @@ const READ = [
   'stats-map',
   'stats-ops',
   'stats-bots',
+  'stats-origins',
   'me',
   'profile'
 ];

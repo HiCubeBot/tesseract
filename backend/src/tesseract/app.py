@@ -90,6 +90,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             from tesseract.monitor import watch as monitor_watch
 
             tasks.append(asyncio.create_task(monitor_watch(app)))
+            from tesseract.ipfeeds import watch as ipfeeds_watch
+
+            tasks.append(asyncio.create_task(ipfeeds_watch(app)))
             from tesseract.preview import watch as preview_watch
 
             tasks.append(asyncio.create_task(preview_watch(app)))
@@ -144,6 +147,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.backup_transport = None
     # Loki (zusätzlicher Log-Speicher) – in Tests ein MockTransport
     app.state.loki_transport = None
+    # IP-Listen zur Einordnung der Anfragen – Download in Tests ein MockTransport
+    from tesseract.ipfeeds import Feeds
+
+    app.state.ip_feeds = Feeds()
+    app.state.ip_feeds_transport = None
     # Vorschaubilder (Gotenberg) – in Tests ein MockTransport
     app.state.preview_transport = None
     app.state.restore_lock = asyncio.Lock()

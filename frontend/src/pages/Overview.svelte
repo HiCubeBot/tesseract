@@ -196,7 +196,7 @@
     <Alert
       tone="warn"
       title={t('Überwachung auf {0} gestört', u.node)}
-      text={t('{0} Hosts werden gerade nicht geprüft: {1}. Meist hilft ein Neustart des Agents auf dem Node.', u.count, u.error)}
+      text={t('Nicht geprüfte Hosts: {0}. Grund: {1}. Meist hilft ein Neustart des Agents auf dem Node.', u.count, u.error)}
       actionLabel={t('Nodes')}
       actionHref="#/nodes"
     />

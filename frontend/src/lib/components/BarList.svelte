@@ -29,7 +29,7 @@
       <li>
         <div class="row-top">
           {#if it.href}<a href={it.href} class:mono={it.mono}>{it.label}</a>{:else}<span class:mono={it.mono}>{it.label}</span>{/if}
-          <span class="value">{fmt(it.value)}{#if it.note} <span class="muted">· {it.note}</span>{/if}</span>
+          <span class="value">{fmt(it.value)}{#if it.note}{' '}<span class="muted">· {it.note}</span>{/if}</span>
         </div>
         <div class="track"><div class="bar" style:width="{(it.value / max) * 100}%" style:background={color}></div></div>
       </li>

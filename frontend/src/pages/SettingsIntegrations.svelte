@@ -9,6 +9,7 @@
   import IpListEditor from '../lib/components/IpListEditor.svelte';
   import BansCard from '../lib/components/BansCard.svelte';
   import Toggle from '../lib/components/Toggle.svelte';
+  import IpFeedsCard from '../lib/components/IpFeedsCard.svelte';
   import DockerCard from '../lib/components/DockerCard.svelte';
   import DnsZonesCard from '../lib/components/DnsZonesCard.svelte';
   import { api, WAF_MODES, type GeneralSettings, type IpList, type WafMode } from '../lib/api';
@@ -301,6 +302,8 @@
         <Button type="submit" label={saving ? t('Speichert …') : t('Speichern')} disabled={saving} />
       </div>
     </form>
+
+    <IpFeedsCard />
 
     <form class="card" onsubmit={save} aria-labelledby="preview-title">
       <h2 id="preview-title">{t('Vorschaubilder')}</h2>

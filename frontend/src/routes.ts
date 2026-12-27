@@ -64,6 +64,7 @@ import MePage from "./pages/Me.svelte";
 import ProfilePage from "./pages/Profile.svelte";
 import WafPage from "./pages/Waf.svelte";
 import StatsBotsPage from "./pages/StatsBots.svelte";
+import StatsOriginsPage from "./pages/StatsOrigins.svelte";
 import PersonLocationsPage from "./pages/PersonLocations.svelte";
 import PersonStatsPage from "./pages/PersonStats.svelte";
 
@@ -91,6 +92,7 @@ export const pages: Page[] = [
   { pattern: "stats-map", title: "Statistik · Karte", component: StatsMapPage },
   { pattern: "stats-ops", title: "Statistik · Betrieb", component: StatsOpsPage },
   { pattern: "stats-bots", title: "Statistik · Bot-Schutz", component: StatsBotsPage },
+  { pattern: "stats-origins", title: "Statistik · Absender", component: StatsOriginsPage },
   { pattern: "settings-metrics", title: "Einstellungen · Metriken", component: SettingsMetricsPage },
   { pattern: "settings-maintenance", title: "Einstellungen · Wartungsseiten", component: SettingsMaintenancePage },
   { pattern: "settings-notify", title: "Einstellungen · Benachrichtigungen", component: SettingsNotifyPage },
