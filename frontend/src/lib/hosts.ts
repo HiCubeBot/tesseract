@@ -22,6 +22,11 @@ export async function setEnabled(h: Host, enabled: boolean): Promise<Host | null
   }
 }
 
+/** Adresse des Dienstes im Browser – Entwürfe, abgeschaltete Hosts und Wildcards haben keine */
+export function openUrl(h: Pick<Host, 'domain' | 'enabled' | 'draft'>): string | null {
+  return h.draft || !h.enabled || h.domain.startsWith('*.') ? null : `https://${h.domain}`;
+}
+
 export function emptyHost(nodeId = 0): HostInput {
   return {
     domain: '',

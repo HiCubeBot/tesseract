@@ -11,6 +11,7 @@
   import Alert from '../lib/components/Alert.svelte';
   import Button from '../lib/components/Button.svelte';
   import StatusPill from '../lib/components/StatusPill.svelte';
+  import OpenHost from '../lib/components/OpenHost.svelte';
   import BansCard from '../lib/components/BansCard.svelte';
   import {
     api,
@@ -294,6 +295,7 @@
             <li>
               <i class="dot {m?.status ?? 'unknown'}" title={m ? { up: 'erreichbar', down: t('nicht erreichbar'), unknown: m.error ?? t('noch nicht geprüft'), maint: t('in Wartung') }[m.status] : t('nicht überwacht')}></i>
               <a class="mono name" href={`#/hosts/${h.id}/stats`}>{h.domain}</a>
+              <OpenHost host={h} />
               {#if a}<Sparkline values={a.hourly} width={72} height={20} />{/if}
               <span class="num">{a ? compact(a.total) : '0'}</span>
             </li>

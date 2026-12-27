@@ -189,6 +189,8 @@ export interface Host {
   /** auf der öffentlichen Statusseite zeigen, mit Anzeigename */
   status_public: boolean;
   status_name: string;
+  /** Notizen – nur Anzeige, ohne Version und Übertragung */
+  notes: string[];
   /** robots.txt direkt von Caddy */
   robots: RobotsMode;
   robots_paths: string[];
@@ -498,6 +500,7 @@ export type HostInput = Omit<
   | 'monitor_window'
   | 'monitor_next'
   | 'monitor_tz'
+  | 'notes'
   | 'login_password_set'
   | 'login_password_changed_at'
   | 'login_sessions'
@@ -875,6 +878,7 @@ export const ACTION_LABELS: Record<string, string> = {
   password_reset: t('Passwort zurückgesetzt (CLI)'),
   host_created: t('Host angelegt'),
   host_updated: t('Host geändert'),
+  host_notes_updated: t('Notizen zum Host geändert'),
   host_deleted: t('Host gelöscht'),
   host_restored: t('Host zurückgesetzt'),
   config_applied: t('Config übertragen'),

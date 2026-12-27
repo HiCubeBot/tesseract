@@ -2,7 +2,7 @@ import asyncio
 import ipaddress
 import re
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -476,6 +476,8 @@ class HostOut(BaseModel):
     # Wartungsmodus (#48): Plan ohne Seiteninhalt (der steht unter /hosts/{id}/maintenance)
     maintenance: dict[str, Any] | None = None
     maintenance_active: bool = False
+    # Notizen (nur Anzeige) – ändern über PUT /hosts/{id}/notes
+    notes: list[str] = Field(default_factory=list)
     version: int
     created_at: datetime
     updated_at: datetime
@@ -533,7 +535,7 @@ _COMPUTED = {
 }
 
 
-def _out(db: Session, host: Host) -> HostOut:
+def _out(db: Session, host: Host, notes: bool = True) -> HostOut:
     grants = [
         GrantRef(kind="group", id=g.group.id, name=g.group.name)
         if g.group is not None
@@ -544,6 +546,7 @@ def _out(db: Session, host: Host) -> HostOut:
     grants.sort(key=lambda g: (g.kind != "group", g.name.lower()))
     data = {c: getattr(host, c) for c in HostOut.model_fields if c not in _COMPUTED}
     data["dns_records"] = list(host.dns_records or [])
+    data["notes"] = list(host.notes or []) if notes else []
     data["monitor_windows"] = list(host.monitor_windows or [])
     data["monitor_tz"] = mw.tz_name()
     if data["monitor_windows"]:
@@ -811,7 +814,7 @@ def _apply(request: Request, db: Session, nodes: set[int], settings: Any) -> App
 def list_hosts(db: DB, actor: CurrentActor) -> list[HostOut]:
     visible = visible_host_ids(db, actor)
     return [
-        _out(db, h)
+        _out(db, h, notes=visible is None)
         for h in db.scalars(select(Host).order_by(Host.domain))
         if visible is None or h.id in visible
     ]
@@ -1040,7 +1043,9 @@ def create_host(
 
 @router.get("/{host_id}")
 def get_host(host_id: int, db: DB, actor: CurrentActor) -> HostOut:
-    return _out(db, _visible_host(db, actor, host_id))
+    # Rolle „Eigene Dienste“: ohne Notizen – die sind für die Verwaltung gedacht
+    own = visible_host_ids(db, actor) is not None
+    return _out(db, _visible_host(db, actor, host_id), notes=not own)
 
 
 @router.put("/{host_id}")
@@ -1091,6 +1096,37 @@ def update_host(
     result = _apply(request, db, {old_node, host.node_id}, settings)
     db.commit()
     return HostSaved(host=_out(db, host), apply=result, dns=dns)
+
+
+class NotesIn(BaseModel):
+    notes: list[Annotated[str, Field(max_length=500)]] = Field(max_length=50)
+
+    @field_validator("notes")
+    @classmethod
+    def _notes(cls, v: list[str]) -> list[str]:
+        return [n for n in (" ".join(x.split()) for x in v) if n]
+
+
+@router.put("/{host_id}/notes")
+def put_notes(host_id: int, body: NotesIn, db: DB, actor: CurrentActor) -> NotesIn:
+    """Notizen zum Host. Nur Anzeige: keine neue Version, nichts wird an Caddy übertragen."""
+    host = _get_host(db, host_id)
+    before = list(host.notes or [])
+    if body.notes != before:
+        host.notes = body.notes
+        audit.record(
+            db,
+            actor=actor.name,
+            action="host_notes_updated",
+            target=host.domain,
+            details={
+                "added": [n for n in body.notes if n not in before],
+                "removed": [n for n in before if n not in body.notes],
+            },
+            ip=actor.ip,
+        )
+        db.commit()
+    return body
 
 
 @router.delete("/{host_id}")
