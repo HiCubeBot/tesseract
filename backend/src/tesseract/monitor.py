@@ -6,6 +6,9 @@
   erreichbar („Node getrennt“).
 - Als Ausfall zählt erst der zweite Fehlschlag in Folge (kein Alarm bei einem Aussetzer).
   Beginn und Ende eines Ausfalls landen im Audit-Log (→ Benachrichtigungen) und als Vorfall.
+- Lässt sich ein Host mehrmals nicht prüfen (Agent antwortet nicht), wird der Stand
+  „unknown“ – ein alter Stand wie „Node getrennt“ bleibt nicht stehen, ein offener Ausfall
+  endet still.
 - Je Tag: Anzahl Prüfungen, davon erreichbar, Ausfallzeit – für Statistik › Betrieb und die
   öffentliche Statusseite.
 - Wartung (#48, ganzer Host): keine Prüfung, Stand „maint“, zählt nicht als Ausfall und meldet
@@ -38,7 +41,10 @@ log = logging.getLogger("tesseract.monitor")
 INTERVAL = 60.0
 # so viele Fehlschläge in Folge, bis ein Ausfall zählt
 CONFIRM = 2
+# so viele Runden in Folge ohne Ergebnis, bis der letzte Stand als veraltet gilt
+UNKNOWN_AFTER = 3
 PARALLEL = 16
+NODE_DOWN = "Node getrennt"
 
 
 @dataclass
@@ -121,7 +127,7 @@ async def check_all(app, now: datetime | None = None) -> list[Result]:
     async def probe(domain: str, node_id: int, host: str, port: int) -> Result:
         _node, up, _err = node_info[node_id]
         if not up:
-            return Result("host", domain, False, error="Node getrennt")
+            return Result("host", domain, False, error=NODE_DOWN)
         async with sem:
             if node_id in local:
                 ok, ms, err = await asyncio.to_thread(tcp_check, host, port)
@@ -161,10 +167,26 @@ def record(
     fails = fails if fails is not None else {}
     changes = []
     for r in results:
-        if r.ok is None and not r.maint:
-            continue
         key = (r.kind, r.ref)
+        # Runden ohne Ergebnis getrennt von den Fehlschlägen zählen
+        none_key = (r.kind + ":none", r.ref)
         st = db.get(MonitorState, key)
+        if r.ok is None and not r.maint:
+            fails[none_key] = fails.get(none_key, 0) + 1
+            # „Node getrennt“ stimmt sofort nicht mehr: Geprüft wird nur bei verbundenem Node
+            stale = st is not None and st.status == "down" and st.error == NODE_DOWN
+            if fails[none_key] >= UNKNOWN_AFTER or stale:
+                if st is None:
+                    st = MonitorState(kind=r.kind, ref=r.ref, status="unknown", since=now)
+                    db.add(st)
+                if st.status == "down":
+                    _close_incident(db, r.kind, r.ref, now)
+                if st.status != "unknown":
+                    st.status, st.since = "unknown", now
+                fails[key] = 0
+                st.checked_at, st.ms, st.error = now, None, r.error
+            continue
+        fails[none_key] = 0
         if st is None:
             st = MonitorState(kind=r.kind, ref=r.ref, status="unknown", since=now)
             db.add(st)

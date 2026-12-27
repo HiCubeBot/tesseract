@@ -4,6 +4,22 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.43.1] – 2026-12-28
+
+### Behoben
+- **„Node getrennt“, obwohl der Node online ist:** Bekam der Agent beim Neustart des Controllers
+  eine Antwort ohne JSON, endete seine Config-Schleife still. Er meldete weiter seinen Status
+  (online), holte aber keine Config und keine Prüfungen mehr ab. Die Schleifen fangen jetzt jeden
+  Fehler ab und versuchen es erneut.
+- **Uptime-Monitor:** Liefert ein verbundener Node keine Prüfergebnisse, bleibt der alte Stand
+  „nicht erreichbar – Node getrennt“ nicht mehr stehen. Die Übersicht zeigt stattdessen einen
+  Hinweis je Node („Überwachung auf … gestört“).
+- Host › Verlauf: Hosts ohne gespeicherte Version zeigen einen Hinweis statt einer leeren Karte.
+- Knopf „Wartung“ ohne Auslassungspunkte; abgeschnittene Zustände unter Statistik › Betrieb
+  stehen vollständig im Tooltip.
+
+**Hinweis:** Den Agent auf betroffenen Nodes einmal aktualisieren oder neu starten.
+
 ## [1.43.0] – 2026-12-10
 
 ### Hinzugefügt

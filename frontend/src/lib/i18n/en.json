@@ -2114,7 +2114,6 @@
  "Wartung läuft": "Maintenance in progress",
  "Wartung planen": "Schedule maintenance",
  "Wartung starten": "Start maintenance",
- "Wartung …": "Maintenance …",
  "Wartung": "Maintenance",
  "Wartungsarbeiten an einzelnen Diensten": "Maintenance on some services",
  "Wartungsarbeiten": "Maintenance",
@@ -2299,5 +2298,10 @@
  "Wochentag × Uhrzeit (Ortszeit)": "Weekday × time of day (local time)",
  "Meine Statistik": "My statistics",
  "Deine Zugriffe mit deinen Geräten und deine Host-Anmeldungen.": "Your access with your devices and your host logins.",
- "Nutzer · Statistik": "Users · Statistics"
+ "Nutzer · Statistik": "Users · Statistics",
+ "Überwachung auf {0} gestört": "Monitoring on {0} disrupted",
+ "{0} Hosts werden gerade nicht geprüft: {1}. Meist hilft ein Neustart des Agents auf dem Node.": "{0} hosts are currently not being checked: {1}. Restarting the agent on the node usually helps.",
+ "in Wartung": "in maintenance",
+ "Noch kein Verlauf": "No history yet",
+ "Für diesen Host ist keine Version gespeichert. Mit der nächsten gespeicherten Änderung beginnt der Verlauf.": "No version is stored for this host. The history starts with the next saved change."
 }

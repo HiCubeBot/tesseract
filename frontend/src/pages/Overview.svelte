@@ -38,7 +38,8 @@
   interface MonitorHost {
     id: number;
     domain: string;
-    status: 'up' | 'down' | 'unknown';
+    node: string;
+    status: 'up' | 'down' | 'unknown' | 'maint';
     since: string | null;
     error: string | null;
     pct: number | null;
@@ -104,6 +105,12 @@
   const outOfSync = $derived(joinedNodes.filter((n) => !n.in_sync || n.drift || n.state === 'offline'));
   const joinRequests = $derived(nodes.filter((n) => n.join_state === 'pending'));
   const down = $derived(monitor.filter((m) => m.status === 'down'));
+  // Hosts, die sich gerade nicht prüfen lassen (Agent antwortet nicht) – je Node eine Meldung
+  const unchecked = $derived.by(() => {
+    const by = new Map<string, MonitorHost[]>();
+    for (const m of monitor) if (m.status === 'unknown' && m.error) by.set(m.node, [...(by.get(m.node) ?? []), m]);
+    return [...by].map(([node, list]) => ({ node, count: list.length, error: list[0].error }));
+  });
   const pending = $derived(
     invites.flatMap((i) =>
       i.enrollments.filter((e) => e.status === 'pending').map((e) => ({ ...e, person: i.person_name, personId: i.person_id }))
@@ -144,7 +151,7 @@
       .slice(0, 8)
   );
 
-  const allGood = $derived(!error && !down.length && !outOfSync.length && !expiring.some((c) => c.days_left < 7));
+  const allGood = $derived(!error && !down.length && !unchecked.length && !outOfSync.length && !expiring.some((c) => c.days_left < 7));
 
   const tone = (action: string) =>
     action.endsWith('failed') || action === 'host_down' ? 'bad' : action.startsWith('host_') ? 'mtls' : 'neutral';
@@ -181,6 +188,16 @@
       text={t('Seit {0}{1}.', formatAgo(m.since), m.error ? ` – ${m.error}` : '')}
       actionLabel={t('Host öffnen')}
       actionHref={`#/hosts/${m.id}`}
+    />
+  {/each}
+
+  {#each unchecked as u (u.node)}
+    <Alert
+      tone="warn"
+      title={t('Überwachung auf {0} gestört', u.node)}
+      text={t('{0} Hosts werden gerade nicht geprüft: {1}. Meist hilft ein Neustart des Agents auf dem Node.', u.count, u.error)}
+      actionLabel={t('Nodes')}
+      actionHref="#/nodes"
     />
   {/each}
 
@@ -275,7 +292,7 @@
             {@const m = monState.get(h.domain)}
             {@const a = activity[h.domain]}
             <li>
-              <i class="dot {m?.status ?? 'unknown'}" title={m ? { up: 'erreichbar', down: t('nicht erreichbar'), unknown: t('noch nicht geprüft') }[m.status] : t('nicht überwacht')}></i>
+              <i class="dot {m?.status ?? 'unknown'}" title={m ? { up: 'erreichbar', down: t('nicht erreichbar'), unknown: m.error ?? t('noch nicht geprüft'), maint: t('in Wartung') }[m.status] : t('nicht überwacht')}></i>
               <a class="mono name" href={`#/hosts/${h.id}/stats`}>{h.domain}</a>
               {#if a}<Sparkline values={a.hourly} width={72} height={20} />{/if}
               <span class="num">{a ? compact(a.total) : '0'}</span>

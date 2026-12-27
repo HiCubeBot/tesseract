@@ -41,6 +41,32 @@ def test_record_confirms_outage(auth_client: TestClient) -> None:
         db.commit()
 
 
+def test_unchecked_host_does_not_stay_down(auth_client: TestClient) -> None:
+    """Node wieder da, aber der Agent liefert keine Ergebnisse: „Node getrennt“ endet sofort."""
+    R = monitor.Result
+    d = "a.example.org"
+    fails: dict = {}
+    with auth_client.app.state.db.sessionmaker() as db:
+        for _ in range(2):
+            monitor.record(db, [R("host", d, False, error=monitor.NODE_DOWN)], fails=fails)
+        assert db.get(MonitorState, ("host", d)).status == "down"
+        none = R("host", d, None, error="Agent antwortet nicht")
+        assert monitor.record(db, [none], fails=fails) == []
+        st = db.get(MonitorState, ("host", d))
+        assert st.status == "unknown" and st.error == "Agent antwortet nicht"
+        assert db.scalar(select(Incident)).ended_at is not None
+        # echter Ausfall danach: wird nach zwei Fehlschlägen wieder gemeldet
+        bad = R("host", d, False, error="refused")
+        assert monitor.record(db, [bad], fails=fails) == []
+        assert monitor.record(db, [bad], fails=fails) == [("host", d, "down")]
+        # Ziel war kaputt: einzelne Runden ohne Ergebnis ändern noch nichts
+        monitor.record(db, [none], fails=fails)
+        monitor.record(db, [none], fails=fails)
+        assert db.get(MonitorState, ("host", d)).status == "down"
+        monitor.record(db, [none], fails=fails)
+        assert db.get(MonitorState, ("host", d)).status == "unknown"
+
+
 def test_check_all_local_node(auth_client: TestClient) -> None:
     srv = socket.socket()
     srv.bind(("127.0.0.1", 0))

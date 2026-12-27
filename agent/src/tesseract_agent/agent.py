@@ -720,7 +720,10 @@ class Agent:
     # --- Schleifen ---
 
     def _loop(self, name: str, fn, pause: float, wake: threading.Event | None = None) -> None:
-        """Ruft `fn` immer wieder auf; bei Fehlern mit wachsender Pause (bis 60 s)."""
+        """Ruft `fn` immer wieder auf; bei Fehlern mit wachsender Pause (bis 60 s).
+
+        Fängt jeden Fehler ab: Endet eine Schleife still, laufen die anderen weiter – der Node
+        gilt dann als online, holt aber z. B. keine Config und keine Aufgaben mehr ab."""
         backoff = 2.0
         while not self.stop.is_set():
             try:
@@ -734,6 +737,10 @@ class Agent:
                     self.stop.wait(pause)
             except (AgentError, httpx.HTTPError, OSError) as e:
                 log.warning("%s: %s – neuer Versuch in %.0f s", name, e, backoff)
+                self.stop.wait(backoff)
+                backoff = min(backoff * 2, 60.0)
+            except Exception:  # noqa: BLE001 – z. B. HTML statt JSON beim Neustart des Controllers
+                log.exception("%s: unerwarteter Fehler – neuer Versuch in %.0f s", name, backoff)
                 self.stop.wait(backoff)
                 backoff = min(backoff * 2, 60.0)
 

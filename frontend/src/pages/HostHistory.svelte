@@ -4,6 +4,7 @@
   import Button from '../lib/components/Button.svelte';
   import Alert from '../lib/components/Alert.svelte';
   import StatusPill from '../lib/components/StatusPill.svelte';
+  import EmptyState from '../lib/components/EmptyState.svelte';
   import HostHeader from '../lib/components/HostHeader.svelte';
   import {
     api,
@@ -24,6 +25,7 @@
   let versions = $state<Version[]>([]);
   let selected = $state<number | null>(null);
   let detail = $state<VersionDetail | null>(null);
+  let loaded = $state(false);
   let error = $state('');
   let restoring = $state(false);
 
@@ -39,6 +41,8 @@
       }
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
+    } finally {
+      loaded = true;
     }
   }
   load();
@@ -80,6 +84,7 @@
 
   {#if error}<Alert tone="bad" title={t('Fehler')} text={error} />{/if}
 
+  {#if versions.length}
   <div class="layout">
     <section class="card list" aria-label={t('Versionen')}>
       <ol>
@@ -155,6 +160,13 @@
       </section>
     {/if}
   </div>
+  {:else if loaded && !error}
+    <EmptyState
+      icon="logs"
+      title={t('Noch kein Verlauf')}
+      text={t('Für diesen Host ist keine Version gespeichert. Mit der nächsten gespeicherten Änderung beginnt der Verlauf.')}
+    />
+  {/if}
 </AppShell>
 
 <style>
