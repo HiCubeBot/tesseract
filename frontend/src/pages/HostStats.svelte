@@ -5,6 +5,7 @@
   import Alert from '../lib/components/Alert.svelte';
   import HostHeader from '../lib/components/HostHeader.svelte';
   import RangeBar from '../lib/components/RangeBar.svelte';
+  import OriginsPanel from '../lib/components/OriginsPanel.svelte';
   import KpiCard from '../lib/components/KpiCard.svelte';
   import LineChart from '../lib/components/LineChart.svelte';
   import ColumnChart from '../lib/components/ColumnChart.svelte';
@@ -303,6 +304,8 @@
         {/if}
       </div>
     </section>
+
+    <OriginsPanel {view} domain={d.host} />
   {:else if !error}
     <p class="muted">{t('Lädt …')}</p>
   {/if}

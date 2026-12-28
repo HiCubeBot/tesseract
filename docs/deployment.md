@@ -154,6 +154,18 @@ docker compose --profile anubis up -d
   bestanden wurden, wer nie bestanden hat, dazu Verlauf, Hosts, Länder, Clients und Adressen;
   im Log steht der Grund „Bot-Schutz“.
 
+## IP-Listen für die Einordnung (optional)
+
+Unter Einstellungen › Integrationen lassen sich Listen einschalten, mit denen Statistik › Absender
+Bots prüft und auffällige Adressen kennzeichnet. Standard ist aus: Ohne Auswahl geht keine Anfrage
+nach außen. Der Controller lädt die Listen täglich nach `<data_dir>/ipfeeds/` und vergleicht nur
+lokal – die Adressen der Besucher verlassen den Server nicht.
+
+Blockiert ein DNS-Filter die Anbieter, dort freigeben: `developers.google.com`, `www.bing.com`,
+`search.developer.apple.com`, `duckduckgo.com`, `openai.com`, `www.perplexity.ai`,
+`index.commoncrawl.org`, `www.spamhaus.org`, `raw.githubusercontent.com`, `lists.blocklist.de`,
+`check.torproject.org`.
+
 ## Vorschaubilder der Hosts (optional)
 
 [Gotenberg](https://gotenberg.dev) öffnet das Ziel eines Hosts in einem Chromium und liefert ein

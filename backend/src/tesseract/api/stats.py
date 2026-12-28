@@ -229,6 +229,27 @@ def host(request: Request, db: DB, actor: CurrentActor, domain: str, w: Win) -> 
     return {**data, "source": store.kind}
 
 
+@router.get("/origins")
+def origins(
+    request: Request,
+    db: DB,
+    actor: CurrentActor,
+    w: Win,
+    domain: Annotated[str, Query(max_length=255)] = "",
+    node: str = "",
+) -> dict[str, Any]:
+    """Wer fragt an? Arten (KI, Suche, Scanner …), Dienste, Firmen und auffällige Adressen."""
+    from tesseract import origins as origins_mod
+
+    domain = domain.lower()
+    allowed = _own_domains(db, actor)
+    if allowed is not None and domain not in allowed:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Host nicht gefunden")
+    store = _any_store(request, db)
+    data = _run(origins_mod.origins, store, w, request.app.state.ip_feeds, domain, node)
+    return {**data, "source": store.kind}
+
+
 @router.get("/activity")
 def activity(request: Request, db: DB, actor: CurrentActor) -> dict[str, Any]:
     """Anfragen der letzten 24 Stunden je Host, stündlich – für die Hostliste."""

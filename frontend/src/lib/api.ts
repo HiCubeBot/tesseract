@@ -879,6 +879,7 @@ export const ACTION_LABELS: Record<string, string> = {
   password_changed: t('Passwort geändert'),
   password_reset: t('Passwort zurückgesetzt (CLI)'),
   host_created: t('Host angelegt'),
+  ip_feeds_updated: t('IP-Listen für die Einordnung geändert'),
   host_updated: t('Host geändert'),
   host_notes_updated: t('Notizen zum Host geändert'),
   host_deleted: t('Host gelöscht'),

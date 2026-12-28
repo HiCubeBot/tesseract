@@ -19,6 +19,7 @@ from tesseract.api import (
     hostauth,
     hosts,
     invites,
+    ipfeeds,
     iplists,
     ldap,
     locations,
@@ -58,6 +59,7 @@ api_router.include_router(hostauth.public)
 api_router.include_router(accounts.admin)
 api_router.include_router(accounts.public)
 api_router.include_router(iplists.router)
+api_router.include_router(ipfeeds.router)
 api_router.include_router(bans.router)
 api_router.include_router(certificates.router)
 api_router.include_router(customcerts.router)
