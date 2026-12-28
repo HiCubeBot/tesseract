@@ -4,6 +4,15 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.44.0] – 2026-12-28
+
+### Hinzugefügt
+- **Hosts direkt öffnen:** Ein Symbol neben der Domain öffnet den Dienst in einem neuen Tab – in der
+  Hostliste, in der Übersicht unter „Dienste“ und im Kopf der Host-Seiten.
+- **Notizen zu Hosts:** Kurze Stichpunkte unter Host › Allgemein, sofort gespeichert, ohne neue
+  Version und ohne Übertragung an Caddy. Die Hostliste zeigt sie als Symbol mit Tooltip, die Suche
+  findet sie.
+
 ## [1.43.1] – 2026-12-28
 
 ### Behoben

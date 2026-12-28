@@ -174,6 +174,8 @@ Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`).
 | Zahlen in der Seitenleiste | Anzahl Proxy-Hosts, Nutzer, Geräte und Nodes neben den Menüpunkten | 1.14 |
 | Übersicht | Kennzahlen mit Verlauf (Anfragen, Abgelehnt, Hosts, Nodes, Geräte, Zertifikate), Verkehr der letzten 24 h, Dienste mit Zustand, Hinweise bei Ausfällen, Abweichungen und Anfragen; Nodes, ablaufende Zertifikate, Sperren, Ereignisse | 1 / 1.18 |
 | Mehrsprachig (Deutsch, Englisch) | Sprache nach Browser, einstellbar unter Profil und auf der Anmeldeseite; Zahlen, Daten und Länder in der gewählten Sprache; API-Fehler übersetzt; öffentliche Seiten nach Browser-Sprache, Kein-Zugang-Seite nach `Accept-Language`; Benachrichtigungen in einstellbarer Sprache. Weitere Sprachen per Übersetzungsdatei ([frontend.md](frontend.md#mehrsprachigkeit-i18n)) | 1.25 |
+| Hosts direkt öffnen | Symbol neben der Domain in Hostliste, Übersicht und Host-Kopf öffnet den Dienst in einem neuen Tab | 1.44 |
+| Notizen zu Hosts | Kurze Stichpunkte je Host (Host › Allgemein), nur Anzeige: keine Version, keine Übertragung, Änderungen im Audit-Log; in der Hostliste als Symbol mit Tooltip und durchsuchbar | 1.44 |
 | Heller und dunkler Modus | Folgt der Systemeinstellung; einstellbar unter Profil (Wie System, Hell, Dunkel), pro Browser gemerkt | 1.5 / 1.26 |
 | Favicon | Logo als SVG-Icon für Tab und Lesezeichen | 1.5 |
 | Mobile Ansicht | Ganzes Control Panel auf Handy und Tablet: Menüknopf statt Seitenleiste, Tabellen als Karten, Reiter zum Wischen, Diagramme und Karte per Antippen, Touch-Flächen ab 44 px ([#37](https://github.com/HiCubeBot/tesseract/issues/37)) | 1.31 |

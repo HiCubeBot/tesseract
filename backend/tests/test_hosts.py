@@ -228,3 +228,18 @@ def test_dns_check_uses_ips_of_chosen_node(auth_client: TestClient, monkeypatch)
     auth_client.put(f"/api/nodes/{remote_id}", json={"name": "pi-eltern", "location": "Eltern"})
     node = next(n for n in auth_client.get("/api/nodes").json() if n["id"] == remote_id)
     assert node["public_ips"] == ["198.51.100.9"] and node["location"] == "Eltern"
+
+
+def test_notes_without_new_version(auth_client: TestClient) -> None:
+    h = auth_client.post("/api/hosts", json=HOST).json()["host"]
+    assert h["notes"] == []
+    url = f"/api/hosts/{h['id']}"
+    r = auth_client.put(f"{url}/notes", json={"notes": ["  Login  im Tresor ", "", "VLAN 20"]})
+    assert r.json()["notes"] == ["Login im Tresor", "VLAN 20"]
+    got = auth_client.get(url).json()
+    assert got["notes"] == ["Login im Tresor", "VLAN 20"] and got["version"] == h["version"]
+    # Speichern des Hosts lässt die Notizen stehen
+    auth_client.put(url, json={**HOST, "compression": True})
+    assert auth_client.get(url).json()["notes"] == ["Login im Tresor", "VLAN 20"]
+    assert auth_client.put(f"{url}/notes", json={"notes": ["x" * 501]}).status_code == 422
+    assert auth_client.get("/api/audit").json()[1]["action"] == "host_notes_updated"

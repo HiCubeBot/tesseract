@@ -9,6 +9,7 @@
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte';
   import HostForm from '../lib/components/HostForm.svelte';
   import AccessForm from '../lib/components/AccessForm.svelte';
+  import HostNotes from '../lib/components/HostNotes.svelte';
   import CheckList from '../lib/components/CheckList.svelte';
   import {
     api,
@@ -184,6 +185,7 @@
             <h2 id="checks-title">{t('Prüfungen')}</h2>
             <CheckList {checks} busy={checking} />
           </section>
+          <HostNotes {host} onChange={(notes) => host && (host = { ...host, notes })} />
           <section class="card" aria-labelledby="meta-title">
             <h2 id="meta-title">{t('Details')}</h2>
             <dl class="meta">

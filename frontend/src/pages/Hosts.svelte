@@ -9,6 +9,7 @@
   import Alert from '../lib/components/Alert.svelte';
   import EmptyState from '../lib/components/EmptyState.svelte';
   import Icon from '../lib/components/Icon.svelte';
+  import OpenHost from '../lib/components/OpenHost.svelte';
   import Switch from '../lib/components/Switch.svelte';
   import Sparkline from '../lib/components/Sparkline.svelte';
   import Button from '../lib/components/Button.svelte';
@@ -94,7 +95,7 @@
       if (filter === 4 && !h.draft) return false;
       if (nodeFilter && h.node.id !== nodeFilter) return false;
       const q = query.trim().toLowerCase();
-      return !q || h.domain.includes(q) || upstreamLabel(h).includes(q);
+      return !q || h.domain.includes(q) || upstreamLabel(h).includes(q) || h.notes.some((n) => n.toLowerCase().includes(q));
     })
   );
 </script>
@@ -124,7 +125,7 @@
     <label class="search">
       <Icon name="search" size={16} strokeWidth={2} />
       <span class="visually-hidden">{t('Hosts durchsuchen')}</span>
-      <input type="search" placeholder={t('Domain oder Ziel suchen')} bind:value={query} />
+      <input type="search" placeholder={t('Domain, Ziel oder Notiz suchen')} bind:value={query} />
     </label>
     {#if nodes.length > 1}
       <label class="field inline">
@@ -195,6 +196,8 @@
                 {/if}
                 <td>
                   <a class="mono domain" href={hostHref(session.role, h.id)}>{h.domain}</a>
+                  <OpenHost host={h} />
+                  {#if h.notes.length}<span class="note" role="img" title={h.notes.join('\n')} aria-label={t('Notizen: {0}', h.notes.join('; '))}><Icon name="note" size={14} /></span>{/if}
                   {#if h.source === 'docker'}<span class="src" title={t('aus den Docker-Labels von {0}', h.source_ref?.split(':').slice(1).join(':'))}>{t('Docker')}</span>{/if}
                 </td>
                 <td class="mono muted small">{upstreamLabel(h)}</td>
@@ -318,6 +321,11 @@
     color: var(--text);
     font-weight: 500;
     text-decoration: none;
+  }
+  .note {
+    display: inline-flex;
+    vertical-align: middle;
+    color: var(--text-muted);
   }
   .src {
     margin-left: 8px;

@@ -472,7 +472,6 @@
  "Domain & Ziel": "Domain & target",
  "Domain der Oberfläche": "Domain of the interface",
  "Domain hinzufügen": "Add domain",
- "Domain oder Ziel suchen": "Search domain or target",
  "Domain und Ziel": "Domain and target",
  "Domain und Ziel eingeben – die Prüfungen laufen automatisch.": "Enter domain and target – the checks run automatically.",
  "Doppelt geschützt.": "Doubly protected.",
@@ -2303,5 +2302,15 @@
  "{0} Hosts werden gerade nicht geprüft: {1}. Meist hilft ein Neustart des Agents auf dem Node.": "{0} hosts are currently not being checked: {1}. Restarting the agent on the node usually helps.",
  "in Wartung": "in maintenance",
  "Noch kein Verlauf": "No history yet",
- "Für diesen Host ist keine Version gespeichert. Mit der nächsten gespeicherten Änderung beginnt der Verlauf.": "No version is stored for this host. The history starts with the next saved change."
+ "Für diesen Host ist keine Version gespeichert. Mit der nächsten gespeicherten Änderung beginnt der Verlauf.": "No version is stored for this host. The history starts with the next saved change.",
+ "Notizen zum Host geändert": "Host notes changed",
+ "{0} in neuem Tab öffnen": "Open {0} in a new tab",
+ "Notizen": "Notes",
+ "Besonderheiten als kurze Stichpunkte, z. B. wo die Zugangsdaten liegen. Nur Anzeige, wird nicht übertragen.": "Peculiarities as short bullet points, e.g. where the credentials are kept. For display only, not deployed.",
+ "Notiz löschen": "Delete note",
+ "Notiz „{0}“ löschen": "Delete note “{0}”",
+ "Notiz hinzufügen, Enter speichert": "Add a note, Enter saves",
+ "Neue Notiz": "New note",
+ "Notizen: {0}": "Notes: {0}",
+ "Domain, Ziel oder Notiz suchen": "Search domain, target or note"
 }

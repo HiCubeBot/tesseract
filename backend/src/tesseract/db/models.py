@@ -265,6 +265,8 @@ class Host(Base):
     # ob er gerade gilt – nur der Zeitplan und Starten/Beenden ändern maintenance_active
     maintenance: Mapped[dict | None] = mapped_column(JSON)
     maintenance_active: Mapped[bool] = mapped_column(default=False, server_default="0")
+    # Notizen (kurze Stichpunkte) – nur Anzeige: keine Version, keine Übertragung an Caddy
+    notes: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     # Entwürfe werden gespeichert, aber nicht an Caddy übertragen
     draft: Mapped[bool] = mapped_column(default=False)
     enabled: Mapped[bool] = mapped_column(default=True)

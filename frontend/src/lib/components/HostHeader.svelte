@@ -4,6 +4,7 @@
   // Kopf der Host-Seiten: Domain, Status, Aktiv-Schalter und Tabs
   // (Allgemein · Zugriff · Sicherheit · Statistik · Verlauf)
   import StatusPill from './StatusPill.svelte';
+  import OpenHost from './OpenHost.svelte';
   import Switch from './Switch.svelte';
   import Button from './Button.svelte';
   import MaintenanceDialog from './MaintenanceDialog.svelte';
@@ -82,6 +83,7 @@
   <a href="#/hosts" class="crumb" onclick={leave}>{t('← Proxy-Hosts')}</a>
   <div class="title-row">
     <h1 class="mono">{host?.domain ?? '…'}</h1>
+    {#if host}<OpenHost {host} />{/if}
     {#if st}<StatusPill tone={st.tone} label={st.label} />{/if}
     {#if maint}<StatusPill tone={maint.tone} label={maint.label} />{/if}
     <span class="spacer"></span>
