@@ -184,7 +184,9 @@ Bild, zu sehen unter Host › Allgemein. Es wird täglich und auf Knopfdruck ern
   das Bild deren Hinweis.
 - Gotenberg läuft in einem eigenen Netz ohne Zugang zur Admin-API von Caddy. Ziele, die nur per
   Container-Name erreichbar sind, brauchen das Netz `preview` zusätzlich.
-- Schlägt eine Aufnahme fehl, bleibt das letzte Bild stehen, der Grund steht darunter.
+- Dienste, die sofort ein Anmeldefenster des Browsers öffnen (Basic Auth), lassen sich nicht
+  aufnehmen (`ERR_INVALID_AUTH_CREDENTIALS`).
+- Schlägt eine Aufnahme fehl (auch bei Serverfehlern 5xx), bleibt das letzte Bild stehen, der Grund steht darunter.
 - Die Bilder sind nicht Teil der Sicherung.
 
 ## GeoIP (optional)
