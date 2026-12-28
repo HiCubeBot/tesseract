@@ -17,14 +17,14 @@ from tesseract.db.models import Node
 MIN_AGENT = (1, 1, 0)
 
 
-def supports_tasks(node: Node) -> bool:
+def supports_tasks(node: Node, minimum: tuple[int, int, int] = MIN_AGENT) -> bool:
     if not node.is_agent or not node.agent_version:
         return False
     try:
         version = tuple(int(x) for x in node.agent_version.split(".")[:3])
     except ValueError:
         return False
-    return version >= MIN_AGENT
+    return version >= minimum
 
 
 class TaskBroker:

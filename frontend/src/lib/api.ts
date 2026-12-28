@@ -704,6 +704,8 @@ export interface GeneralSettings {
   authelia_headers: string[];
   /** Bot-Schutz: Anubis vom Node aus (leer = aus), erwünschte Bots, interne Netze ohne Prüfung */
   anubis_url: string;
+  /** Dienst für Vorschaubilder, leer = aus */
+  preview_url: string;
   bot_allow_agents: string[];
   bot_skip_internal: boolean;
   cloudflare_token_set: boolean;

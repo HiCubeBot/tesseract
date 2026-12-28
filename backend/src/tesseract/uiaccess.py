@@ -45,6 +45,7 @@ _READ_GET = [
     r"/api/hosts",
     r"/api/hosts/\d+",
     r"/api/hosts/\d+/versions(/\d+)?",
+    r"/api/hosts/\d+/preview(/image)?",
     r"/api/nodes",
     r"/api/stats/[a-z-]+",
     r"/api/logs(/\d+)?",
@@ -57,6 +58,7 @@ _OWN_GET = [
     r"/api/hosts",
     r"/api/hosts/\d+",
     r"/api/hosts/\d+/versions(/\d+)?",
+    r"/api/hosts/\d+/preview(/image)?",
     r"/api/stats/(host|activity|me)",
     r"/api/me/devices",
 ]

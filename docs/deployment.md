@@ -83,6 +83,7 @@ Vorrang.
 | `anubis` | Bot-Schutz (Proof-of-Work gegen KI-Crawler und Scraper), siehe unten |
 | `victorialogs` | Log-Speicher für lange Aufbewahrung (weniger RAM als Loki) – in der Vorlage schon angebunden |
 | `loki` | Log-Speicher für Grafana (statt `victorialogs`) |
+| `preview` | Vorschaubilder der Hosts (Chromium in Gotenberg), siehe unten |
 | `docker` | Socket-Proxy (nur lesen) für Hosts aus Docker-Labels |
 
 Leer lassen = nur Tesseract und Caddy. Einmalig zusätzlich geht auch
@@ -152,6 +153,27 @@ docker compose --profile anubis up -d
 - Statistik › Bot-Schutz zeigt, wie viele Anfragen zur Prüfung geschickt, abgewiesen und
   bestanden wurden, wer nie bestanden hat, dazu Verlauf, Hosts, Länder, Clients und Adressen;
   im Log steht der Grund „Bot-Schutz“.
+
+## Vorschaubilder der Hosts (optional)
+
+[Gotenberg](https://gotenberg.dev) öffnet das Ziel eines Hosts in einem Chromium und liefert ein
+Bild, zu sehen unter Host › Allgemein. Es wird täglich und auf Knopfdruck erneuert.
+
+1. Profil `preview` starten (in der `.env` an `COMPOSE_PROFILES` anhängen oder
+   `docker compose --profile preview up -d`).
+2. Unter Einstellungen › Integrationen › Vorschaubilder `http://gotenberg:3000` eintragen.
+3. Auf weiteren Nodes dasselbe Profil starten. Dort macht der Agent (ab 1.45.0) die Bilder mit dem
+   Gotenberg auf seinem Node (`TESSERACT_AGENT_PREVIEW_URL`, in der Vorlage schon gesetzt).
+   Ältere Installationen brauchen dafür die neue `compose.yaml`.
+
+- Aufgenommen wird direkt am Ziel, ohne Caddy und ohne Anmeldung. Zu sehen ist, was der Dienst
+  ohne Anmeldung zeigt – oft seine Anmeldeseite.
+- Manche Dienste lehnen Aufrufe über die IP ab (z. B. „Trusted Domains“ bei Nextcloud); dann zeigt
+  das Bild deren Hinweis.
+- Gotenberg läuft in einem eigenen Netz ohne Zugang zur Admin-API von Caddy. Ziele, die nur per
+  Container-Name erreichbar sind, brauchen das Netz `preview` zusätzlich.
+- Schlägt eine Aufnahme fehl, bleibt das letzte Bild stehen, der Grund steht darunter.
+- Die Bilder sind nicht Teil der Sicherung.
 
 ## GeoIP (optional)
 

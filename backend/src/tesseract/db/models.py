@@ -7,6 +7,7 @@ from sqlalchemy import (
     JSON,
     DateTime,
     ForeignKey,
+    LargeBinary,
     String,
     Text,
     TypeDecorator,
@@ -893,6 +894,22 @@ class MonitorState(Base):
     checked_at: Mapped[datetime | None]
     ms: Mapped[float | None]
     error: Mapped[str | None] = mapped_column(String(255))
+
+
+class HostPreview(Base):
+    """Vorschaubild eines Hosts (JPEG). Bei einem Fehler bleibt das letzte Bild stehen."""
+
+    __tablename__ = "host_previews"
+
+    host_id: Mapped[int] = mapped_column(
+        ForeignKey("hosts.id", ondelete="CASCADE"), primary_key=True
+    )
+    # aufgenommene Adresse – ändert sich das Ziel, gibt es ein neues Bild
+    url: Mapped[str] = mapped_column(String(500))
+    image: Mapped[bytes | None] = mapped_column(LargeBinary)
+    taken_at: Mapped[datetime | None]
+    tried_at: Mapped[datetime] = mapped_column(default=utcnow)
+    error: Mapped[str | None] = mapped_column(String(300))
 
 
 class UptimeDaily(Base):

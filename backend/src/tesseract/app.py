@@ -90,6 +90,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             from tesseract.monitor import watch as monitor_watch
 
             tasks.append(asyncio.create_task(monitor_watch(app)))
+            from tesseract.preview import watch as preview_watch
+
+            tasks.append(asyncio.create_task(preview_watch(app)))
             from tesseract.dockerlabels import watch as docker_watch
 
             tasks.append(asyncio.create_task(docker_watch(app)))
@@ -141,6 +144,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.backup_transport = None
     # Loki (zusätzlicher Log-Speicher) – in Tests ein MockTransport
     app.state.loki_transport = None
+    # Vorschaubilder (Gotenberg) – in Tests ein MockTransport
+    app.state.preview_transport = None
     app.state.restore_lock = asyncio.Lock()
     # Aufgaben für Agents (Erreichbarkeit vom Node, Zertifikate des Nodes)
     from tesseract.agent_tasks import TaskBroker

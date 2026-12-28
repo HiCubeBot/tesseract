@@ -427,3 +427,20 @@ def test_loop_survives_unexpected_errors(env):
     agent.stop.wait = lambda _t=None: agent.stop.is_set()  # nicht wirklich warten
     agent._loop("config", fn, 0)
     assert len(calls) == 2
+
+
+def test_task_preview():
+    import base64
+
+    from tesseract_agent.agent import task_preview
+
+    def handler(request):
+        assert request.url.path == "/forms/chromium/screenshot/url"
+        assert b"http://10.0.0.5:8080/" in request.read()
+        return httpx.Response(200, content=b"\xff\xd8\xffbild")
+
+    transport = httpx.MockTransport(handler)
+    ok = task_preview({"url": "http://10.0.0.5:8080/"}, "http://gotenberg:3000", transport)
+    assert ok["ok"] and base64.b64decode(ok["image"]) == b"\xff\xd8\xffbild"
+    assert task_preview({"url": "http://x/"}, "")["ok"] is False
+    assert task_preview({"url": "file:///etc/passwd"}, "http://g:3000", transport)["ok"] is False

@@ -2312,5 +2312,14 @@
  "Notiz hinzufügen, Enter speichert": "Add a note, Enter saves",
  "Neue Notiz": "New note",
  "Notizen: {0}": "Notes: {0}",
- "Domain, Ziel oder Notiz suchen": "Search domain, target or note"
+ "Domain, Ziel oder Notiz suchen": "Search domain, target or note",
+ "Vorschaubilder": "Preview images",
+ "Zeigt unter Host › Allgemein ein Bild des Dienstes, täglich erneuert. Der Dienst dafür (Gotenberg) startet mit": "Shows a picture of the service under Host › General, renewed daily. The service for it (Gotenberg) starts with",
+ " – auf jedem Node, dessen Hosts ein Bild bekommen sollen.": " – on every node whose hosts should get a picture.",
+ "Adresse von Gotenberg (vom Controller aus, leer = aus)": "Address of Gotenberg (from the controller, empty = off)",
+ "Vorschau von {0}": "Preview of {0}",
+ "Bild wird aufgenommen …": "Taking the picture …",
+ "Noch kein Bild": "No picture yet",
+ "Bild neu aufnehmen": "Take a new picture",
+ "Aufgenommen {0}": "Taken {0}"
 }

@@ -37,6 +37,8 @@ class GeneralIn(BaseModel):
     authelia_url: str = Field("", max_length=255)
     # Bot-Schutz (Anubis): Adresse vom Node aus, erwünschte Bots, interne Netze ohne Prüfung
     anubis_url: str | None = Field(None, max_length=255)
+    # Vorschaubilder der Hosts: Adresse des Dienstes (Gotenberg), leer = aus
+    preview_url: str | None = Field(None, max_length=255)
     bot_allow_agents: list[str] | None = Field(None, max_length=100)
     bot_skip_internal: bool | None = None
     # None = unverändert lassen, "" = löschen
@@ -70,6 +72,16 @@ class GeneralIn(BaseModel):
         v = v.strip().rstrip("/")
         if v and not re.match(r"^https?://[A-Za-z0-9.\-\[\]:]+$", v):
             raise ValueError("Anubis-Adresse wie http://anubis:8923")
+        return v
+
+    @field_validator("preview_url")
+    @classmethod
+    def _preview(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip().rstrip("/")
+        if v and not re.match(r"^https?://[A-Za-z0-9.\-\[\]:]+$", v):
+            raise ValueError("Adresse des Vorschau-Dienstes wie http://gotenberg:3000")
         return v
 
     @field_validator("bot_allow_agents")
@@ -184,6 +196,7 @@ class GeneralOut(BaseModel):
     trusted_proxy_list_ids: list[int]
     authelia_url: str
     anubis_url: str = ""
+    preview_url: str = ""
     bot_allow_agents: list[str] = Field(default_factory=list)
     bot_skip_internal: bool = True
     authelia_headers: list[str]
@@ -237,6 +250,7 @@ def get_settings_general(db: DB, _: CurrentActor, settings: AppSettings) -> Gene
         trusted_proxy_list_ids=g["trusted_proxy_list_ids"],
         authelia_url=g["authelia_url"],
         anubis_url=g["anubis_url"],
+        preview_url=g["preview_url"],
         bot_allow_agents=list(g["bot_allow_agents"] or []),
         bot_skip_internal=bool(g["bot_skip_internal"]),
         authelia_headers=g["authelia_headers"],
@@ -299,7 +313,7 @@ def put_settings_general(
             v is None
             and (
                 k.startswith(("docker_", "robots_", "bot_"))
-                or k == "anubis_url"
+                or k in ("anubis_url", "preview_url")
                 or k in ("status_page_enabled", "device_keep_p12")
             )
         )

@@ -35,7 +35,7 @@ services:
     volumes:
       - tesseract-data:/data
       - caddy-logs:/var/log/tesseract:ro
-    networks: [internal]
+    networks: [internal, preview]
 
   caddy:
     build: ./docker/caddy
@@ -182,8 +182,32 @@ services:
         target: /policy.yaml
     networks: [internal]
 
+  # Optional: Vorschaubilder der Hosts (Chromium in Gotenberg macht Bildschirmfotos).
+  # Starten mit: docker compose --profile preview up -d
+  # dann unter Einstellungen › Integrationen „http://gotenberg:3000“ eintragen.
+  # Eigenes Netz: Der Browser lädt fremde Seiten und soll weder die Admin-API von Caddy noch
+  # den Controller erreichen. Ziele, die nur per Container-Name erreichbar sind, brauchen
+  # dieses Netz zusätzlich (tesseract_preview).
+  gotenberg:
+    image: gotenberg/gotenberg:${GOTENBERG_VERSION:-9.17.1-chromium}
+    profiles: [preview]
+    restart: unless-stopped
+    command:
+      - gotenberg
+      # interne Dienste haben oft selbstsignierte Zertifikate
+      - --chromium-ignore-certificate-errors=true
+      - --outbound-deny=tesseract,127.0.0.0/8,169.254.0.0/16
+      - --chromium-idle-shutdown-timeout=5m
+      - --api-timeout=40s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks: [preview]
+
 networks:
   internal:
+  preview:
 
 configs:
   # Bot-Schutz: Standard-Policy von Anubis v1.28.2, aber DENY mit 403 – Caddy fragt Anubis per
