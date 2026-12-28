@@ -141,7 +141,7 @@
     <div class="bulk" role="region" aria-label={t('Auswahl')}>
       <span>{t('{0} ausgewählt', selected.length)}</span>
       <span class="spacer"></span>
-      <Button size="sm" label={t('Wartung …')} onClick={() => (maintenanceFor = picked)} />
+      <Button size="sm" label={t('Wartung')} onClick={() => (maintenanceFor = picked)} />
       {#if picked.some((h) => h.maintenance)}
         <Button variant="secondary" size="sm" label={ending ? t('Beendet …') : t('Wartung beenden')} disabled={ending} onClick={endMaintenance} />
       {/if}

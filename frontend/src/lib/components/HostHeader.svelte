@@ -86,7 +86,7 @@
     {#if maint}<StatusPill tone={maint.tone} label={maint.label} />{/if}
     <span class="spacer"></span>
     {#if host && !host.draft && session.isAdmin}
-      <Button variant="secondary" size="sm" label={host.maintenance ? t('Wartung bearbeiten') : t('Wartung …')} disabled={busy} onClick={() => (maintenanceOpen = true)} />
+      <Button variant="secondary" size="sm" label={host.maintenance ? t('Wartung bearbeiten') : t('Wartung')} disabled={busy} onClick={() => (maintenanceOpen = true)} />
       <span class="enabled">
         <span class="muted small">{host.enabled ? t('Aktiv') : t('Deaktiviert')}</span>
         <Switch

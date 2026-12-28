@@ -161,7 +161,7 @@
             <li>
               <div class="who">
                 <span class="mono name">{n.name}</span>
-                <span class="small sub" class:bad={n.status === 'down'}>
+                <span class="small sub" class:bad={n.status === 'down'} title={summary(n)}>
                   <i class="dot {n.status}"></i>{n.status === 'down' ? 'getrennt' : n.status === 'up' ? 'verbunden' : 'unbekannt'} · {summary(n)}
                 </span>
               </div>
@@ -185,7 +185,7 @@
             <li>
               <div class="who">
                 <a class="mono name" href={`#/hosts/${h.id}`}>{h.domain}</a>
-                <span class="small sub" class:bad={h.status === 'down'}><i class="dot {h.status}"></i>{summary(h)}</span>
+                <span class="small sub" class:bad={h.status === 'down'} title={summary(h)}><i class="dot {h.status}"></i>{summary(h)}</span>
               </div>
               <UptimeBars days={h.days} label={t('Erreichbarkeit {0} je Tag', h.domain)} />
               <span class="pct">{pct(h.pct)}</span>

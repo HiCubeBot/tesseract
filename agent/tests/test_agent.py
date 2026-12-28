@@ -411,3 +411,19 @@ def test_status_reports_docker_containers(env):
     agent._docker_transport = httpx.MockTransport(lambda r: httpx.Response(403, text="nein"))
     agent.send_status()
     assert "403" in ctrl.status[-1]["docker_error"]
+
+
+def test_loop_survives_unexpected_errors(env):
+    """Antwort ohne JSON (Neustart des Controllers) darf die Config-Schleife nicht beenden."""
+    agent = joined(env)
+    calls = []
+
+    def fn():
+        calls.append(1)
+        if len(calls) == 1:
+            raise ValueError("Expecting value: line 1 column 1")
+        agent.stop.set()
+
+    agent.stop.wait = lambda _t=None: agent.stop.is_set()  # nicht wirklich warten
+    agent._loop("config", fn, 0)
+    assert len(calls) == 2
