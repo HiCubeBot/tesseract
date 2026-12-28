@@ -83,6 +83,7 @@ Vorrang.
 | `anubis` | Bot-Schutz (Proof-of-Work gegen KI-Crawler und Scraper), siehe unten |
 | `victorialogs` | Log-Speicher für lange Aufbewahrung (weniger RAM als Loki) – in der Vorlage schon angebunden |
 | `loki` | Log-Speicher für Grafana (statt `victorialogs`) |
+| `grafana` | Grafana mit fertigen Dashboards, zusammen mit `loki` oder `victorialogs` |
 | `preview` | Vorschaubilder der Hosts (Chromium in Gotenberg), siehe unten |
 | `docker` | Socket-Proxy (nur lesen) für Hosts aus Docker-Labels |
 
@@ -97,7 +98,7 @@ Leer lassen = nur Tesseract und Caddy. Einmalig zusätzlich geht auch
 | `TESSERACT_ADMIN_NETWORKS` | Netze, aus denen die Oberfläche erreichbar ist (Standard alle). Öffentliche Seiten für Gäste bleiben erreichbar, die Schnittstelle für Nodes je nach `TESSERACT_AGENT_API_PUBLIC` (Standard: erreichbar) |
 | `TESSERACT_ADMIN_USERNAME` · `TESSERACT_ADMIN_PASSWORD` (oder `…_FILE`) | Admin-Zugang. Mit Passwort gilt es bei jedem Start und ist in der Oberfläche gesperrt |
 | `TESSERACT_CLOUDFLARE_TOKEN` (oder `…_FILE`) | Cloudflare-Token für DNS-01 – auch die Oberfläche holt ihr Zertifikat dann per DNS (ohne Portweiterleitung). In der Oberfläche gesperrt |
-| `TESSERACT_ACME_EMAIL` · `TESSERACT_LOGS_DAYS` · `TESSERACT_INTERNAL_NETWORKS` · `TESSERACT_TRUSTED_PROXIES` | Einstellungen der Oberfläche festlegen – werden bei jedem Start gesetzt, die Oberfläche weist darauf hin |
+| `TESSERACT_ACME_EMAIL` · `TESSERACT_LOGS_DAYS` · `TESSERACT_INTERNAL_NETWORKS` · `TESSERACT_TRUSTED_PROXIES` | Einstellungen der Oberfläche festlegen – werden bei jedem Start gesetzt, die Oberfläche weist darauf hin. Leer = nicht festgelegt, es gilt die Oberfläche |
 | `TESSERACT_SECRET_KEY` | Hauptschlüssel (sonst `secret.key` im Datenvolume) |
 | `TESSERACT_SESSION_HOURS` · `TESSERACT_SESSION_REMEMBER_DAYS` · `TESSERACT_GEOIP_DB` | siehe [backend.md](backend.md#konfiguration) |
 

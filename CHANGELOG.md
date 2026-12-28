@@ -4,6 +4,17 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.46.1] – 2026-12-28
+
+### Behoben
+- **Interne Netze gingen nach einem Neustart oder Update verloren**, wenn
+  `TESSERACT_INTERNAL_NETWORKS=` ohne Wert in der `.env` stand. Leere Werte legen jetzt nichts mehr
+  fest; ebenso bei Proxys, ACME-E-Mail und Log-Aufbewahrung.
+
+### Geändert
+- Über die `.env` festgelegte interne Netze und Proxys sind in der Oberfläche gesperrt, mit Hinweis
+  auf die Variable – bisher verschwanden Änderungen beim nächsten Start.
+
 ## [1.46.0] – 2026-12-28
 
 ### Hinzugefügt
