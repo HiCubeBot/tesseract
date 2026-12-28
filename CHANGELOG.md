@@ -4,6 +4,14 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.46.2] – 2026-12-28
+
+### Geändert
+- **Verständliche Fehler bei E-Mail-Benachrichtigungen** statt „email: timed out“: Die Meldung
+  sagt, ob der Mailserver nicht erreichbar ist, die Verschlüsselung nicht zum Port passt oder die
+  Anmeldung abgelehnt wurde, und was zu prüfen ist.
+- Beim Wechsel der Verschlüsselung stellt sich der übliche Port mit um (587, 465, 25).
+
 ## [1.46.1] – 2026-12-28
 
 ### Behoben

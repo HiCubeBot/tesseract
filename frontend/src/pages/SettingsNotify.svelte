@@ -41,6 +41,7 @@
     { id: 'email', label: t('E-Mail') },
     { id: 'webhook', label: t('Webhook') }
   ];
+  const label = (ch: Channel) => CHANNELS.find((c) => c.id === ch)?.label ?? ch;
   const LEVELS: Record<Level, string> = { info: t('Info'), warn: t('Warnung'), critical: t('Kritisch') };
 
   let cfg = $state<Notify | null>(null);
@@ -95,12 +96,20 @@
     try {
       const r = await api.post<{ ok: boolean; error: string | null }>('/settings/notify/test', { channel: ch });
       if (r.ok) toasts.show('ok', t('Testmeldung über {0} verschickt.', ch));
-      else toasts.show('bad', `${ch}: ${r.error}`, 12000);
+      else toasts.show('bad', `${label(ch)}: ${tApi(r.error ?? '')}`, 20000);
     } catch (e) {
       toasts.show('bad', e instanceof Error ? e.message : String(e), 10000);
     } finally {
       testing = null;
     }
+  }
+
+  // üblichen Port mitziehen, solange kein eigener eingetragen ist
+  const PORTS = { starttls: 587, ssl: 465, none: 25 };
+  function setSecurity(next: keyof typeof PORTS) {
+    if (!cfg) return;
+    if (Number(cfg.email.port) === PORTS[cfg.email.security]) cfg.email.port = PORTS[next];
+    cfg.email.security = next;
   }
 
   function toggle(ev: string, ch: Channel) {
@@ -126,7 +135,7 @@
 
   {#if cfg}
     {#each CHANNELS as ch (ch.id)}
-      {#if cfg.errors[ch.id]}<Alert tone="bad" title={t('{0}: letzte Meldung fehlgeschlagen', ch.label)} text={cfg.errors[ch.id] ?? ''} />{/if}
+      {#if cfg.errors[ch.id]}<Alert tone="bad" title={t('{0}: letzte Meldung fehlgeschlagen', ch.label)} text={tApi(cfg.errors[ch.id] ?? '')} />{/if}
     {/each}
 
     <div class="channels">
@@ -144,7 +153,7 @@
           <label class="field col"><span class="label">{t('SMTP-Server')}</span><input class="input mono" bind:value={cfg.email.host} placeholder="smtp.beispiel.de" /></label>
           <label class="field col"><span class="label">{t('Port')}</span><input class="input" type="number" bind:value={cfg.email.port} /></label>
           <label class="field col"><span class="label">{t('Verschlüsselung')}</span>
-            <select class="input" bind:value={cfg.email.security}><option value="starttls">{t('STARTTLS')}</option><option value="ssl">{t('SSL/TLS')}</option><option value="none">{t('keine')}</option></select>
+            <select class="input" bind:value={() => cfg!.email.security, setSecurity}><option value="starttls">{t('STARTTLS')}</option><option value="ssl">{t('SSL/TLS')}</option><option value="none">{t('keine')}</option></select>
           </label>
           <label class="field col"><span class="label">{t('Absender')}</span><input class="input" bind:value={cfg.email.sender} placeholder="tesseract@beispiel.de" /></label>
           <label class="field col"><span class="label">{t('Benutzer')}</span><input class="input" bind:value={cfg.email.user} autocomplete="off" /></label>
