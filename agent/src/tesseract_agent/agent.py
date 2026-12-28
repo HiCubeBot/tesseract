@@ -282,6 +282,8 @@ def task_preview(
         "format": "jpeg",
         "quality": "70",
         "waitDelay": "3s",
+        # Anmeldeseiten kommen oft mit 401/403 und sollen aufs Bild; nur bei 5xx abbrechen
+        "failOnHttpStatusCodes": "[599]",
     }
     try:
         with httpx.Client(transport=transport, timeout=45.0) as c:

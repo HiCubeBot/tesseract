@@ -185,8 +185,8 @@ services:
   # Optional: Vorschaubilder der Hosts (Chromium in Gotenberg macht Bildschirmfotos).
   # Starten mit: docker compose --profile preview up -d
   # dann unter Einstellungen › Integrationen „http://gotenberg:3000“ eintragen.
-  # Eigenes Netz: Der Browser lädt fremde Seiten und soll weder die Admin-API von Caddy noch
-  # den Controller erreichen. Ziele, die nur per Container-Name erreichbar sind, brauchen
+  # Eigenes Netz: Der Browser lädt fremde Seiten und soll die Admin-API von Caddy nicht
+  # erreichen; der Name des Controllers ist gesperrt. Ziele, die nur per Container-Name erreichbar sind, brauchen
   # dieses Netz zusätzlich (tesseract_preview).
   gotenberg:
     image: gotenberg/gotenberg:${GOTENBERG_VERSION:-9.17.1-chromium}

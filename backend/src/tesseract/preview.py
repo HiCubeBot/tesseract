@@ -67,6 +67,8 @@ async def screenshot(service: str, url: str, transport=None) -> bytes:
         "quality": "70",
         # Single-Page-Apps brauchen nach dem Laden noch einen Moment
         "waitDelay": "3s",
+        # Anmeldeseiten kommen oft mit 401/403 und sollen aufs Bild; nur bei 5xx abbrechen
+        "failOnHttpStatusCodes": "[599]",
     }
     try:
         async with httpx.AsyncClient(transport=transport, timeout=TIMEOUT) as c:

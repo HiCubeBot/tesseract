@@ -43,6 +43,8 @@ def test_screenshot_kept_on_error(auth_client: TestClient) -> None:
     assert path == "/forms/chromium/screenshot/url" and ctype.startswith("multipart/form-data")
     target = f"{HOST['upstream_scheme']}://{HOST['upstream_host']}:{HOST['upstream_port']}/"
     assert target.encode() in body
+    # Anmeldeseiten (401/403) aufnehmen, bei 5xx das alte Bild behalten
+    assert b"failOnHttpStatusCodes" in body and b"[599]" in body
     img = auth_client.get(f"/api/hosts/{hid}/preview/image")
     assert img.content == JPEG and img.headers["content-type"] == "image/jpeg"
     # Fehler: Bild bleibt, Grund steht dabei

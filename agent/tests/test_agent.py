@@ -296,8 +296,11 @@ def test_tasks_tcp(env):
     srv.bind(("127.0.0.1", 0))
     srv.listen()
     port = srv.getsockname()[1]
-    threading.Thread(target=lambda: srv.accept(), daemon=True).start()
+    accepting = threading.Thread(target=lambda: srv.accept(), daemon=True)
+    accepting.start()
     assert task_tcp({"host": "127.0.0.1", "port": port})["ok"] is True
+    # Unter Linux bleibt der Port offen, solange accept() noch läuft
+    accepting.join(5)
     srv.close()
     bad = task_tcp({"host": "127.0.0.1", "port": port, "timeout": 1})
     assert bad["ok"] is False and bad["error"]
@@ -436,7 +439,9 @@ def test_task_preview():
 
     def handler(request):
         assert request.url.path == "/forms/chromium/screenshot/url"
-        assert b"http://10.0.0.5:8080/" in request.read()
+        body = request.read()
+        assert b"http://10.0.0.5:8080/" in body
+        assert b"failOnHttpStatusCodes" in body and b"[599]" in body
         return httpx.Response(200, content=b"\xff\xd8\xffbild")
 
     transport = httpx.MockTransport(handler)
