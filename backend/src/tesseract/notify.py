@@ -13,6 +13,7 @@ import hmac
 import json
 import logging
 import smtplib
+import socket
 import ssl
 import time
 from dataclasses import dataclass, field
@@ -271,6 +272,68 @@ def ntfy_error(r: httpx.Response, url: str, with_auth: bool) -> str:
     return text
 
 
+def smtp_error(e: Exception, c: dict[str, Any]) -> str:
+    """Fehler beim Mailversand → Meldung mit Hinweis, was zu tun ist."""
+    where = f"{c['host']}:{c['port']}"
+    if isinstance(e, socket.gaierror):
+        return f"Mailserver „{c['host']}“ nicht gefunden – Schreibweise und DNS prüfen"
+    if isinstance(e, ssl.SSLCertVerificationError):
+        return (
+            f"Zertifikat von {where} ist nicht gültig ({e.verify_message}) – als Server den Namen "
+            "eintragen, für den das Zertifikat ausgestellt ist"
+        )
+    if isinstance(e, ssl.SSLError):
+        return (
+            f"{where} spricht kein SSL/TLS von Anfang an – Verschlüsselung auf STARTTLS stellen "
+            "(üblich mit Port 587)"
+            if c["security"] == "ssl"
+            else f"Verschlüsselung mit {where} fehlgeschlagen: {e}"
+        )
+    if isinstance(e, TimeoutError):
+        return (
+            f"{where} antwortet nicht (Zeitüberschreitung). Der Controller erreicht den Mailserver "
+            "nicht: Server und Port prüfen, dann Firewall. Manche Anbieter sperren ausgehende "
+            "Mail-Ports (25, 465, 587), und hinter dem Cloudflare-Proxy geht kein SMTP"
+        )
+    if isinstance(e, ConnectionRefusedError):
+        return f"{where} lehnt die Verbindung ab – dort läuft kein Mailserver. Port prüfen"
+    if isinstance(e, smtplib.SMTPAuthenticationError):
+        return (
+            f"Anmeldung am Mailserver abgelehnt ({_smtp_text(e.smtp_code, e.smtp_error)}) – "
+            "Benutzer und Passwort prüfen. Mit Zwei-Faktor-Anmeldung ist oft ein App-Passwort nötig"
+        )
+    if isinstance(e, smtplib.SMTPNotSupportedError):
+        if "STARTTLS" in str(e):
+            return (
+                f"{where} bietet kein STARTTLS an – Verschlüsselung auf SSL/TLS stellen "
+                "(üblich mit Port 465)"
+            )
+        return (
+            f"{where} bietet keine Anmeldung an – Verschlüsselung prüfen oder Benutzer leer lassen"
+        )
+    if isinstance(e, smtplib.SMTPSenderRefused):
+        return (
+            f"Mailserver lehnt den Absender ab ({_smtp_text(e.smtp_code, e.smtp_error)}) – "
+            "meist muss er zum Benutzerkonto passen"
+        )
+    if isinstance(e, smtplib.SMTPRecipientsRefused):
+        reasons = ", ".join(f"{to}: {_smtp_text(*r)}" for to, r in e.recipients.items())
+        return f"Mailserver lehnt die Empfänger ab ({reasons})"
+    if isinstance(e, smtplib.SMTPServerDisconnected) and "timed out" in str(e):
+        hint = (
+            " – der Port erwartet vermutlich SSL/TLS (üblich mit Port 465)"
+            if c["security"] != "ssl"
+            else ""
+        )
+        return f"{where} ist erreichbar, meldet sich aber nicht als Mailserver{hint}"
+    return f"Mailversand über {where} fehlgeschlagen: {e}"
+
+
+def _smtp_text(code: int, text: bytes | str) -> str:
+    out = text.decode("utf-8", "replace") if isinstance(text, bytes) else str(text)
+    return f"{code} {' '.join(out.split())}"[:200]
+
+
 class Sender:
     """Verschickt eine Nachricht über einen Kanal. In Tests ersetzbar."""
 
@@ -344,6 +407,12 @@ class Sender:
         r.raise_for_status()
 
     def _email(self, c: dict[str, Any], msg: Message) -> None:
+        try:
+            self._smtp(c, msg)
+        except OSError as e:  # auch alle smtplib-, TLS- und Netzfehler
+            raise NotifyError(smtp_error(e, c)) from e
+
+    def _smtp(self, c: dict[str, Any], msg: Message) -> None:
         m = EmailMessage()
         m["Subject"] = f"[Tesseract] {tr(msg.lang, LEVEL_LABEL[msg.level])}: {msg.title}"
         m["From"] = c["sender"] or c["user"]
