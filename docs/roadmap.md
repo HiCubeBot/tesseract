@@ -27,6 +27,7 @@ für sich nutzbar ist. Details zu den einzelnen Features: [features.md](features
 | 1.12 | Intern ohne Zertifikat | mTLS-Hosts wahlweise aus den internen Netzen ohne Zertifikat – **fertig** |
 | 1.46 | Absender | Anfragen nach Art, Dienst und Firma einordnen, IP-Listen zum Prüfen und Kennzeichnen |
 | 1.45 | Vorschaubilder | Bild je Host über Gotenberg, täglich und auf Knopfdruck |
+| 1.50 | Datenschutz | Checkliste, empfohlene Einstellungen, Fristen, Auskunft und Löschen je Person ([#72](https://github.com/HiCubeBot/tesseract/issues/72)) – **fertig** |
 | 1.49 | Stand der Integrationen | Erreichbarkeit je Dienst und Node mit Ursache und nächstem Schritt ([#73](https://github.com/HiCubeBot/tesseract/issues/73)) – **fertig** |
 | 1.48 | Port-Übersicht | Belegte Ports je Server, freien Port vorschlagen, Warnung bei doppelt genutztem Port |
 | 1.47 | Hostliste sortieren | Sortieren nach jeder Spalte, nicht erreichbare Hosts gekennzeichnet |

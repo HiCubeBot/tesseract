@@ -16,9 +16,10 @@ from sqlalchemy.orm import Session
 
 from tesseract import timerange as tr
 from tesseract.clients import classify
-from tesseract.db.models import AuditEntry, StatsDaily, StatsHourly, VisitorIp, utcnow
+from tesseract.db.models import AuditEntry, StatsDaily, StatsHourly, utcnow
 from tesseract.hoststats import path_key
 from tesseract.logstore import Cond, Sel, denied
+from tesseract.privacy import visitor_total
 from tesseract.sqlstore import BOT_PATTERN
 
 RANGES = tr.RANGES
@@ -391,7 +392,7 @@ def traffic_all(db: Session, node: str | None, host: str | None = None) -> dict[
     for r in rows:
         error_host[r["host"]] += r["s5xx"]
     top_err = error_host.most_common(1)
-    visitors = db.scalar(select(func.count()).select_from(VisitorIp)) or 0
+    visitors = visitor_total(db)
     kinds = Counter({"browser": tot["browser"], "app": tot["app"], "bot": tot["bot"]})
     proto = Counter({"3": tot["http3"], "2": tot["http2"], "1.1": tot["http1"]})
     return {

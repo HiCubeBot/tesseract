@@ -765,6 +765,9 @@ export interface AuditVerify {
   checked: number;
   broken_id: number | null;
   last_hash: string;
+  /** nach Frist gelöschte Einträge (Einstellungen › Datenschutz) */
+  removed: number;
+  removed_until: string | null;
 }
 
 // ---------- Anzeige-Hilfen ----------
@@ -897,6 +900,11 @@ export const ACTION_LABELS: Record<string, string> = {
   person_created: t('Person angelegt'),
   person_updated: t('Person geändert'),
   person_deleted: t('Person gelöscht'),
+  person_erased: t('Person mit allen Spuren gelöscht'),
+  person_exported: t('Auskunft über Person erstellt'),
+  privacy_changed: t('Datenschutz-Einstellungen geändert'),
+  privacy_confirmed: t('Datenschutz-Punkt bestätigt'),
+  privacy_reopened: t('Datenschutz-Punkt wieder offen'),
   device_issued: t('Gerätezertifikat ausgestellt'),
   device_revoked: t('Gerät gesperrt'),
   device_unrevoked: t('Gerät entsperrt'),

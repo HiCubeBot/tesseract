@@ -381,6 +381,7 @@ def ingest(
     metrics=None,
     sink=None,
     places=None,
+    privacy=None,
 ) -> IngestResult:
     """Speichert neue Zeilen eines Nodes. Commit macht der Aufrufer."""
     result = IngestResult(violations=tracker.feed(waf_lines))
@@ -404,20 +405,30 @@ def ingest(
         ts = datetime.fromtimestamp(p["ts"], UTC)
         where = geo.lookup(p["ip"]) if geo else dict.fromkeys(GEO_FIELDS)
         came = origin(p["ip"], device is not None, networks)
+        # Datenschutz erst hier: WAF-Zuordnung und Standort brauchen die echten Werte
+        uri, ip, ext_ip = (
+            privacy.entry(p["uri"], p["ip"], ts)
+            if privacy
+            else (
+                p["uri"],
+                p["ip"],
+                p["ip"],
+            )
+        )
         db.add(
             LogEntry(
                 ts=ts,
                 node_id=node.id,
                 host=p["host"],
                 method=p["method"],
-                uri=p["uri"],
+                uri=uri,
                 status=p["status"],
                 duration_ms=p["duration_ms"],
                 size=p["size"],
                 bytes_in=p["bytes_in"],
                 proto=p["proto"],
                 encoding=p["encoding"],
-                ip=p["ip"],
+                ip=ip,
                 country=where["country"],
                 city=where["city"],
                 lat=where["lat"],
@@ -444,14 +455,14 @@ def ingest(
                     "net": p["net"],
                     "origin": came,
                     "method": p["method"],
-                    "uri": p["uri"],
+                    "uri": uri,
                     "status": p["status"],
                     "duration_ms": p["duration_ms"],
                     "size": p["size"],
                     "bytes_in": p["bytes_in"],
                     "proto": p["proto"],
                     "encoding": p["encoding"],
-                    "ip": p["ip"],
+                    "ip": ext_ip,
                     **where,
                     "device": device.name if device else None,
                     "person": device.person.name if device else None,
@@ -633,6 +644,7 @@ class Collector:
         self, db: Session, node: Node, access_lines: list[str], waf_lines: list[str]
     ) -> list[tuple[str, str]]:
         from tesseract import locations
+        from tesseract.privacy import Policy
         from tesseract.services import get_general
 
         tracker = self.trackers.setdefault(node.id, WafTracker())
@@ -647,6 +659,7 @@ class Collector:
             self.metrics,
             self.loki.add,
             places if places.cfg["enabled"] else None,
+            Policy(get_general(db)),
         ).violations
         # Gerät vorläufig gesperrt: Config muss neu zu Caddy (siehe take_reapply)
         if places.suspended:
@@ -685,4 +698,13 @@ class Collector:
             locations.prune(db, int(g["logs_days"]))
         else:
             locations.wipe(db)
-        return prune(db, int(g["logs_days"]))
+        n = prune(db, int(g["logs_days"]))
+        try:
+            from tesseract.privacy import enforce
+
+            db.commit()
+            enforce(db, g)
+        except Exception:  # pragma: no cover – das Einlesen der Logs geht vor
+            log.exception("Datenschutz: Fristen anwenden fehlgeschlagen")
+            db.rollback()
+        return n

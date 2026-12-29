@@ -352,5 +352,10 @@
  "Token sieht keine Domain": "Token sees no domain",
  "Dem Token „Zone · Zone · Lesen“ und „Zone · DNS · Bearbeiten“ geben": "Give the token “Zone · Zone · Read” and “Zone · DNS · Edit”",
  "Versand gestört": "Delivery failing",
- "„Verbindung testen“ zeigt den Grund": "“Test connection” shows the reason"
+ "„Verbindung testen“ zeigt den Grund": "“Test connection” shows the reason",
+ "Datenschutz": "Privacy",
+ "Audit-Log mindestens 30 Tage aufbewahren": "Keep the audit log for at least 30 days",
+ "Dieser Wert ist über die .env festgelegt – dort ändern": "This value is set in the .env – change it there",
+ "Dabei werden Daten gelöscht oder gekürzt – bitte bestätigen": "This deletes or shortens data – please confirm",
+ "Das Audit-Log ist beschädigt – erst klären, dann löschen": "The audit log is damaged – resolve this before deleting"
 }

@@ -134,7 +134,7 @@ Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`).
 | Feature | Beschreibung | Phase |
 |---|---|---|
 | Protokoll | Jede Änderung und jeder abgewiesene Zugriff – wer, wann, was, von welchem Gerät/IP | 1 (Basis) / 5 |
-| Unveränderlich | Einträge nicht bearbeit-/löschbar, Prüfsumme verkettet mit dem vorherigen Eintrag | 5 |
+| Unveränderlich | Einzelne Einträge nicht bearbeit-/löschbar, Prüfsumme verkettet mit dem vorherigen Eintrag; mit eingestellter Frist verschwinden nur die ältesten | 5 |
 | Filter & Export | Suche, Filter nach Akteur (Admins, System, Gäste, Agents), CSV-Export, Prüfung der Kette | 5 |
 
 ## 9. Einstellungen
@@ -146,6 +146,7 @@ Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`).
 | CA-Wechsel | Neues Zwischenzertifikat mit dem offline aufbewahrten Root-Schlüssel; das alte bleibt vertraut, bis seine Geräte verlängert sind; Warnung, wenn Geräte länger gültig sind als das Zwischenzertifikat; Erinnerung 90/30/7 Tage vorher | 6 |
 | CA importieren | Bestehende PKI übernehmen: Root-Zertifikat mit Root-Schlüssel (Tesseract erzeugt das Zwischenzertifikat) oder mit fertigem Zwischenzertifikat samt Schlüssel; ECDSA oder RSA ab 2048 Bit; Prüfung von CA-Merkmalen, Aussteller, Schlüssel und Laufzeit | 1.4 |
 | Root-Wechsel | Neue Root erzeugen oder importieren; das alte Zwischenzertifikat bleibt vertraut, solange Geräte oder Nodes daran hängen; Agents erneuern ihr Node-Zertifikat danach von selbst | 1.4 |
+| Datenschutz | Checkliste mit automatisch geprüften und von Hand bestätigten Punkten; empfohlene Einstellungen mit Vorschau und Bestätigung; Fristen für Logs, Log-Dateien und Audit-Log (Prüfsummenkette bleibt prüfbar), gekürzte IP-Adressen, maskierte Parameter, Besucherzählung ohne Adresse; Auskunft und Löschen je Person ([datenschutz.md](datenschutz.md), [#72](https://github.com/HiCubeBot/tesseract/issues/72)) | 1.50 |
 | Stand der Integrationen | Gotenberg, Anubis, Authelia, Log-Speicher und Cloudflare zeigen, ob sie erreichbar sind, mit Grund und nächstem Schritt; Prüfung beim Speichern, beim Öffnen und auf Knopfdruck, auch vor dem Speichern. Gotenberg, Anubis und Authelia werden je Node geprüft ([#73](https://github.com/HiCubeBot/tesseract/issues/73)) | 1.49 |
 | Integrationen | Authelia-Instanz für die Host-Middleware (URL, weitergereichte Header), Netze, vertrauenswürdige Proxys (X-Forwarded-For), Coraza-Standards, Caddy-Module pro Node | 3 |
 | Benachrichtigungen | E-Mail, Webhook, ntfy (Token oder Benutzer/Passwort, klare Fehlermeldung bei fehlenden Rechten; mit eigenem Controller-Zertifikat auch an Ziele hinter mTLS-Hosts); Ereignis × Kanal × Stufe (u. a. Node offline, Dienst nicht erreichbar); Bündeln (max. 1× / 15 Min.), Ruhezeit nachts | 5 |

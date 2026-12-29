@@ -16,6 +16,7 @@
     { href: '#/settings-notify', label: t('Benachrichtigungen') },
     { href: '#/settings-maintenance', label: t('Wartungsseiten') },
     { href: '#/settings-metrics', label: t('Metriken') },
+    { href: '#/settings-privacy', label: t('Datenschutz') },
     { href: '#/settings-backup', label: t('Backup') }
   ];
 </script>

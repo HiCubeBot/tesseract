@@ -68,7 +68,7 @@
 <AppShell active="audit">
   <PageHeader
     title={t('Audit-Log')}
-    subtitle={t('Jede Änderung und jede Anmeldung – wer, wann, was. Einträge lassen sich nicht ändern oder löschen.')}
+    subtitle={t('Jede Änderung und jede Anmeldung – wer, wann, was. Einzelne Einträge lassen sich nicht ändern oder löschen.')}
     primaryLabel={t('CSV exportieren')}
     primaryIcon="download"
     onPrimary={exportCsv}
@@ -85,6 +85,7 @@
       <span class="chain" title={t('Letzte Prüfsumme {0}', check.last_hash)}>
         <StatusPill tone={check.ok ? 'ok' : 'bad'} label={check.ok ? t('Kette intakt · {0} Einträge', check.checked) : t('Kette gebrochen bei #{0}', check.broken_id)} />
       </span>
+      {#if check.removed}<span class="muted small">{t('{0} ältere Einträge nach Frist gelöscht', check.removed)}</span>{/if}
     {/if}
   </div>
   {#if check && !check.ok}

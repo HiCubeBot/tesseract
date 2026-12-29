@@ -272,6 +272,10 @@ class NodeSpec:
     waf_log_file: str = ""
     # Zugriffs-Log (Phase 5): Pfad im Caddy-Container, leer = keins
     access_log_file: str = ""
+    # Datenschutz: gewechselte Log-Dateien nach so vielen Tagen löschen (0 = nur nach Anzahl);
+    # täglich wechseln kann Caddy ab 2.11, sonst nach 10 MB
+    log_keep_days: int = 0
+    log_roll_daily: bool = False
     # Geräte-Zwischenzertifikat (DER, Base64) – Vertrauensanker für Client-Zertifikate
     # Zwischenzertifikat(e) für Client-Zertifikate, Base64-DER. Nach einem CA-Wechsel stehen
     # hier das neue und das alte, bis die alten Geräte verlängert sind.
@@ -1349,6 +1353,20 @@ def tls_automation(spec: NodeSpec, hosts: list[HostSpec]) -> JSON | None:
     return tls
 
 
+def _log_retention(spec: NodeSpec) -> JSON:
+    if spec.log_keep_days <= 0:
+        return {}
+    if not spec.log_roll_daily:
+        return {"roll_size_mb": 10, "roll_keep_days": spec.log_keep_days}
+    # eine Datei je Tag: die Anzahl darf die Frist nicht unterlaufen
+    return {
+        # 24 h in Nanosekunden – Text („24h“) versteht Caddy 2.11.0 hier noch nicht
+        "roll_interval": 86_400_000_000_000,
+        "roll_keep": spec.log_keep_days + 3,
+        "roll_keep_days": spec.log_keep_days,
+    }
+
+
 def build_config(spec: NodeSpec) -> JSON:
     hosts = sorted(spec.hosts, key=_route_order)
     https_routes: list[JSON] = []
@@ -1500,6 +1518,7 @@ def build_config(spec: NodeSpec) -> JSON:
                 "roll_size_mb": 50,
                 "roll_keep": 3,
                 "mode": "0644",
+                **_log_retention(spec),
             },
             "encoder": {"format": "json"},
             "include": [f"http.log.access.{ACCESS_LOGGER}"],
@@ -1517,6 +1536,7 @@ def build_config(spec: NodeSpec) -> JSON:
                         "roll_keep": 3,
                         # der Controller läuft als anderer Nutzer und muss mitlesen
                         "mode": "0644",
+                        **_log_retention(spec),
                     },
                     "encoder": {"format": "json"},
                     "level": "ERROR",

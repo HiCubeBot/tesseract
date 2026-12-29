@@ -1,5 +1,6 @@
 """Fachlogik für Hosts, Versionen, Einstellungen und das Übertragen an Nodes."""
 
+import re
 from typing import Any
 
 import httpx
@@ -176,6 +177,13 @@ GENERAL_DEFAULTS: dict[str, Any] = {
     },
     "location_speed_kmh": 900,
     "location_known_days": 14,
+    # Datenschutz (#72), siehe privacy.py – 0 bzw. „keep“/„ip“/False = wie bisher
+    "privacy_ip_days": 0,
+    "privacy_query": "keep",
+    "privacy_visitors": "ip",
+    "privacy_audit_days": 0,
+    "privacy_logfile_days": 0,
+    "privacy_external_short_ip": False,
 }
 CLOUDFLARE_CONTEXT = "cloudflare-token"
 ADMIN_GROUP = "Admin"
@@ -697,6 +705,12 @@ def cloudflare_token(db: Session, settings: Settings) -> str:
     return load_secretbox(settings).decrypt(enc, CLOUDFLARE_CONTEXT).decode()
 
 
+def caddy_at_least(version: str | None, minimum: tuple[int, int]) -> bool:
+    """„v2.11.0 h1:…“ → (2, 11); unbekannte Version zählt als zu alt."""
+    m = re.match(r"v?(\d+)\.(\d+)", version or "")
+    return m is not None and (int(m[1]), int(m[2])) >= minimum
+
+
 def node_config(db: Session, node: Node, settings: Settings, bans: bool = True) -> dict[str, Any]:
     hosts = db.scalars(
         select(Host).where(Host.node_id == node.id, Host.enabled, Host.draft.is_(False))
@@ -792,6 +806,8 @@ def node_config(db: Session, node: Node, settings: Settings, bans: bool = True) 
         custom_certs=tuple(custom_cert_material(db, settings, hosts)),
         waf_log_file=settings.caddy_waf_log,
         access_log_file=settings.caddy_access_log,
+        log_keep_days=general["privacy_logfile_days"],
+        log_roll_daily=caddy_at_least(node.caddy_version, (2, 11)),
     )
     return build_config(spec)
 

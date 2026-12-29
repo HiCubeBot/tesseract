@@ -4,6 +4,22 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.50.0] – 2026-12-29
+
+### Hinzugefügt
+- **Einstellungen › Datenschutz:** Checkliste, was Tesseract an personenbezogenen Daten speichert und
+  wie lange. „Empfohlene Einstellungen anwenden“ zeigt erst eine Vorschau mit der Zahl betroffener
+  Einträge und löscht nur nach Bestätigung. Nach dem Update ändert sich nichts von selbst. Kein
+  Ersatz für eine Rechtsberatung.
+- Neu einstellbar, auch für vorhandene Daten: IP-Adressen nach einer Frist kürzen, Parameter in
+  Adressen maskieren, Besucher ohne Adresse zählen, Fristen für Audit-Log und Log-Dateien von Caddy,
+  gekürzte Adressen für den externen Log-Speicher.
+- **Auskunft und Löschen je Person** (Nutzer › Person): alle Daten als JSON oder CSV; „Mit allen
+  Spuren löschen“ ersetzt den Namen auch im Audit-Log durch ein Pseudonym.
+
+### Geändert
+- Das Audit-Log lässt sich mit einer Frist versehen. Die Prüfsummenkette bleibt dabei prüfbar.
+
 ## [1.49.0] – 2026-12-29
 
 ### Hinzugefügt
