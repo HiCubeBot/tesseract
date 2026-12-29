@@ -1,5 +1,4 @@
 import re
-import time
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -468,28 +467,6 @@ def put_admin_access(
         out.apply_error = "; ".join(errors) or None
         return out
     return state
-
-
-class AutheliaTest(BaseModel):
-    ok: bool
-    detail: str
-
-
-@router.post("/authelia/test")
-def test_authelia(db: DB, _: CurrentActor) -> AutheliaTest:
-    """Prüft vom Controller aus, ob Authelia antwortet (GET /api/health)."""
-    url = get_general(db)["authelia_url"]
-    if not url:
-        return AutheliaTest(ok=False, detail="Keine Adresse eingetragen")
-    start = time.perf_counter()
-    try:
-        r = httpx.get(f"{url}/api/health", timeout=5.0)
-    except httpx.HTTPError as e:
-        return AutheliaTest(ok=False, detail=f"nicht erreichbar: {e}")
-    ms = (time.perf_counter() - start) * 1000
-    if r.status_code != 200:
-        return AutheliaTest(ok=False, detail=f"antwortet mit {r.status_code}")
-    return AutheliaTest(ok=True, detail=f"erreichbar · {ms:.0f} ms")
 
 
 # ---------- Docker-Labels ----------

@@ -12,6 +12,8 @@
   import IpFeedsCard from '../lib/components/IpFeedsCard.svelte';
   import DockerCard from '../lib/components/DockerCard.svelte';
   import DnsZonesCard from '../lib/components/DnsZonesCard.svelte';
+  import ConnectionStatus from '../lib/components/ConnectionStatus.svelte';
+  import { integrations } from '../lib/integrations.svelte';
   import { api, WAF_MODES, type GeneralSettings, type IpList, type WafMode } from '../lib/api';
   import { toasts } from '../lib/toast.svelte';
 
@@ -31,6 +33,7 @@
     }
   }
   load();
+  void integrations.open(['preview', 'anubis', 'authelia', 'cloudflare']);
 
   async function save(e: SubmitEvent) {
     e.preventDefault();
@@ -61,6 +64,7 @@
       });
       ipLists = await api.get<IpList[]>('/ip-lists');
       toasts.show('ok', t('Gespeichert.'));
+      void integrations.saved(['preview', 'anubis', 'authelia']);
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     } finally {
@@ -92,25 +96,12 @@
         cloudflare_token: token
       });
       cfToken = '';
+      void integrations.test('cloudflare');
       toasts.show('ok', token ? t('Cloudflare-Token gespeichert.') : t('Cloudflare-Token gelöscht.'));
     } catch (e) {
       toasts.show('bad', e instanceof Error ? e.message : String(e));
     } finally {
       cfSaving = false;
-    }
-  }
-
-  let testing = $state(false);
-  let testResult = $state<{ ok: boolean; detail: string } | null>(null);
-
-  async function testAuthelia() {
-    testing = true;
-    try {
-      testResult = await api.post<{ ok: boolean; detail: string }>('/settings/authelia/test');
-    } catch (e) {
-      testResult = { ok: false, detail: e instanceof Error ? e.message : String(e) };
-    } finally {
-      testing = false;
     }
   }
 </script>
@@ -265,6 +256,7 @@
         {/if}
       </div>
       {/if}
+      <ConnectionStatus kind="cloudflare" canTest={general.cloudflare_token_set} />
     </form>
 
     <DnsZonesCard />
@@ -297,6 +289,7 @@
         {t('Adresse von Anubis (vom Node aus, leer = aus)')}
         <input class="input mono" placeholder="http://anubis:8923" bind:value={general.anubis_url} />
       </label>
+      <ConnectionStatus kind="anubis" draft={{ url: general.anubis_url }} canTest={!!general.anubis_url.trim()} />
       <Toggle
         label={t('Interne Netze ohne Prüfung')}
         description={t('Anfragen aus den internen Netzen (oben) kommen ohne Rechenaufgabe durch.')}
@@ -324,6 +317,7 @@
         {t('Adresse von Gotenberg (vom Controller aus, leer = aus)')}
         <input class="input mono" placeholder="http://gotenberg:3000" bind:value={general.preview_url} />
       </label>
+      <ConnectionStatus kind="preview" draft={{ url: general.preview_url }} canTest={!!general.preview_url.trim()} />
       <div class="row"><Button type="submit" label={saving ? t('Speichert …') : t('Speichern')} disabled={saving} /></div>
     </form>
 
@@ -336,18 +330,14 @@
         {t('Adresse der Authelia-Instanz (vom Node aus)')}
         <input class="input mono" placeholder={t('http://authelia:9091 oder https://auth.beispiel.de')} bind:value={general.authelia_url} />
       </label>
+      <ConnectionStatus kind="authelia" draft={{ url: general.authelia_url }} canTest={!!general.authelia_url.trim()} />
       <div class="field">
         {t('An den Dienst weitergereichte Header')}
         <ChipInput bind:values={general.authelia_headers} label={t('Header hinzufügen')} placeholder={t('Remote-User')} />
       </div>
       <div class="row">
         <Button type="submit" label={saving ? t('Speichert …') : t('Speichern')} disabled={saving} />
-        <Button variant="secondary" label={testing ? t('Prüft …') : t('Verbindung testen')} disabled={testing || !general.authelia_url} onClick={testAuthelia} />
-        {#if testResult}
-          <span class="small" class:ok={testResult.ok} class:bad={!testResult.ok}>{testResult.detail}</span>
-        {/if}
       </div>
-      <p class="muted small">{t('Getestet wird vom Controller aus; erst speichern, dann testen.')}</p>
     </form>
   {/if}
 </AppShell>
@@ -367,18 +357,12 @@
     margin: 0;
     line-height: 1.5;
   }
-  .ok {
-    color: var(--ok-text);
-  }
   .autoban {
     display: flex;
     flex-direction: column;
     gap: 12px;
     padding-top: 12px;
     border-top: 1px solid var(--border);
-  }
-  .bad {
-    color: var(--bad-text);
   }
   code {
     font-family: var(--font-mono);
