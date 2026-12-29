@@ -1,1039 +1,926 @@
 # Changelog
 
-Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelog.com/de/),
-Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
-[docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
+**English** · [Deutsch](CHANGELOG.de.md)
+
+All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/),
+versions follow [Semantic Versioning](https://semver.org/). Upgrade notes:
+[docs/en/operations.md](docs/en/operations.md#updating-upgrade-path).
+
+## [Unreleased]
+
+### Added
+- **Changelog in English** (`CHANGELOG.md`), the German version is now `CHANGELOG.de.md`. Release notes
+  on GitHub contain both languages.
+- The README states right at the top that Tesseract was created with the help of AI (Claude Code).
 
 ## [1.50.1] – 2026-12-29
 
-### Hinzugefügt
-- **Dokumentation auf Englisch** unter `docs/en/`, mit Umschalter auf jeder Seite. Roadmap, Changelog und
-  der alte Audit-Bericht bleiben deutsch.
-- `node scripts/docs.mjs` prüft beide Fassungen, interne Links und Sprungmarken, auch in der CI.
+### Added
+- **Documentation in English** under `docs/en/`, with a language switch on every page. Roadmap, changelog
+  and the old audit report stay in German.
+- `node scripts/docs.mjs` checks both versions, internal links and anchors, also in the CI.
 
-### Geändert
-- **README auf Englisch und Deutsch**, kürzer und auf aktuellem Stand, mit Vergleich, optionalen
-  Diensten und neuen Screenshots in beiden Sprachen. Entwicklungsdetails stehen jetzt in
-  `docs/contributing.md`.
-- Deutsche Dokumentation auf den aktuellen Stand gebracht, u. a. Architektur, Aufbewahrung der
-  Geräteschlüssel und Wechsel der Root-CA. `.env.example` nennt das Profil `grafana`.
+### Changed
+- **README in English and German**, shorter and up to date, with a comparison, optional services and new
+  screenshots in both languages. Development details have moved to `docs/en/contributing.md`.
+- German documentation brought up to date, including architecture, storage of device keys and switching
+  the root CA. `.env.example` lists the `grafana` profile.
 
-### Behoben
-- Englische Oberfläche: Filter in Logs, Karte und Audit-Log, Schutz in der Hostliste und Angriffsarten
-  in der Statistik waren noch deutsch.
+### Fixed
+- English web interface: filters in logs, map and audit log, protection in the host list and attack types
+  in the statistics were still in German.
 
 ## [1.50.0] – 2026-12-29
 
-### Hinzugefügt
-- **Einstellungen › Datenschutz:** Checkliste, was Tesseract an personenbezogenen Daten speichert und
-  wie lange. „Empfohlene Einstellungen anwenden“ zeigt erst eine Vorschau mit der Zahl betroffener
-  Einträge und löscht nur nach Bestätigung. Nach dem Update ändert sich nichts von selbst. Kein
-  Ersatz für eine Rechtsberatung.
-- Neu einstellbar, auch für vorhandene Daten: IP-Adressen nach einer Frist kürzen, Parameter in
-  Adressen maskieren, Besucher ohne Adresse zählen, Fristen für Audit-Log und Log-Dateien von Caddy,
-  gekürzte Adressen für den externen Log-Speicher.
-- **Auskunft und Löschen je Person** (Nutzer › Person): alle Daten als JSON oder CSV; „Mit allen
-  Spuren löschen“ ersetzt den Namen auch im Audit-Log durch ein Pseudonym.
+### Added
+- **Settings › Privacy:** a checklist of the personal data Tesseract stores and for how long. “Apply
+  recommended settings” first shows a preview with the number of affected entries and only deletes after
+  confirmation. Nothing changes by itself after the update. Not a substitute for legal advice.
+- New settings, also for existing data: shorten IP addresses after a time limit, mask parameters in URLs,
+  count visitors without their address, time limits for the audit log and Caddy's log files, shortened
+  addresses for the external log store.
+- **Data export and erasure per person** (Users › person): all data as JSON or CSV; “Delete with all
+  traces” also replaces the name in the audit log with a pseudonym.
 
-### Geändert
-- Das Audit-Log lässt sich mit einer Frist versehen. Die Prüfsummenkette bleibt dabei prüfbar.
+### Changed
+- The audit log can be given a time limit. The checksum chain can still be verified.
 
 ## [1.49.0] – 2026-12-29
 
-### Hinzugefügt
-- **Stand der Integrationen:** Gotenberg, Anubis, Authelia, Loki/VictoriaLogs und Cloudflare zeigen
-  direkt an ihrer Karte, ob sie erreichbar sind – mit Grund und nächstem Schritt, z. B. „Name nicht
-  gefunden – ist das Compose-Profil eingeschaltet?“. Geprüft wird nach dem Speichern, beim Öffnen
-  der Seite und auf Knopfdruck, auch mit einer noch nicht gespeicherten Adresse.
-- Gotenberg, Anubis und Authelia werden von jedem Node aus geprüft, dessen Hosts sie nutzen (auf
-  weiteren Nodes ab Agent 1.49). Tesseract erkennt, wenn unter der Adresse ein anderer Dienst läuft.
-- Docker-Labels und IP-Listen zeigen ihren letzten Abgleich im selben Stil.
+### Added
+- **Status of the integrations:** Gotenberg, Anubis, Authelia, Loki/VictoriaLogs and Cloudflare show
+  directly on their card whether they are reachable – with reason and next step, e.g. that the name was
+  not found and whether the Compose profile is enabled. Checked after saving, when opening the page and
+  on demand, even with an address that has not been saved yet.
+- Gotenberg, Anubis and Authelia are checked from every node whose hosts use them (on further nodes from
+  agent 1.49). Tesseract recognises if a different service is running at the address.
+- Docker labels and IP lists show their last sync in the same style.
 
 ## [1.48.0] – 2026-12-29
 
-### Hinzugefügt
-- **Port-Übersicht** (Proxy-Hosts › Ports): belegte Ports je Server mit Suche. Tesseract schlägt
-  einen freien Port vor und prüft kurz, ob dort schon etwas antwortet. Ports für andere Dienste
-  lassen sich mit Notiz reservieren; mit Docker-Anbindung zählen auch veröffentlichte Ports der
-  Container (Agent-Nodes ab Agent 1.48).
-- **Warnung bei doppelt genutztem Port:** Beim Anlegen und Bearbeiten eines Hosts zeigt „Port noch
-  frei“, welcher Host dieselbe Adresse mit demselben Port nutzt, und bietet den nächsten freien an.
+### Added
+- **Port overview** (Proxy hosts › Ports): used ports per server with search. Tesseract suggests a free
+  port and briefly checks whether something already answers there. Ports for other services can be
+  reserved with a note; with the Docker connection, published container ports count too (agent nodes from
+  agent 1.48).
+- **Warning about a port used twice:** when creating and editing a host, a check shows which host uses the
+  same address with the same port and offers the next free one.
 
 ## [1.47.1] – 2026-12-29
 
-### Behoben
-- **Keine großen Lücken mehr** auf der Übersicht und unter Einstellungen › Allgemein: Die Karten
-  stehen in unabhängigen Spalten (höchstens drei), das Diagramm „Verkehr“ füllt die Höhe neben
-  „Dienste“, und „Letzte Ereignisse“ zeigt sechs Einträge – alle weiteren stehen im Audit-Log.
+### Fixed
+- **No more large gaps** on the overview and under Settings › General: the cards are arranged in
+  independent columns (three at most), the traffic chart fills the height next to “Services”, and “Recent
+  events” shows six entries – all others are in the audit log.
 
 ## [1.47.0] – 2026-12-29
 
-### Hinzugefügt
-- **Hostliste sortieren:** Ein Klick auf den Spaltenkopf sortiert nach Domain, Ziel, Node, Zugriff,
-  Anfragen oder Status, ein zweiter kehrt die Richtung um. IP-Adressen und Ports zählen nach
-  Zahlenwert. Die Auswahl bleibt im Browser gespeichert; auf dem Handy über „Sortieren nach“.
-- Die Hostliste kennzeichnet Dienste, die laut Uptime-Monitor nicht erreichbar sind.
+### Added
+- **Sort the host list:** clicking a column heading sorts by domain, target, node, access, requests or
+  status, a second click reverses the direction. IP addresses and ports are sorted by numeric value. The
+  browser remembers the choice; on phones via “Sort by”.
+- The host list marks services that are unreachable according to the uptime monitor.
 
 ## [1.46.2] – 2026-12-28
 
-### Geändert
-- **Verständliche Fehler bei E-Mail-Benachrichtigungen** statt „email: timed out“: Die Meldung
-  sagt, ob der Mailserver nicht erreichbar ist, die Verschlüsselung nicht zum Port passt oder die
-  Anmeldung abgelehnt wurde, und was zu prüfen ist.
-- Beim Wechsel der Verschlüsselung stellt sich der übliche Port mit um (587, 465, 25).
+### Changed
+- **Clear errors for email notifications** instead of “email: timed out”: the message says whether the
+  mail server is unreachable, the encryption does not match the port or the sign-in was rejected, and
+  what to check.
+- When you change the encryption, the usual port changes with it (587, 465, 25).
 
 ## [1.46.1] – 2026-12-28
 
-### Behoben
-- **Interne Netze gingen nach einem Neustart oder Update verloren**, wenn
-  `TESSERACT_INTERNAL_NETWORKS=` ohne Wert in der `.env` stand. Leere Werte legen jetzt nichts mehr
-  fest; ebenso bei Proxys, ACME-E-Mail und Log-Aufbewahrung.
+### Fixed
+- **Internal networks were lost after a restart or update** if `.env` contained
+  `TESSERACT_INTERNAL_NETWORKS=` without a value. Empty values no longer fix anything; the same goes for
+  proxies, ACME email and log retention.
 
-### Geändert
-- Über die `.env` festgelegte interne Netze und Proxys sind in der Oberfläche gesperrt, mit Hinweis
-  auf die Variable – bisher verschwanden Änderungen beim nächsten Start.
+### Changed
+- Internal networks and proxies fixed via `.env` are locked in the web interface, with a note about the
+  variable – previously, changes disappeared on the next start.
 
 ## [1.46.0] – 2026-12-28
 
-### Hinzugefügt
-- **Wer fragt an?** Neuer Reiter Statistik › Absender und Abschnitt in der Statistik jedes Hosts:
-  Anfragen nach Art (Browser, Apps, KI, Suchmaschinen, SEO, Linkvorschau, Überwachung, Scanner,
-  Browser aus Rechenzentren …), nach Dienst (z. B. GPTBot, ClaudeBot, Googlebot) und nach Firma bzw.
-  Netzbetreiber, dazu die häufigsten Adressen. Gilt auch für ältere Einträge.
-- **IP-Listen für die Einordnung** (Einstellungen › Integrationen, einzeln einschaltbar, täglich
-  erneuert): veröffentlichte Adressen von Google, Bing, Apple, DuckDuckGo, OpenAI, Perplexity und
-  Common Crawl prüfen, ob ein Bot echt ist; Spamhaus DROP, FireHOL Level 1, Blocklist.de und
-  Tor-Ausgänge kennzeichnen auffällige Adressen; eine Liste der Rechenzentren erkennt Server und
-  VPNs. Gesperrt wird dadurch nichts.
+### Added
+- **Who is asking?** New tab Statistics › Senders and a section in the statistics of every host: requests
+  by type (browsers, apps, AI, search engines, SEO, link previews, monitoring, scanners, browsers from
+  data centers …), by service (e.g. GPTBot, ClaudeBot, Googlebot) and by company or network operator, plus
+  the most frequent addresses. Also works for older entries.
+- **IP lists for classification** (Settings › Integrations, can be turned on individually, renewed daily):
+  published addresses of Google, Bing, Apple, DuckDuckGo, OpenAI, Perplexity and Common Crawl verify
+  whether a bot is genuine; Spamhaus DROP, FireHOL Level 1, Blocklist.de and Tor exits mark suspicious
+  addresses; a list of data centers recognises servers and VPNs. None of this blocks anything.
 
 ## [1.45.0] – 2026-12-28
 
-### Hinzugefügt
-- **Vorschaubild je Host** (Host › Allgemein): Ein optionaler Dienst (Gotenberg, Compose-Profil
-  `preview`) nimmt das Ziel täglich und auf Knopfdruck auf; auf weiteren Nodes macht das der Agent.
-  Einschalten unter Einstellungen › Integrationen › Vorschaubilder ([Anleitung](docs/deployment.md)).
-- Neue Dienste und Netze in `compose.yaml` und der Node-Vorlage – für Vorschaubilder auf
-  bestehenden Installationen die Dateien übernehmen.
+### Added
+- **Preview image per host** (Host › General): an optional service (Gotenberg, Compose profile `preview`)
+  captures the target daily and on demand; on further nodes the agent does this. Turn it on under
+  Settings › Integrations › Preview images
+  ([guide](docs/en/deployment.md#preview-images-of-the-hosts-optional)).
+- New services and networks in `compose.yaml` and the node template – for preview images on existing
+  installations, take over these files.
 
 ## [1.44.0] – 2026-12-28
 
-### Hinzugefügt
-- **Hosts direkt öffnen:** Ein Symbol neben der Domain öffnet den Dienst in einem neuen Tab – in der
-  Hostliste, in der Übersicht unter „Dienste“ und im Kopf der Host-Seiten.
-- **Notizen zu Hosts:** Kurze Stichpunkte unter Host › Allgemein, sofort gespeichert, ohne neue
-  Version und ohne Übertragung an Caddy. Die Hostliste zeigt sie als Symbol mit Tooltip, die Suche
-  findet sie.
+### Added
+- **Open hosts directly:** an icon next to the domain opens the service in a new tab – in the host list, in
+  the overview under “Services” and in the header of the host pages.
+- **Notes on hosts:** short bullet points under Host › General, saved immediately, without a new version
+  and without applying to Caddy. The host list shows them as an icon with a tooltip, and the search finds
+  them.
 
 ## [1.43.1] – 2026-12-28
 
-### Behoben
-- **„Node getrennt“, obwohl der Node online ist:** Bekam der Agent beim Neustart des Controllers
-  eine Antwort ohne JSON, endete seine Config-Schleife still. Er meldete weiter seinen Status
-  (online), holte aber keine Config und keine Prüfungen mehr ab. Die Schleifen fangen jetzt jeden
-  Fehler ab und versuchen es erneut.
-- **Uptime-Monitor:** Liefert ein verbundener Node keine Prüfergebnisse, bleibt der alte Stand
-  „nicht erreichbar – Node getrennt“ nicht mehr stehen. Die Übersicht zeigt stattdessen einen
-  Hinweis je Node („Überwachung auf … gestört“).
-- Host › Verlauf: Hosts ohne gespeicherte Version zeigen einen Hinweis statt einer leeren Karte.
-- Knopf „Wartung“ ohne Auslassungspunkte; abgeschnittene Zustände unter Statistik › Betrieb
-  stehen vollständig im Tooltip.
+### Fixed
+- **“Node disconnected” although the node is online:** if the agent received a non-JSON response while the
+  controller was restarting, its config loop ended silently. It kept reporting its status (online) but no
+  longer fetched configs or checks. The loops now catch every error and try again.
+- **Uptime monitor:** if a connected node delivers no check results, the old state “unreachable – node
+  disconnected” no longer remains. Instead, the overview shows a note per node that its monitoring is
+  disrupted.
+- Host › History: hosts without a saved version show a note instead of an empty card.
+- “Maintenance” button without an ellipsis; truncated states under Statistics › Operations are shown in
+  full in the tooltip.
 
-**Hinweis:** Den Agent auf betroffenen Nodes einmal aktualisieren oder neu starten.
+**Note:** update or restart the agent once on affected nodes.
 
 ## [1.43.0] – 2026-12-10
 
-### Hinzugefügt
-- **Mehr Statistik zu Personen** ([#53](https://github.com/HiCubeBot/tesseract/issues/53)):
-  - Neuer Reiter **Nutzer › Person › Statistik**: Anfragen und Daten über die Zeit mit
-    Vorzeitraum (Ausschnitt aufziehbar wie bei Host › Statistik), genutzte Dienste mit Anteil und
-    zuletzt genutzt, Geräte im Vergleich mit System und Browser bzw. App aus dem User-Agent,
-    Heatmap Wochentag × Uhrzeit, Abgelehnte nach Grund, Host-Anmeldungen (Erfolg, Fehlversuche,
-    Faktoren) und Standorte.
-  - **Mein Zugang** zeigt dieselbe Statistik für die eigene Person (auch Rolle „Eigene Dienste“).
-  - **Statistik › Nutzung** erweitert: aktive Personen je Tag und Woche, neue Personen und
-    Geräte, ungenutzt seit 14/30/90 Tagen (zum Aufräumen), bald ablaufende Zertifikate mit
-    letzter Nutzung, Host-Anmeldungen, Ranking nach Anfragen bzw. Daten, Filter nach Gruppe.
-  - Funktioniert mit SQLite, Loki und VictoriaLogs. API: `/api/stats/person`, `/api/stats/me`,
+### Added
+- **More statistics about people** ([#53](https://github.com/HiCubeBot/tesseract/issues/53)):
+  - New tab **Users › person › Statistics**: requests and data over time with the previous period (select a
+    range by dragging, as under Host › Statistics), used services with share and last use, comparison of
+    devices with system and browser or app from the user agent, heatmap weekday × time, denied by reason,
+    host sign-ins (success, failures, factors) and locations.
+  - **My access** shows the same statistics for your own person (also for the role “Own services”).
+  - **Statistics › Usage** extended: active people per day and week, new people and devices, unused for
+    14/30/90 days (for cleaning up), certificates expiring soon with last use, host sign-ins, ranking by
+    requests or data, filter by group.
+  - Works with SQLite, Loki and VictoriaLogs. API: `/api/stats/person`, `/api/stats/me`,
     `/api/stats/people`.
-  - Log-Suche: `person:anna` (bzw. `person:"Anna Muster"`).
+  - Log search: `person:anna` (or `person:"Anna Muster"`).
 
 ## [1.42.0] – 2026-12-10
 
-### Hinzugefügt
-- **Standorte und auffällige Ortswechsel** ([#52](https://github.com/HiCubeBot/tesseract/issues/52)):
-  - Neuer Tab **Nutzer › Person › Standorte**: Karte, Orte mit Netzbetreiber und Geräten,
-    Verlauf je Gerät, IP-Adresse und Stunde (mit Link zu den Logs dieser Stunde), Warnungen.
-  - Erfasst beim Einlesen der Zugriffs-Logs (Geräte mit Zertifikat) und bei der
-    Host-Anmeldung (Personen ohne Zertifikat) – mit SQLite, Loki und VictoriaLogs.
-  - Erkennung: unmöglicher Ortswechsel (> 900 km/h, einstellbar; Toleranz für Mobilfunk und
-    VPN), gleichzeitige Nutzung eines Geräts, neues Land, neuer Netzbetreiber, Zugriff aus einem
-    Rechenzentrum. Bekannte Netze und private Adressen zählen nie.
-  - Reaktion je Regel: aus, nur anzeigen, benachrichtigen (neues Ereignis „Auffälliger
-    Standortwechsel“) oder **Gerät vorläufig sperren** – das Zertifikat bleibt gültig, Caddy
-    lässt das Gerät bis zur Freigabe nicht durch, Host-Anmeldungen der Person enden.
-  - „Bekannt“ (Land bzw. Netzbetreiber gilt X Tage als normal) und „Erledigt“; alles im
-    Audit-Log. Offene Warnungen und vorläufig gesperrte Geräte stehen unter Nutzer.
-  - Einstellungen › Allgemein › Standorte; abschalten löscht alle Standortdaten. Aufbewahrung
-    wie die Logs. Doku mit Datenschutz-Abschnitt: [docs/standorte.md](docs/standorte.md).
+### Added
+- **Locations and unusual location changes** ([#52](https://github.com/HiCubeBot/tesseract/issues/52)):
+  - New tab **Users › person › Locations**: map, places with network operator and devices, history by device,
+    IP address and hour (with a link to the logs of that hour), warnings.
+  - Recorded when reading the access logs (devices with a certificate) and on host sign-in (people without
+    a certificate) – with SQLite, Loki and VictoriaLogs.
+  - Detection: impossible travel (> 900 km/h, adjustable; tolerance for mobile networks and VPN),
+    simultaneous use of a device, new country, new network operator, access from a data center. Known
+    networks and private addresses never count.
+  - Reaction per rule: off, show only, notify (new event “Unusual location change”) or **suspend the
+    device** – the certificate stays valid, Caddy does not let the device through until it is released, and
+    the person's host sign-ins end.
+  - “Known” (country or network operator counts as normal for X days) and “Resolved”; everything in the
+    audit log. Open warnings and suspended devices are listed under Users.
+  - Settings › General › Locations; turning it off deletes all location data. Retention like the logs.
+    Documentation with a privacy section: [docs/en/standorte.md](docs/en/standorte.md).
 
 ### Upgrade
-- Nach dem Update ist die Erfassung an und jede Regel steht auf „nur anzeigen“ – es wird nichts
-  gesperrt und nichts gemeldet, bis du das unter Einstellungen › Allgemein › Standorte änderst.
+- After the update, recording is on and every rule is set to “show only” – nothing is suspended and nothing
+  is reported until you change this under Settings › General › Locations.
 
 ## [1.41.0] – 2026-12-10
 
-### Hinzugefügt
-- **Zeitraum im Diagramm aufziehen** ([#51](https://github.com/HiCubeBot/tesseract/issues/51)):
-  - In den Linien- und Säulendiagrammen von Host › Statistik, Statistik › Verkehr, Sicherheit
-    und Bot-Schutz einen Zeitraum mit gedrückter Maustaste aufziehen, wie in Grafana. Auf
-    Touch-Geräten lang drücken und ziehen oder mit zwei Fingern aufspannen.
-  - Der Ausschnitt gilt für die ganze Seite (Kennzahlen, Herkunft, Pfade, Abgelehnte) und steht
-    als Chip neben 24 Stunden, 7 Tage, 30 Tage („Sa 19:00 – 21:00 ✕“), mit **Zurück** und
-    **Herauszoomen**.
-  - Feinere Schritte bei kurzen Ausschnitten: bis 2 Stunden je Minute, bis 8 Stunden je
-    5 Minuten.
-  - Zeitraum in der URL (`?from=…&to=…`) zum Teilen.
-  - Klick auf einen Balken bzw. Punkt öffnet die Logs aus genau diesem Zeitfenster; die
-    Logs-Seite zeigt das Fenster als Chip.
-  - API: `/api/stats/{host,traffic,security,bots,geo,countries}` und `/api/logs` nehmen `from`
-    und `to` an, für SQLite, Loki und VictoriaLogs. Der Vorzeitraum ist gleich lang und liegt
-    direkt davor.
+### Added
+- **Select a period by dragging in the chart** ([#51](https://github.com/HiCubeBot/tesseract/issues/51)):
+  - In the line and column charts of Host › Statistics, Statistics › Traffic, Security and Bot protection,
+    drag a period with the mouse button held down, as in Grafana. On touch devices, long press and drag or
+    use two fingers.
+  - The range applies to the whole page (key figures, origin, paths, denied) and appears as a chip next to 24
+    hours, 7 days, 30 days (“Sat 19:00 – 21:00 ✕”), with **Back** and **Zoom out**.
+  - Finer steps for short ranges: up to 2 hours per minute, up to 8 hours per 5 minutes.
+  - Period in the URL (`?from=…&to=…`) for sharing.
+  - Clicking a bar or point opens the logs of exactly this time window; the logs page shows the window as a
+    chip.
+  - API: `/api/stats/{host,traffic,security,bots,geo,countries}` and `/api/logs` accept `from` and `to`, for
+    SQLite, Loki and VictoriaLogs. The previous period has the same length and lies directly before.
 
-### Behoben
-- SQLite: Zeitreihen wurden pro Sekunde statt pro Stunde gruppiert (Kommazahl-Division); die
-  Ergebnisse stimmten, die Abfragen waren aber unnötig groß.
-- Loki: Zeitreihen sind jetzt an der Schrittweite ausgerichtet (nicht nur an der vollen Stunde).
+### Fixed
+- SQLite: time series were grouped per second instead of per hour (floating-point division); the results were
+  correct, but the queries were unnecessarily large.
+- Loki: time series are now aligned to the step size (not only to the full hour).
 
 ## [1.40.0] – 2026-12-10
 
-### Hinzugefügt
-- **Wartungsfenster im Uptime-Monitor** ([#54](https://github.com/HiCubeBot/tesseract/issues/54)):
-  - Pro Host unter Allgemein › Überwachung: wiederkehrende Fenster (täglich oder an bestimmten
-    Wochentagen, auch über Mitternacht wie 23:30–01:00) und einmalige Fenster mit Datum, je mit
-    Notiz, dazu eine optionale Nachfrist in Minuten.
-  - Im Fenster prüft der Monitor weiter, meldet aber nichts. Ein Ausfall zählt als „Wartung“,
-    nicht als Vorfall, und nicht gegen die Verfügbarkeit (Statistik › Betrieb, Statusseite).
-  - Ist der Dienst nach dem Fenster (samt Nachfrist) noch nicht erreichbar, kommt die Meldung
-    wie sonst.
-  - Zeiten gelten in der Zeitzone des Controllers, neu: `TESSERACT_TIMEZONE` (sonst `TZ`, sonst
-    UTC). Bei der Zeitumstellung bleibt ein Fenster bei seiner Ortszeit.
-  - Host-Liste („Wartung bis 00:45“), Statistik › Betrieb und Statusseite zeigen das laufende
-    Fenster, die Host-Seite die nächsten Fenster. Änderungen stehen im Audit-Log und im Verlauf.
-  - Der Wartungsmodus aus #48 unterdrückt die Meldungen wie bisher.
-  - Details: [docs/operations.md](docs/operations.md#wartungsfenster-im-uptime-monitor).
+### Added
+- **Maintenance windows in the uptime monitor** ([#54](https://github.com/HiCubeBot/tesseract/issues/54)):
+  - Per host under General › Monitoring: recurring windows (daily or on certain weekdays, also past midnight
+    such as 23:30–01:00) and one-off windows with a date, each with a note, plus an optional grace period in
+    minutes.
+  - During the window the monitor keeps checking but reports nothing. An outage counts as “Maintenance”, not
+    as an incident, and not against availability (Statistics › Operations, status page).
+  - If the service is still unreachable after the window (including the grace period), it is reported as
+    usual.
+  - Times apply in the controller's time zone, new: `TESSERACT_TIMEZONE` (otherwise `TZ`, otherwise UTC). When
+    the clocks change, a window keeps its local time.
+  - Host list (“Maintenance until 00:45”), Statistics › Operations and the status page show the current window,
+    the host page shows the next windows. Changes are recorded in the audit log and the history.
+  - The maintenance mode from #48 still suppresses the notifications.
+  - Details: [docs/en/operations.md](docs/en/operations.md#maintenance-windows-in-the-uptime-monitor).
 
-### Hinweis
-- Datenbank-Migration `0039` (Spalten `monitor_windows`, `monitor_grace` an `hosts`).
+### Note
+- Database migration `0039` (columns `monitor_windows`, `monitor_grace` on `hosts`).
 
 ## [1.39.0] – 2026-12-09
 
-### Hinzugefügt
-- **Wartungsmodus** ([#48](https://github.com/HiCubeBot/tesseract/issues/48)):
-  - Wartung pro Host (Kopf der Host-Seite) oder für mehrere Hosts (Auswahl in der Host-Liste),
-    sofort oder geplant mit Beginn und Ende, für den ganzen Host oder nur bestimmte Pfade.
-  - Besucher bekommen `503` mit `Retry-After` und eine frei gestaltbare Wartungsseite:
-    Markdown oder eigenes HTML, Logo und Dateien eingebettet (bis 1 MB), Countdown,
-    deutsch/englisch, Vorschau im Editor, strenge Content-Security-Policy.
-  - Vorlagen unter Einstellungen › Wartungsseiten (Standard, Geplante Wartung, Umzug).
-  - Ausnahmen: Admin-Geräte, freigegebene Geräte des Hosts, interne Netze, IP-Listen, Pfade.
-  - Uptime-Monitor meldet während der Wartung keinen Ausfall; die Statusseite zeigt laufende und
-    geplante Wartungen.
-  - Audit-Log und – optional – Benachrichtigungen „Wartung begonnen“/„Wartung beendet“.
-  - Details: [docs/operations.md](docs/operations.md#wartungsmodus).
+### Added
+- **Maintenance mode** ([#48](https://github.com/HiCubeBot/tesseract/issues/48)):
+  - Maintenance per host (header of the host page) or for several hosts (selection in the host list),
+    immediately or scheduled with start and end, for the whole host or only certain paths.
+  - Visitors get `503` with `Retry-After` and a freely designed maintenance page: Markdown or your own HTML,
+    embedded logo and files (up to 1 MB), countdown, German/English, preview in the editor, strict content
+    security policy.
+  - Templates under Settings › Maintenance pages (standard, planned maintenance, relocation).
+  - Exceptions: admin devices, the host's approved devices, internal networks, IP lists, paths.
+  - The uptime monitor reports no outage during maintenance; the status page shows current and planned
+    maintenance.
+  - Audit log and – optionally – notifications “Maintenance started”/“Maintenance ended”.
+  - Details: [docs/en/operations.md](docs/en/operations.md#maintenance-mode).
 
-### Hinweis
-- Datenbank-Migration `0038` (neue Spalten an `hosts`, Tabelle `maintenance_templates`).
-- Geplanter Beginn und geplantes Ende brauchen einen laufenden Controller.
+### Note
+- Database migration `0038` (new columns on `hosts`, table `maintenance_templates`).
+- A scheduled start and end need a running controller.
 
 ## [1.38.0] – 2026-12-09
 
-### Hinzugefügt
-- **Nodes aus dem Controller aktualisieren** ([#30](https://github.com/HiCubeBot/tesseract/issues/30)):
-  - Nodes zeigt „Update verfügbar“, wenn ein Agent älter ist als der Controller, oben eine
-    Übersicht mit **Alle aktualisieren** und je Node **Aktualisieren**.
-  - Neuer optionaler Dienst `updater` auf den Nodes (Compose-Profil `updater`, einschalten mit
-    `node.sh --update --updater`): setzt die Version in der `.env`, lädt die Images, startet
-    Caddy und Agent neu und stellt die alte Version wieder her, wenn sich der neue Agent nicht
-    binnen 3 Minuten meldet. Der Agent selbst bekommt keinen Zugriff auf Docker.
-  - Gestaffelt: immer nur ein Node gleichzeitig; schlägt einer fehl, bleiben die übrigen
-    unverändert.
-  - Ohne Updater zeigt Nodes den Befehl zum Aktualisieren von Hand.
-  - Audit-Log (Start, Erfolg, Fehler) und Benachrichtigungen „Node aktualisiert“,
-    „Update eines Nodes fehlgeschlagen“ und – nach 3 Tagen – „Node veraltet“.
+### Added
+- **Update nodes from the controller** ([#30](https://github.com/HiCubeBot/tesseract/issues/30)):
+  - Nodes shows “Update available” if an agent is older than the controller, with an overview and **Update
+    all** at the top and **Update** per node.
+  - New optional service `updater` on the nodes (Compose profile `updater`, turn on with
+    `node.sh --update --updater`): sets the version in `.env`, pulls the images, restarts Caddy and the agent,
+    and restores the old version if the new agent does not report back within 3 minutes. The agent itself gets
+    no access to Docker.
+  - Staggered: only one node at a time; if one fails, the others stay unchanged.
+  - Without the updater, Nodes shows the command for updating by hand.
+  - Audit log (start, success, errors) and notifications “Node updated”, “Node update failed” and – after 3
+    days – “Node outdated”.
 
-### Hinweis
-- Der Updater bindet den Docker-Socket ein (Root-Rechte auf dem Node) und ist deshalb
-  ausgeschaltet, bis `--updater` gesetzt wird. Details: [docs/agent.md](docs/agent.md#nodes-aus-dem-controller-aktualisieren).
-- Bestehende Nodes brauchen einmal von Hand das Update auf diese Version (mit `--updater`), danach
-  geht es aus dem Controller.
+### Note
+- The updater mounts the Docker socket (root rights on the node) and is therefore turned off until `--updater`
+  is set. Details: [docs/en/agent.md](docs/en/agent.md#updating-nodes-from-the-controller).
+- Existing nodes need to be updated to this version by hand once (with `--updater`); after that it works from
+  the controller.
 
 ## [1.37.0] – 2026-12-09
 
-### Hinzugefügt
-- **Karte überarbeitet** ([#50](https://github.com/HiCubeBot/tesseract/issues/50)):
-  - Ab Zoom 3 lädt die Karte genauere Grenzen (Natural Earth 50m) nach – kleine Länder wie
-    Luxemburg, Malta oder Singapur sind sichtbar und anklickbar, Punkte ebenfalls.
-  - **Länder eingefärbt** nach Anzahl (logarithmisch, mit Legende); Darstellung Punkte,
-    Länder oder beides.
-  - Bei „Alle“ zeigt ein **roter Ring** den Anteil der Abgelehnten je Punkt.
-  - **Filter nach Host**; Host › Statistik verlinkt direkt auf die Karte des Hosts.
-  - **Stadt oder Netzbetreiber anklicken:** Anfragen, Abgelehnte und die häufigsten Adressen,
-    je mit Link zu den Logs und „Sperren“ (die IP oder ihr /24 bzw. /64, 24 Stunden).
-  - Neue Suchbegriffe in den Logs: `city:Karlsruhe`, `asn:AS3320`.
-  - Vollbild, Bedienung per Tastatur (Pfeile, +/−, 0, Esc), Tabelle als barrierefreie
-    Alternative, besserer Kontrast im dunklen Design, kompakte Bedienelemente auf dem Handy.
+### Added
+- **Map reworked** ([#50](https://github.com/HiCubeBot/tesseract/issues/50)):
+  - From zoom 3 the map loads more precise borders (Natural Earth 50m) – small countries such as Luxembourg,
+    Malta or Singapore are visible and clickable, and so are points.
+  - **Countries coloured** by count (logarithmic, with a legend); display as points, countries or both.
+  - With “All”, a **red ring** shows the share of denied requests per point.
+  - **Filter by host**; Host › Statistics links directly to the host's map.
+  - **Click a city or network operator:** requests, denied and the most frequent addresses, each with a link to
+    the logs and “Block” (the IP or its /24 or /64, 24 hours).
+  - New search terms in the logs: `city:Karlsruhe`, `asn:AS3320`.
+  - Full screen, keyboard control (arrows, +/−, 0, Esc), table as an accessible alternative, better contrast in
+    dark mode, compact controls on phones.
 
 ## [1.36.0] – 2026-12-09
 
-### Hinzugefügt
-- **Grafana-Dashboards im Repository** ([#49](https://github.com/HiCubeBot/tesseract/issues/49)):
-  - `docker/grafana/dashboards/` mit Dashboards für Prometheus (Nodes und Versionen,
-    Anfragen, Fehler, Zertifikate), Loki und VictoriaLogs (Anfragen je Host, Abgelehnte nach
-    Grund, WAF-Regeln, Länder, Top-IPs, Netzbetreiber, Antwortzeiten, Logs). Variablen für
-    Datenquelle, Node und Host, keine fest eingetragenen UIDs.
-  - **Wege der Anfragen** als Sankey-Diagramm: Herkunft (Zertifikat, benanntes Netz, LAN,
-    Internet) → Host → Ergebnis (durchgelassen, WAF, mTLS, IP …).
-  - Optionales **Grafana im Compose-Stack** (Profil `grafana`) mit Provisioning für
-    Datenquellen und Dashboards; die Plugins werden beim Start installiert.
-  - Der Download unter Einstellungen › Metriken liefert genau diese Dateien aus (auch für Loki
-    und VictoriaLogs), ein Test prüft das.
-- Neue Metriken: `tesseract_node_info` (Versionen von Agent und Caddy je Node),
-  `tesseract_certificate_expiry_timestamp_seconds` (CA, Node-Zertifikate, hochgeladene
-  Zertifikate).
-- Label `origin` an `tesseract_requests_total` und Feld `origin` für Loki/VictoriaLogs.
+### Added
+- **Grafana dashboards in the repository** ([#49](https://github.com/HiCubeBot/tesseract/issues/49)):
+  - `docker/grafana/dashboards/` with dashboards for Prometheus (nodes and versions, requests, errors,
+    certificates), Loki and VictoriaLogs (requests per host, denied by reason, WAF rules, countries, top IPs,
+    network operators, response times, logs). Variables for data source, node and host, no hard-coded UIDs.
+  - **Paths of the requests** as a Sankey diagram: origin (certificate, named network, LAN, internet) → host →
+    result (let through, WAF, mTLS, IP …).
+  - Optional **Grafana in the Compose stack** (profile `grafana`) with provisioning for data sources and
+    dashboards; the plugins are installed on start.
+  - The download under Settings › Metrics delivers exactly these files (also for Loki and VictoriaLogs), verified
+    by a test.
+- New metrics: `tesseract_node_info` (agent and Caddy versions per node),
+  `tesseract_certificate_expiry_timestamp_seconds` (CA, node certificates, uploaded certificates).
+- Label `origin` on `tesseract_requests_total` and field `origin` for Loki/VictoriaLogs.
 
-### Geändert
-- VictoriaLogs im Compose-Stack standardmäßig v1.54.0 (vom Grafana-Plugin vorausgesetzt).
+### Changed
+- VictoriaLogs in the Compose stack is v1.54.0 by default (required by the Grafana plugin).
 
 ## [1.35.1] – 2026-11-30
 
-### Behoben
-- **Zugriffsrechte nach jedem Update weg:** SQLite baut bei manchen Migrationen die Tabelle
-  `hosts` neu auf (neue Tabelle, Daten kopieren, alte löschen, umbenennen). Weil die
-  Fremdschlüssel dabei aktiv waren, löschte das Entfernen der alten Tabelle per
-  `ON DELETE CASCADE` alle abhängigen Zeilen: Freigaben der Hosts, Pfad-Regeln, Bereiche,
-  Netz-Regeln und den Versionsverlauf. Migrationen laufen jetzt mit abgeschalteten
-  Fremdschlüsseln, danach prüft Tesseract die Verweise (`PRAGMA foreign_key_check`).
-  Ein Test migriert eine Datenbank mit Freigaben von 0032 bis zum aktuellen Stand.
+### Fixed
+- **Access rights gone after every update:** for some migrations, SQLite rebuilds the `hosts` table (new table,
+  copy data, delete the old one, rename). Because foreign keys were active, removing the old table deleted all
+  dependent rows via `ON DELETE CASCADE`: the hosts' grants, path rules, areas, network rules and version
+  history. Migrations now run with foreign keys turned off, and Tesseract then checks the references
+  (`PRAGMA foreign_key_check`). A test migrates a database with grants from 0032 to the current state.
 
 ### Upgrade
-- Schon verlorene Freigaben, Bereiche und Versionen stellt das Update nicht wieder her.
-  Entweder unter Zugriff neu vergeben oder eine Sicherung von **vor** dem letzten Update
-  einspielen (Einstellungen › Sicherungen) und danach auf 1.35.1 aktualisieren.
+- The update does not restore grants, areas and versions that are already lost. Either grant them again under
+  Access, or restore a backup from **before** the last update (Settings › Backup) and then update to 1.35.1.
 
 ## [1.35.0] – 2026-11-30
 
-### Hinzugefügt
-- **Netze und Sicherheit je nach Netz** ([#39](https://github.com/HiCubeBot/tesseract/issues/39)):
-  - Die IP-Listen heißen jetzt **Netze** und haben eine optionale Notiz (z. B. „VLAN 20,
-    Switch im Keller“); ein Netz kann mehrere Bereiche haben. Alle bisherigen Listen bleiben
-    erhalten, „Interne Netze“ und vertrauenswürdige Proxys nutzen sie weiter.
-  - **Eigene Netze pro Host** zusätzlich zu den zentralen.
-  - Host › Sicherheit › **Je nach Netz unterschiedlich (Erweitert)**, standardmäßig aus:
-    Regeln in fester Reihenfolge Netz → Zugriff (öffentlich, nur mit Zertifikat, gesperrt),
-    Freigaben, WAF-Modus und Paranoia-Level, Host-Anmeldung, Authelia – plus „Alle anderen“
-    mit den Einstellungen des Hosts. Die erste passende Regel gilt, Bereiche gelten weiter.
-  - Netze ohne Zertifikatspflicht: Caddy fragt beim Handshake nur noch nach dem Zertifikat
-    und prüft pro Anfrage.
-  - Die greifende Netz-Regel steht im Zugriffs-Log (auch Loki/VictoriaLogs) und ist mit
-    `net:` suchbar.
+### Added
+- **Networks and security by network** ([#39](https://github.com/HiCubeBot/tesseract/issues/39)):
+  - The IP lists are now called **Networks** and have an optional note (e.g. “VLAN 20, switch in the basement”);
+    a network can have several ranges. All existing lists are kept, and “Internal networks” and trusted proxies
+    still use them.
+  - **Networks per host** in addition to the central ones.
+  - Host › Security › **different settings by network (advanced)**, off by default: rules in a fixed order network
+    → access (public, certificate only, blocked), grants, WAF mode and paranoia level, host sign-in, Authelia –
+    plus “Everyone else” with the host's settings. The first matching rule applies, and areas still apply.
+  - Networks without a certificate requirement: during the handshake, Caddy only asks for the certificate and
+    checks per request.
+  - The applied network rule is in the access log (also Loki/VictoriaLogs) and can be searched with `net:`.
 
 ### Upgrade
-- Datenbank-Migration `0036`.
+- Database migration `0036`.
 
 ## [1.34.0] – 2026-11-30
 
-### Hinzugefügt
-- **Host-Anmeldung mit Passkey / Hardware-Token** ([#42](https://github.com/HiCubeBot/tesseract/issues/42)):
-  - WebAuthn-Schlüssel gehören zur Person, mehrere möglich (z. B. Haupt- und Ersatz-Token).
-    Registrieren über den Einrichtungslink („Sicherheitsschlüssel hinzufügen“ oder „Passkey
-    dieses Geräts“), entfernen durch die Person oder den Admin.
-  - Pro Host: gemeinsames Passwort an/aus und Faktor der Person – keiner, TOTP, Passkey oder
-    „TOTP oder Passkey“. Damit geht der Token als zweiter Faktor nach dem Passwort oder
-    passwortlos.
-  - Option „nur Hardware-Token“: Synchronisierte Passkeys zählen dann nicht (Flag „backup
-    eligible“).
-  - Gleiche WebAuthn-Grundlage wie die Admin-Passkeys; RP-ID ist die Controller-Domain. Weil
-    die Anmeldeseite dort läuft, gilt ein Passkey für Hosts unter allen Domains.
-  - Audit-Log für hinzugefügte und entfernte Schlüssel, Anmeldungen mit `passkey`/`passkey_hw`.
+### Added
+- **Host sign-in with passkey / hardware token** ([#42](https://github.com/HiCubeBot/tesseract/issues/42)):
+  - WebAuthn keys belong to the person, several are possible (e.g. main and spare token). Register via the setup
+    link (“Add security key” or “Passkey on this device”), remove by the person or the admin.
+  - Per host: shared password on/off and factor of the person – none, TOTP, passkey or “TOTP or passkey”. The
+    token thus works as a second factor after the password or passwordless.
+  - Option “Hardware tokens only”: synced passkeys then do not count (flag “backup eligible”).
+  - Same WebAuthn basis as the admin passkeys; the RP ID is the controller domain. Because the sign-in page runs
+    there, a passkey works for hosts under all domains.
+  - Audit log for added and removed keys, sign-ins with `passkey`/`passkey_hw`.
 
 ### Upgrade
-- Datenbank-Migration `0035`.
+- Database migration `0035`.
 
 ## [1.33.0] – 2026-11-30
 
-### Hinzugefügt
-- **Host-Anmeldung mit TOTP** ([#41](https://github.com/HiCubeBot/tesseract/issues/41)):
-  - TOTP gehört zur Person und gilt für alle Hosts. Einrichten über einen Einrichtungslink
-    (Nutzer › Person, 7 Tage, mit QR-Code): Die Person scannt den QR-Code mit ihrer
-    Authenticator-App und bekommt 10 Wiederherstellungscodes. Zurücksetzen durch den Admin.
-  - Pro Host wählbar: Passwort, Passwort + TOTP oder nur TOTP. Anmelden dürfen die für den
-    Host freigegebenen Personen (Name oder E-Mail + Code).
-  - Geheimnis verschlüsselt in der Datenbank, jeder Code nur einmal gültig, Bremse pro Person
-    (10 Fehlversuche in 15 Minuten) zusätzlich zur Bremse pro IP und Host.
-  - „Dieses Gerät 30 Tage merken“: weitere Hosts mit TOTP fragen auf diesem Gerät keinen Code
-    mehr; das Passwort eines Hosts gilt weiter nur für ihn.
-  - Der Dienst bekommt die Person als `Remote-User`/`Remote-Email`.
-  - Audit-Log mit Person, Wiederherstellungscodes und Änderungen an TOTP.
+### Added
+- **Host sign-in with TOTP** ([#41](https://github.com/HiCubeBot/tesseract/issues/41)):
+  - TOTP belongs to the person and works for all hosts. Set up via a setup link (Users › person, 7 days, with QR
+    code): the person scans the QR code with their authenticator app and gets 10 recovery codes. Reset by the
+    admin.
+  - Selectable per host: password, password + TOTP or only TOTP. The people granted access to the host may sign
+    in (name or email + code).
+  - Secret encrypted in the database, every code valid only once, throttling per person (10 failed attempts in 15
+    minutes) in addition to throttling per IP and host.
+  - “Remember this device for 30 days”: further hosts with TOTP no longer ask for a code on this device; a host's
+    password still only applies to that host.
+  - The service receives the person as `Remote-User`/`Remote-Email`.
+  - Audit log with person, recovery codes and changes to TOTP.
 
 ### Upgrade
-- Datenbank-Migration `0034`. Der Einrichtungslink `/a/*` und `/api/account/*` sind auf der
-  Controller-Domain öffentlich.
+- Database migration `0034`. The setup link `/a/*` and `/api/account/*` are public on the controller domain.
 
 ## [1.32.0] – 2026-11-30
 
-### Hinzugefügt
-- **Host-Anmeldung durch Tesseract** ([#40](https://github.com/HiCubeBot/tesseract/issues/40)):
-  Ein Host lässt sich mit einem gemeinsamen Passwort schützen – ohne Authelia und ohne
-  Gerätezertifikat (Host › Sicherheit › Host-Anmeldung).
-  - Caddy fragt per `forward_auth` beim Controller nach. Ohne Anmeldung geht es auf eine
-    schlichte Anmeldeseite unter der Controller-Domain (`/h/<id>`) und danach mit einem
-    Einmal-Code zurück zum Host. Agent-Nodes erreichen den Controller über `TESSERACT_DOMAIN`.
-  - Sitzungs-Cookie nur für die Host-Domain (`__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`),
-    Dauer 1 Stunde bis 30 Tage, Abmelden unter `/.tesseract/auth/logout`. Ein neues Passwort
-    beendet alle Anmeldungen.
-  - Gegen CSRF und Login-CSRF: Origin-Prüfung beim Anmelden, Einmal-Code an ein State-Cookie
-    des Browsers gebunden. Zurück geht es nur auf Pfade des Hosts (keine offene Weiterleitung).
-  - Bremse (5 Fehlversuche pro IP und Host in 15 Minuten), Fehlversuche zählen für die
-    Auto-Sperre, Audit-Log `host_login`/`host_login_failed`/`host_logout`.
-  - Pro Bereich ein- oder abschaltbar, z. B. `/api` ohne Anmeldung; neuer Log-Grund
-    „nicht angemeldet“.
+### Added
+- **Host sign-in by Tesseract** ([#40](https://github.com/HiCubeBot/tesseract/issues/40)): a host can be protected
+  with a shared password – without Authelia and without a device certificate (Host › Security › Host sign-in).
+  - Caddy asks the controller via `forward_auth`. Without a sign-in, the visitor is sent to a plain sign-in page
+    under the controller domain (`/h/<id>`) and then back to the host with a one-time code. Agent nodes reach the
+    controller via `TESSERACT_DOMAIN`.
+  - Session cookie only for the host domain (`__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`), duration 1 hour to
+    30 days, sign out under `/.tesseract/auth/logout`. A new password ends all sign-ins.
+  - Against CSRF and login CSRF: origin check when signing in, one-time code bound to a state cookie of the
+    browser. Redirects only go back to paths of the host (no open redirect).
+  - Throttling (5 failed attempts per IP and host in 15 minutes), failed attempts count towards the auto-ban, audit
+    log `host_login`/`host_login_failed`/`host_logout`.
+  - Can be turned on or off per area, e.g. `/api` without sign-in; new log reason “not signed in”.
 
 ### Upgrade
-- Datenbank-Migration `0033` (läuft beim Start). Die Anmeldeseite `/h/*` und `/api/hostauth/*`
-  sind auf der Controller-Domain öffentlich, auch mit `TESSERACT_ADMIN_NETWORKS`.
+- Database migration `0033` (runs on start). The sign-in page `/h/*` and `/api/hostauth/*` are public on the
+  controller domain, even with `TESSERACT_ADMIN_NETWORKS`.
 
 ## [1.31.1] – 2026-11-29
 
-### Behoben
-- **Host-Statistik „Fehler 500“ mit VictoriaLogs bzw. Loki:** Hat ein Host im Zeitraum oder
-  Vorzeitraum keine passenden Einträge (z. B. neue oder selten genutzte Hosts), liefert der
-  Log-Speicher für Median und Summen `NaN`. Das brach die Auswertung ab. Solche Werte zählen
-  jetzt als „keine Daten“.
+### Fixed
+- **Host statistics “Error 500” with VictoriaLogs or Loki:** if a host has no matching entries in the period or
+  previous period (e.g. new or rarely used hosts), the log store returns `NaN` for medians and sums. That aborted
+  the evaluation. Such values now count as “no data”.
 
 ## [1.31.0] – 2026-11-29
 
-### Hinzugefügt
-- **Mobile Ansicht für das ganze Control Panel** ([#37](https://github.com/HiCubeBot/tesseract/issues/37)):
-  - Unter 820 px Breite eine Kopfleiste mit Menüknopf; die Seitenleiste fährt von links herein
-    und schließt beim Seitenwechsel, mit Escape oder Tippen daneben.
-  - Tabellen werden auf dem Handy (bis 640 px) zu Karten: je Zeile ein Block, der Spaltenname
-    steht vor dem Wert. Kreuztabellen (Zugriffsmatrix, Nutzung) scrollen in ihrem Rahmen.
-  - Reiter (Statistik, Einstellungen, Host) bleiben einzeilig zum Wischen, der aktive Reiter
-    ist sichtbar.
-  - Speichern-Leiste beim Host einzeilig, Erreichbarkeit unter Statistik › Betrieb mit Name
-    über der Leiste.
-  - Diagramme und Herkunftskarte per Antippen: Werte erscheinen beim Tippen; auf der Karte
-    scrollt senkrechtes Wischen die Seite, zwei Finger zoomen.
-  - Profil- und Abmelden-Knopf mit 44 px Touch-Fläche. Geprüft bei 360, 390 und 768 px, hell
-    und dunkel – keine Seite scrollt waagerecht.
+### Added
+- **Mobile view for the whole control panel** ([#37](https://github.com/HiCubeBot/tesseract/issues/37)):
+  - Below 820 px width, a top bar with a menu button; the sidebar slides in from the left and closes when changing
+    pages, with Escape or by tapping next to it.
+  - Tables become cards on phones (up to 640 px): one block per row, with the column name before the value. Cross
+    tables (access matrix, usage) scroll within their frame.
+  - Tabs (statistics, settings, host) stay on a single swipeable line, and the active tab is visible.
+  - Save bar of the host on one line, availability under Statistics › Operations with the name above the bar.
+  - Charts and origin map by tapping: values appear on tap; on the map, vertical swiping scrolls the page and two
+    fingers zoom.
+  - Profile and sign-out buttons with a 44 px touch area. Checked at 360, 390 and 768 px, light and dark – no page
+    scrolls horizontally.
 
 ## [1.30.2] – 2026-11-26
 
-### Behoben
-- **Oberfläche von unterwegs per Zertifikat – „Empty Response“ ohne Zertifikatsabfrage:** Mit
-  `TESSERACT_ADMIN_NETWORKS` brach Caddy auch die HTTP-Umleitung (Port 80) der Oberfläche für
-  Anfragen von außen ab. Wer die Adresse ohne `https://` aufrief (oder aus dem Verlauf mit
-  `http://`), kam nie bis zur Zertifikatsabfrage – über HTTP gibt es kein Zertifikat. Gibt es
-  Personen mit Zugriff per Gerätezertifikat, leitet Port 80 jetzt immer auf HTTPS um; dort
-  bricht Caddy für Fremde ohne Zertifikat weiter ab.
+### Fixed
+- **Web interface on the go by certificate – “Empty Response” without a certificate prompt:** with
+  `TESSERACT_ADMIN_NETWORKS`, Caddy also dropped the web interface's HTTP redirect (port 80) for requests from
+  outside. Anyone who opened the address without `https://` (or from the history with `http://`) never got to the
+  certificate prompt – there is no certificate over HTTP. If there are people with access by device certificate, port
+  80 now always redirects to HTTPS; there, Caddy still drops strangers without a certificate.
 
 ## [1.30.1] – 2026-11-26
 
-### Behoben
-- Kennzahl-Karten ohne Verlaufslinie (z. B. Statistik › Betrieb): Der Untertitel klebte am
-  unteren Rand und wurde abgeschnitten. Der Abstand unten entfällt jetzt nur noch, wenn eine
-  Verlaufslinie bündig abschließt.
+### Fixed
+- Key figure cards without a trend line (e.g. Statistics › Operations): the subtitle stuck to the bottom edge and was
+  cut off. The bottom spacing is now only omitted if a trend line ends flush.
 
 ## [1.30.0] – 2026-11-26
 
-### Hinzugefügt
-- **Statistik › Bot-Schutz:** eigener Reiter für Anubis – zur Prüfung geschickt, abgewiesen,
-  bestanden (mit Quote) und „nie bestanden“ (geprüfte Adressen, die die Aufgabe nie gelöst
-  haben – meist Bots ohne JavaScript), jeweils mit Vergleich zum Vorzeitraum und Verlauf.
-  Dazu je Host, Herkunftsländer, abgefangene Clients (User-Agent mit Erkennung als Bot, App
-  oder Browser) und die häufigsten Adressen mit Ergebnis. Zeitraum 24 h / 7 / 30 Tage, je Node.
-  Hinweis, wenn Anubis noch nicht eingerichtet oder kein Host geschützt ist.
+### Added
+- **Statistics › Bot protection:** a separate tab for Anubis – challenged, rejected, passed (with rate) and “never
+  passed” (checked addresses that never solved the challenge – mostly bots without JavaScript), each compared with the
+  previous period and with history. Also per host, countries of origin, intercepted clients (user agent recognised as
+  bot, app or browser) and the most frequent addresses with their result. Period 24 h / 7 / 30 days, per node. A note
+  appears if Anubis is not set up yet or no host is protected.
 
 ## [1.29.2] – 2026-11-26
 
-### Behoben
-- **Anubis startete nicht:** `cannot create config "tesseract_anubis-policy" in read-only
-  service anubis`. Compose schreibt die mitgelieferte Policy (`configs: content`) beim Anlegen
-  in den Container – das geht nicht, wenn er nur lesbar ist. `read_only` ist beim Anubis-Dienst
-  raus (Controller-Stack und Node-Vorlage); keine neuen Rechte und keine Capabilities bleiben.
+### Fixed
+- **Anubis did not start:** `cannot create config "tesseract_anubis-policy" in read-only service anubis`. Compose
+  writes the bundled policy (`configs: content`) into the container when creating it – that does not work if it is
+  read-only. `read_only` has been removed from the Anubis service (controller stack and node template); no new
+  privileges and no capabilities remain.
 
 ## [1.29.1] – 2026-11-26
 
-### Geändert
-- **`.env.example` auf Englisch und reines ASCII** – Umlaute und Sonderzeichen machten in nano
-  & Co. Probleme. Eigene `.env`-Dateien bleiben, wie sie sind; `tesseract env migrate` übernimmt
-  alle Werte in die neue Vorlage.
-- **Compose-Profile als Standard:** `COMPOSE_PROFILES=anubis,victorialogs` steht in der Vorlage,
-  dazu ein kurzer Überblick über alle Profile (`anubis`, `victorialogs`, `loki`, `docker`).
-  VictoriaLogs ist dort schon angebunden (`TESSERACT_LOKI_URL`, `TESSERACT_LOKI_KIND`), damit der
-  Container auch Einträge bekommt. Wer migriert, bekommt beides als neue Einträge – vorher den
-  Probelauf ansehen.
-- Doku: „.env migrieren“ Schritt für Schritt mit Erklärung des Docker-Befehls.
+### Changed
+- **`.env.example` in English and plain ASCII** – umlauts and special characters caused problems in nano and others.
+  Your own `.env` files stay as they are; `tesseract env migrate` takes all values over into the new template.
+- **Compose profiles by default:** `COMPOSE_PROFILES=anubis,victorialogs` is in the template, plus a short overview of
+  all profiles (`anubis`, `victorialogs`, `loki`, `docker`). VictoriaLogs is already connected there
+  (`TESSERACT_LOKI_URL`, `TESSERACT_LOKI_KIND`) so that the container actually receives entries. If you migrate, you get
+  both as new entries – look at the dry run first.
+- Documentation: migrating `.env` step by step with an explanation of the Docker command.
 
 ## [1.29.0] – 2026-11-26
 
-### Hinzugefügt
-- **Bot-Schutz mit Anubis** ([#29](https://github.com/HiCubeBot/tesseract/issues/29)): pro Host
-  unter Sicherheit einschaltbar, wahlweise nur für bestimmte Pfade. Browser lösen vor dem Dienst
-  eine kurze Proof-of-Work-Aufgabe, KI-Crawler und Scraper werden teuer oder abgewiesen.
-- Ein Anubis je Node (Compose-Profil `anubis`, auch auf Agent-Nodes), Caddy fragt per
-  `forward_auth` – ein Container für alle Hosts. Mitgelieferte Policy = Standard von Anubis,
-  aber `DENY: 403` (bei `forward_auth` hieße 200 „durchlassen“).
-- Ausnahmen ohne Prüfung: Pfade je Host (Apps, APIs, WebDAV), Geräte mit freigegebenem
-  Zertifikat, interne Netze (abschaltbar) und erwünschte Bots per User-Agent (Einstellungen ›
-  Integrationen). Reihenfolge: IP-Filter → Zertifikat → WAF → Bot-Schutz → Authelia → Dienst.
-- Grund „Bot-Schutz“ in Logs, Statistik und Karte; Statistik › Sicherheit zeigt geprüfte,
-  abgewiesene und bestandene Anfragen. Docker-Label `tesseract.bot`; Migration 0032
+### Added
+- **Bot protection with Anubis** ([#29](https://github.com/HiCubeBot/tesseract/issues/29)): can be turned on per host
+  under Security, optionally only for certain paths. Browsers solve a short proof-of-work challenge before reaching the
+  service, while AI crawlers and scrapers become expensive to run or are rejected.
+- One Anubis per node (Compose profile `anubis`, also on agent nodes), Caddy asks via `forward_auth` – one container for
+  all hosts. Bundled policy = Anubis' default, but `DENY: 403` (with `forward_auth`, 200 would mean “let through”).
+- Exceptions without a check: paths per host (apps, APIs, WebDAV), devices with an approved certificate, internal networks
+  (can be turned off) and wanted bots by user agent (Settings › Integrations). Order: IP filter → certificate → WAF → bot
+  protection → Authelia → service.
+- Reason “Bot protection” in logs, statistics and map; Statistics › Security shows checked, rejected and passed requests.
+  Docker label `tesseract.bot`; migration 0032
 - `.env`: `ANUBIS_DIFFICULTY`, `ANUBIS_KEY`, `ANUBIS_VERSION`
 
 ## [1.28.0] – 2026-11-26
 
-### Hinzugefügt
-- **WAF-Regeln** ([#36](https://github.com/HiCubeBot/tesseract/issues/36)): neue Seite mit allen
-  Regeln des OWASP CRS – Kategorie, Meldung, Paranoia-Level, Schweregrad, Tags – und ihren
-  Treffern der letzten 24 h, 7 und 30 Tage; Suche und Filter (Kategorie, Level, „nur mit
-  Treffern“). Je Regel: betroffene Hosts, Pfade und Felder, aktive Ausnahmen.
-- Der Katalog wird beim Image-Build aus den CRS-Dateien der coraza-caddy-Version im Caddy-Image
-  erzeugt (`backend/scripts/crs_catalog.py`); coraza-caddy ist dafür fest gepinnt (v2.6.2, CRS
-  4.25.0). Ein Test prüft, dass Katalog und Caddy-Image zusammenpassen.
-- **Zentrale Ausnahmen:** Übersicht über alle Hosts und Bereiche, mit Kommentar, Urheber, Datum
-  und optionalem Ablauf (danach greift die Regel wieder, mit Audit-Eintrag).
-- **Gezielte Ausnahmen:** Regel nur für ein Feld (`ARGS:content`, `REQUEST_HEADERS:User-Agent`,
-  `REQUEST_COOKIES:sid` …) und/oder nur unter einem Pfad statt ganz abschalten – als
-  `ctl:ruleRemoveTargetById`/`ruleRemoveById` vor dem CRS, Ziel und Pfad streng geprüft.
-- Log-Einträge merken sich das betroffene Feld („found within ARGS:q“); „Fehlalarm: gezielte
-  Ausnahme …“ schlägt Feld und Pfad vor. Regel-IDs in Logs, Statistik und Host › Sicherheit
-  führen zur Regel. Migration 0031
+### Added
+- **WAF rules** ([#36](https://github.com/HiCubeBot/tesseract/issues/36)): new page with all rules of the OWASP CRS –
+  category, message, paranoia level, severity, tags – and their hits in the last 24 h, 7 and 30 days; search and filters
+  (category, level, only with hits). Per rule: affected hosts, paths and fields, active exceptions.
+- The catalogue is generated during the image build from the CRS files of the coraza-caddy version in the Caddy image
+  (`backend/scripts/crs_catalog.py`); coraza-caddy is pinned for this (v2.6.2, CRS 4.25.0). A test checks that catalogue
+  and Caddy image match.
+- **Central exceptions:** overview across all hosts and areas, with comment, author, date and optional expiry (after which
+  the rule applies again, with an audit entry).
+- **Targeted exceptions:** turn off a rule only for one field (`ARGS:content`, `REQUEST_HEADERS:User-Agent`,
+  `REQUEST_COOKIES:sid` …) and/or only below a path instead of entirely – as `ctl:ruleRemoveTargetById`/`ruleRemoveById`
+  before the CRS, with target and path strictly checked.
+- Log entries remember the affected field (“found within ARGS:q”); creating a targeted exception for a false positive
+  suggests field and path. Rule IDs in logs, statistics and Host › Security lead to the rule. Migration 0031
 
 ## [1.27.0] – 2026-11-26
 
-### Hinzugefügt
-- **`.env` nach einem Update migrieren** ([#35](https://github.com/HiCubeBot/tesseract/issues/35)):
-  `tesseract env migrate .env [--dry-run]` baut die `.env` auf Grundlage der aktuellen
-  `.env.example` neu auf und übernimmt alle eigenen Werte exakt. Auskommentierte Variablen der
-  Vorlage werden aktiviert, wenn sie gesetzt waren; unbekannte landen in „Eigene/veraltete
-  Einträge“ am Ende; vorher eine Sicherung `.env.bak-…`. Geheimnisse in der Ausgabe maskiert.
-  Die `.env.example` liegt jetzt im Image (`/app/.env.example`) – Aufruf per Docker siehe
-  [docs/operations.md](docs/operations.md#env-nach-einem-update-migrieren).
+### Added
+- **Migrate `.env` after an update** ([#35](https://github.com/HiCubeBot/tesseract/issues/35)):
+  `tesseract env migrate .env [--dry-run]` rebuilds `.env` based on the current `.env.example` and takes over all your own
+  values exactly. Variables commented out in the template are activated if they were set; unknown ones go into a section
+  for custom/outdated entries at the end; a backup `.env.bak-…` is made first. Secrets are masked in the output. The
+  `.env.example` is now in the image (`/app/.env.example`) – for the call via Docker see
+  [docs/en/operations.md](docs/en/operations.md#migrating-env-after-an-update).
 
 ## [1.26.4] – 2026-11-25
 
-### Behoben
-- **Handy fragt nicht nach dem Zertifikat („Empty Response“ von unterwegs):** Über HTTP/3
-  (QUIC) schicken Browser keine Client-Zertifikate und zeigen auch keine Auswahl. Wo das
-  Zertifikat nur optional abgefragt wird (Oberfläche, Hinweisseite, intern ohne Zertifikat),
-  kam die Anfrage so still ohne Zertifikat an und wurde von außen abgebrochen. Sobald ein Host
-  Client-Zertifikate abfragt, spricht Caddy jetzt nur HTTP/1.1 und HTTP/2.
-- Log-Ansicht: zeigt das Protokoll (HTTP/1.1, 2 oder 3) einer Anfrage.
+### Fixed
+- **Phone does not ask for the certificate (“Empty Response” on the go):** over HTTP/3 (QUIC), browsers do not send client
+  certificates and do not show a selection either. Where the certificate is only requested optionally (web interface,
+  notice page, internal without certificate), the request silently arrived without a certificate and was dropped from
+  outside. As soon as a host asks for client certificates, Caddy now only speaks HTTP/1.1 and HTTP/2.
+- Log view: shows the protocol (HTTP/1.1, 2 or 3) of a request.
 
 ## [1.26.3] – 2026-11-25
 
-### Behoben
-- **Zugriff per Gerätezertifikat von unterwegs:** Mit `TESSERACT_ADMIN_NETWORKS` brach Caddy
-  auch für Personen mit „Zugriff auf Tesseract“ jede Verbindung von außerhalb ab („Empty
-  Response“, z. B. über mobile Daten). Ihre Geräte sind jetzt ausgenommen – erkannt am
-  Fingerabdruck des Zertifikats. Für alle anderen, auch die Passwort-Anmeldung, gelten die
-  Admin-Netze weiter.
+### Fixed
+- **Access by device certificate on the go:** with `TESSERACT_ADMIN_NETWORKS`, Caddy dropped every connection from outside,
+  even for people with “Access to Tesseract” (“Empty Response”, e.g. over mobile data). Their devices are now exempt –
+  recognised by the certificate's fingerprint. For everyone else, including password sign-in, the admin networks still
+  apply.
 
 ## [1.26.2] – 2026-11-25
 
-### Behoben
-- **Neues Gerät kommt trotz Freigabe nicht durch:** Hatte ein Gerät einen Host schon einmal ohne
-  Zertifikat geöffnet (z. B. die Kein-Zugang-Seite), nahm der Browser diese TLS-Sitzung bei jeder
-  neuen Verbindung wieder auf – ohne Zertifikat, auch nachdem eins installiert war. Erst ein
-  Neuladen der Caddy-Config (z. B. Freigabe entfernen und wieder hinzufügen) half. Betroffen
-  waren Hosts mit Hinweisseite, „aus internen Netzen ohne Zertifikat“ oder öffentlichen Pfaden.
-  Jetzt schaltet Tesseract die TLS-Sitzungswiederaufnahme ab, sobald ein Host Zertifikate
-  abfragt, und schließt die Verbindung nach einer Ablehnung („Kein Zugang“) – die nächste
-  Anfrage startet mit Zertifikat.
+### Fixed
+- **New device does not get through despite being granted access:** if a device had opened a host without a certificate
+  before (e.g. the “No access” page), the browser resumed this TLS session on every new connection – without a certificate,
+  even after one was installed. Only reloading the Caddy config (e.g. removing and re-adding the grant) helped. Hosts with a
+  notice page, “from internal networks without certificate” or public paths were affected. Tesseract now turns off TLS
+  session resumption as soon as a host asks for certificates, and closes the connection after a rejection (“No access”) –
+  the next request starts with a certificate.
 
 ## [1.26.1] – 2026-11-25
 
-### Behoben
-- **QR-Codes nicht scanbar:** Das SVG hatte eine feste Größe ohne `viewBox` – beim Verkleinern
-  schnitt der Browser rechts und unten ab. Jetzt skalierbar mit Ruhezone von 4 Modulen, scharfen
-  Kanten und etwas größer (Zertifikat aufs Handy 200 px, Einladung 180 px).
+### Fixed
+- **QR codes could not be scanned:** the SVG had a fixed size without a `viewBox` – when scaled down, the browser cut off the
+  right and bottom. It is now scalable with a quiet zone of 4 modules, sharp edges and slightly larger (certificate to the
+  phone 200 px, invitation 180 px).
 
 ## [1.26.0] – 2026-11-25
 
-### Geändert
-- **Profil statt Knopfleiste:** Unten in der Seitenleiste stehen nur noch zwei Knöpfe – Profil
-  und Abmelden. Die neue Seite Profil (`#/profile`) zeigt das Konto und stellt Sprache
-  (Wie Browser, Deutsch, English) und Farbschema (Wie System, Hell, Dunkel) ein; für Admins mit
-  Links zu Passwort und Passkeys. Auch für Personen, die per Gerätezertifikat angemeldet sind.
+### Changed
+- **Profile instead of a button bar:** there are only two buttons left at the bottom of the sidebar – profile and sign out.
+  The new Profile page (`#/profile`) shows the account and sets language (like browser, Deutsch, English) and colour scheme
+  (like system, light, dark); for admins with links to password and passkeys. Also for people signed in by device
+  certificate.
 
 ## [1.25.1] – 2026-11-25
 
-### Hinzugefügt
-- **Geräte entsperren:** Gesperrte Geräte lassen sich unter Geräte wieder freigeben – das
-  bisherige Zertifikat gilt dann wieder für alle Freigaben (Audit `device_unrevoked`). Nicht
-  möglich, solange die Person gesperrt ist oder ihr Geräte-Kontingent voll ist.
+### Added
+- **Unrevoke devices:** revoked devices can be allowed again under Devices – the existing certificate is then valid again for
+  all grants (audit `device_unrevoked`). Not possible while the person is blocked or their device quota is full.
 
-### Behoben
-- Geräteliste: „Zertifikat“ steht jetzt bei jedem nicht gesperrten Gerät. Ohne hinterlegte Kopie
-  (vor 1.22 ausgestellt oder „Aufbewahren“ aus) bietet der Knopf an, ein neues auszustellen.
-- Nodes: „Node hinzufügen“ war doppelt vorhanden – jetzt nur noch oben.
-- Statistik › Karte: Der Tooltip zeigt bei „Alle“ „… Anfragen“ statt „… abgelehnt“, bei
-  „Angenommen“ „… angenommen“.
-- Übersetzung: Auswahl Alle/Abgelehnt/Angenommen, „unbegrenzt“ und der leere Kartentext.
+### Fixed
+- Device list: “Certificate” is now available for every device that is not revoked. Without a stored copy (issued before 1.22
+  or “Keep” turned off), the button offers to issue a new one.
+- Nodes: “Add node” appeared twice – now only at the top.
+- Statistics › Map: with “All”, the tooltip shows “… requests” instead of “… denied”, with “Accepted” “… accepted”.
+- Translation: selection All/Denied/Accepted, “unlimited” and the empty map text.
 
 ## [1.25.0] – 2026-11-25
 
-### Hinzugefügt
-- **Mehrsprachigkeit** ([#31](https://github.com/HiCubeBot/tesseract/issues/31)): Die Oberfläche
-  gibt es auf Deutsch und Englisch. Die Sprache folgt dem Browser und lässt sich in der
-  Seitenleiste (DE/EN) und auf der Anmeldeseite umschalten; Zahlen, Daten und Ländernamen in der
-  gewählten Sprache. Fehlermeldungen der API, Ereignisse und Metriken werden mit übersetzt.
-- Öffentliche Seiten (Einladung, Verlängern, Statusseite) folgen der Browser-Sprache; die
-  Kein-Zugang-Seite von Caddy kommt nach `Accept-Language` auf Deutsch oder Englisch.
-- Benachrichtigungen (ntfy, E-Mail, Webhook) in einstellbarer Sprache: Einstellungen ›
-  Benachrichtigungen › „Sprache der Meldungen“.
-- Für Entwickler: Texte über `t('…')` mit Deutsch als Schlüssel, Übersetzungen in
-  `frontend/src/lib/i18n/en.json`; `npm run check` meldet neue feste Texte und fehlende
-  Übersetzungen ([docs/frontend.md](docs/frontend.md#mehrsprachigkeit-i18n)).
+### Added
+- **Multiple languages** ([#31](https://github.com/HiCubeBot/tesseract/issues/31)): the web interface is available in German
+  and English. The language follows the browser and can be switched in the sidebar (DE/EN) and on the sign-in page; numbers,
+  dates and country names in the selected language. API errors, events and metrics are translated too.
+- Public pages (invitation, renewal, status page) follow the browser language; Caddy's “No access” page is in German or
+  English according to `Accept-Language`.
+- Notifications (ntfy, email, webhook) in an adjustable language: Settings › Notifications.
+- For developers: texts via `t('…')` with German as the key, translations in `frontend/src/lib/i18n/en.json`;
+  `npm run check` reports new fixed texts and missing translations
+  ([docs/en/frontend.md](docs/en/frontend.md#languages-i18n)).
 
 ## [1.24.0] – 2026-11-25
 
-### Hinzugefügt
-- **Zugriff auf Tesseract für einzelne Personen – nur per mTLS**
-  ([#33](https://github.com/HiCubeBot/tesseract/issues/33)): Unter Nutzer › Person ›
-  „Zugriff auf Tesseract“ die Rolle wählen – Lesen, Eigene Dienste oder Admin (Standard: kein
-  Zugriff). Die Person öffnet die Oberfläche dann von jedem ihrer aktiven Geräte, ohne Passwort
-  und Login-Formular. Der Controller erkennt Gerät → Person → Rolle bei jeder Anfrage; gesperrte
-  oder abgelaufene Geräte verlieren den Zugriff sofort. Rechte zentral geprüft (Positivliste),
-  die Oberfläche zeigt nur, was die Rolle darf.
-- „Eigene Dienste“ sieht nur freigegebene Hosts (Statistik, Verlauf); neue Seite „Mein Zugang“
-  mit Rolle, eigenen Geräten und freigegebenen Diensten.
-- Audit-Log zeigt Person und Gerät statt „admin“, z. B. `Anna (iPhone)`.
-- Mit „Oberfläche nur mit Admin-Zertifikat“ lässt Caddy auch die Geräte dieser Personen durch.
-- `/api/auth/me` liefert Rolle, Person und Gerät; Migration 0030
+### Added
+- **Access to Tesseract for individual people – only via mTLS** ([#33](https://github.com/HiCubeBot/tesseract/issues/33)):
+  under Users › person › “Access to Tesseract”, choose the role – Read, Own services or Admin (default: no access). The person
+  then opens the web interface from any of their active devices, without a password or sign-in form. The controller recognises
+  device → person → role on every request; revoked or expired devices lose access immediately. Permissions are checked
+  centrally (allow list), and the web interface only shows what the role may do.
+- “Own services” only sees granted hosts (statistics, history); new page “My access” with role, own devices and granted
+  services.
+- The audit log shows person and device instead of “admin”, e.g. `Anna (iPhone)`.
+- With “Admin certificate only” for the web interface, Caddy also lets these people's devices through.
+- `/api/auth/me` returns role, person and device; migration 0030
 
 ## [1.23.0] – 2026-11-25
 
-### Hinzugefügt
-- **robots.txt pro Host** ([#32](https://github.com/HiCubeBot/tesseract/issues/32)): Caddy
-  beantwortet `/robots.txt` selbst, noch vor Zertifikat und WAF – der Dienst muss nichts tun.
-  Unter Hosts › Sicherheit › robots.txt: Alles erlauben, Alles verbieten, KI-Crawler verbieten
-  (Suchmaschinen bleiben erlaubt), Nur bestimmte Pfade sperren oder eigener Text mit
-  Syntaxprüfung und Vorschau; optional `Sitemap:`. „robots.txt des Dienstes übernehmen“ lädt
-  die Datei vom Ziel als Startpunkt.
-- Einstellungen › Allgemein › robots.txt: Standard für neue Hosts, Liste der KI-Crawler und
-  „Hosts nur mit Zertifikat: alles verbieten“ (Standard an – mTLS-Hosts ohne eigene Einstellung
-  liefern `Disallow: /` statt der Kein-Zugang-Seite).
-- Docker-Label `tesseract.robots` (`off`, `allow`, `deny`, `deny-ai`); Migration 0029
+### Added
+- **robots.txt per host** ([#32](https://github.com/HiCubeBot/tesseract/issues/32)): Caddy answers `/robots.txt` itself, before
+  certificate and WAF – the service does not have to do anything. Under Host › Security › robots.txt: allow all, deny all, deny
+  AI crawlers (search engines stay allowed), block only certain paths, or custom text with syntax check and preview; optional
+  `Sitemap:`. The service's own robots.txt can be loaded as a starting point.
+- Settings › General › robots.txt: default for new hosts, list of AI crawlers and “deny all” for hosts with a certificate
+  requirement (on by default – mTLS hosts without their own setting return `Disallow: /` instead of the “No access” page).
+- Docker label `tesseract.robots` (`off`, `allow`, `deny`, `deny-ai`); migration 0029
 
 ## [1.22.1] – 2026-11-25
 
-### Behoben
-- **Fehler 421 beim Seitenwechsel:** Mit einem Wildcard-Zertifikat schicken Browser Anfragen an
-  Tesseract manchmal über eine noch offene Verbindung eines anderen Hosts. Caddy weist das bei
-  Client-Zertifikaten mit 421 (Misdirected Request) ab – zu Recht, sonst ließe sich mTLS
-  umgehen –, und die Browser versuchen es nicht von selbst erneut. Die Oberfläche wiederholt
-  solche Anfragen jetzt automatisch über eine eigene Verbindung; F5 ist nicht mehr nötig.
+### Fixed
+- **Error 421 when changing pages:** with a wildcard certificate, browsers sometimes send requests to Tesseract over a
+  connection of another host that is still open. With client certificates, Caddy rejects this with 421 (Misdirected Request) –
+  rightly, otherwise mTLS could be bypassed – and browsers do not retry by themselves. The web interface now automatically
+  repeats such requests over its own connection; F5 is no longer needed.
 
 ## [1.22.0] – 2026-11-24
 
-### Hinzugefügt
-- **Gerätezertifikate später erneut abrufen:** Die `.p12` neuer und verlängerter Geräte samt
-  Passwort wird verschlüsselt aufbewahrt. Unter Geräte › „Zertifikat“ lässt sie sich jederzeit
-  wieder herunterladen, das Passwort anzeigen oder die Kopie löschen (Audit-Log vermerkt jeden
-  Abruf). Abschaltbar unter Einstellungen › Zertifizierungsstelle; Ausschalten löscht alle
-  Kopien, gesperrte Geräte verlieren ihre sofort. Geräte von vor 1.22 haben keine Kopie –
-  einmal „Verlängern“
-- **Aufs Handy per QR-Code:** Nach dem Ausstellen, Verlängern oder Abrufen erzeugt „Aufs Handy
-  (QR-Code)“ einen Download-Link (15 Minuten, höchstens 3 Abrufe, ohne Passwort im Link) – mit
-  der Kamera scannen, die `.p12` landet direkt auf dem Handy (`/api/dl/…`); Migration 0028
+### Added
+- **Retrieve device certificates again later:** the `.p12` of new and renewed devices is kept encrypted together with its
+  password. Under Devices › “Certificate” you can download it again at any time, show the password or delete the copy (the audit
+  log records every retrieval). Can be turned off under Settings › Certificate authority; turning it off deletes all copies, and
+  revoked devices lose theirs immediately. Devices from before 1.22 have no copy – use “Renew” once
+- **To the phone by QR code:** after issuing, renewing or retrieving, a button creates a download link (15 minutes, at most 3
+  downloads, no password in the link) – scan it with the camera, and the `.p12` lands directly on the phone (`/api/dl/…`);
+  migration 0028
 
 ## [1.21.0] – 2026-11-24
 
-### Hinzugefügt
-- **Tesseract selbst darf zugreifen:** Der Controller hat jetzt ein eigenes Client-Zertifikat aus
-  der Zertifizierungsstelle (1 Jahr gültig, erneuert sich selbst, auch nach einem Wechsel des
-  Zwischenzertifikats) und nutzt es für Benachrichtigungen an ntfy und Webhooks. Bei Hosts mit
-  Zertifikatspflicht lässt es sich unter Zugriff freigeben („Tesseract selbst darf zugreifen“) –
-  unabhängig von IP-Adresse und Docker-Netz, ohne das Docker-Netz als intern freizugeben;
-  Migration 0027
+### Added
+- **Tesseract itself may access:** the controller now has its own client certificate from the certificate authority (valid for 1
+  year, renews itself, also after switching the intermediate certificate) and uses it for notifications to ntfy and webhooks. For
+  hosts with a certificate requirement, it can be allowed under Access (“Tesseract itself may access”) – regardless of IP address
+  and Docker network, without having to allow the Docker network as internal; migration 0027
 
 ## [1.20.1] – 2026-11-24
 
-### Behoben
-- **ntfy hinter Tesseract mit WAF:** Nachrichten gingen mit „403“ verloren, weil Coraza (Regel
-  920340, Inhalt ohne `Content-Type`) sie blockierte. Tesseract sendet jetzt
-  `Content-Type: text/plain; charset=utf-8`
-- **ntfy: verständliche Fehlermeldung statt „Client error '403 Forbidden'“** – sagt, ob die
-  Anmeldung fehlt, der Benutzer kein Schreibrecht auf das Thema hat (mit passendem
-  `ntfy access …`-Befehl) oder die Antwort gar nicht von ntfy, sondern von einem Proxy davor kommt
-- ntfy mit **Benutzer und Passwort**: im Feld „Zugangstoken“ geht jetzt auch `benutzer:passwort`
-  (Basic Auth) statt eines Tokens `tk_…`
+### Fixed
+- **ntfy behind Tesseract with WAF:** messages were lost with “403” because Coraza (rule 920340, content without `Content-Type`)
+  blocked them. Tesseract now sends `Content-Type: text/plain; charset=utf-8`
+- **ntfy: clear error message instead of “Client error '403 Forbidden'”** – says whether the sign-in is missing, the user has no
+  write permission for the topic (with the matching `ntfy access …` command) or the response does not come from ntfy at all but
+  from a proxy in front of it
+- ntfy with **user and password**: the access token field now also accepts `user:password` (basic auth) instead of a token `tk_…`
 
 ## [1.20.0] – 2026-11-23
 
-### Geändert
-- **Öffentliche Statusseite nur noch auf Wunsch:** Einstellungen › Allgemein › „Öffentliche
-  Statusseite“ schaltet sie ein, **standardmäßig ist sie aus**. Solange sie aus ist, antwortet
-  `/api/status` mit 404, und Caddy lässt `/status` und `/api/status` nicht an
-  `TESSERACT_ADMIN_NETWORKS` bzw. dem Admin-Zertifikat vorbei. Wer die Statusseite seit 1.17
-  nutzt, muss sie nach dem Update einmal einschalten
+### Changed
+- **Public status page only on request:** Settings › General turns on the public status page, **it is off by default**. While it is
+  off, `/api/status` answers with 404, and Caddy does not let `/status` and `/api/status` past `TESSERACT_ADMIN_NETWORKS` or the
+  admin certificate. If you have used the status page since 1.17, you need to turn it on once after the update
 
 ## [1.19.0] – 2026-11-23
 
-### Hinzugefügt
-- **Länder auf der Karte anklickbar:** Ein Klick auf ein Land (oder in der Länderliste) zoomt
-  heran, hebt es hervor und zeigt daneben Anfragen, Abgelehnte, die häufigsten Ziele und einen
-  Link zu den Log-Einträgen; Städte und Netzbetreiber dann nur für dieses Land. Erneuter Klick
-  oder „×“ hebt die Auswahl auf. Die kleine Karte unter Sicherheit sowie die Länderlisten unter
-  Sicherheit und in der Host-Statistik öffnen die Karte direkt mit dem Land
-  (`#/stats-map?country=DE`, `GET /api/stats/geo?country=DE`)
+### Added
+- **Clickable countries on the map:** clicking a country (or in the list of countries) zooms in, highlights it and shows requests,
+  denied, the most frequent targets and a link to the log entries next to it; cities and network operators then only for this
+  country. Clicking again or “×” clears the selection. The small map under Security and the lists of countries under Security and in
+  the host statistics open the map directly with the country (`#/stats-map?country=DE`, `GET /api/stats/geo?country=DE`)
 
 ## [1.18.0] – 2026-11-23
 
-### Geändert
-- **Übersicht überarbeitet:** Kennzahlen mit Verlauf – Anfragen und Abgelehnte der letzten
-  24 Stunden (mit Vergleich zum Vortag), aktive Hosts (mit nicht erreichbaren aus dem
-  Uptime-Monitor), Nodes online, freigegebene Geräte, bald ablaufende Zertifikate; jede Kachel
-  führt zur passenden Seite. Verkehr der letzten 24 Stunden als Diagramm, „Dienste“ mit Zustand
-  und Anfragen je Host, Hinweis bei Ausfällen, „Alles läuft“, wenn nichts zu tun ist. Lädt jede
-  Minute neu; „Config erneut übertragen“ nur noch bei Nodes, die es brauchen
+### Changed
+- **Overview reworked:** key figures with history – requests and denied in the last 24 hours (compared with the previous day), active
+  hosts (with unreachable ones from the uptime monitor), nodes online, approved devices, certificates expiring soon; every tile leads
+  to the matching page. Traffic of the last 24 hours as a chart, “Services” with state and requests per host, a note about outages,
+  “Everything is running” if there is nothing to do. Reloads every minute; applying the config again is only offered for nodes that
+  need it
 
 ## [1.17.0] – 2026-11-23
 
-### Hinzugefügt
-- **Uptime-Monitor:** Tesseract prüft jede Minute, ob die Nodes verbunden sind und die Ziele der
-  Hosts antworten – beim lokalen Node der Controller selbst, bei Agent-Nodes der Agent (vom
-  Node aus, also auch für interne Ziele). Ein Ausfall zählt ab dem zweiten Fehlschlag in Folge;
-  Beginn und Ende landen als Vorfall und im Audit-Log, neue Benachrichtigungen „Dienst nicht
-  erreichbar“ / „wieder erreichbar“. Je Host abschaltbar (Allgemein › Überwachung)
-- **Statistik › Betrieb:** Anfragen, Daten und Abgelehnte seit Beginn der Aufzeichnung,
-  Erreichbarkeit der Nodes und Hosts der letzten 30 Tage als Tagesbalken (ohne Ausfall / unter
-  30 Min. / ab 30 Min.), Zertifikate (Erneuerungen, nächste Abläufe), Rekorde (stärkster Tag,
-  stärkste Stunde, meiste Daten, größte Abweisungs-Welle, schnellster und langsamster Host) und
-  die letzten Ausfälle (`GET /api/monitor`, `GET /api/stats/operations`)
-- **Öffentliche Statusseite** unter `https://<TESSERACT_DOMAIN>/status`: je Host wählbar („Auf der
-  öffentlichen Statusseite zeigen“, mit eigenem Namen), zeigt nur Name, aktuellen Stand und die
-  Erreichbarkeit der letzten 90 Tage – keine Domains oder Adressen. Ohne Anmeldung erreichbar,
-  auch bei `TESSERACT_ADMIN_NETWORKS` (`GET /api/status`); Migration 0026
+### Added
+- **Uptime monitor:** every minute Tesseract checks whether the nodes are connected and the hosts' targets respond – for the local node
+  the controller itself, for agent nodes the agent (from the node, so also for internal targets). An outage counts from the second
+  consecutive failure; start and end are recorded as an incident and in the audit log, with new notifications “Service unreachable” /
+  reachable again. Can be turned off per host (General › Monitoring)
+- **Statistics › Operations:** requests, data and denied since recording began, availability of nodes and hosts in the last 30 days as
+  daily bars (no outage / under 30 min / 30 min or more), certificates (renewals, next expiries), records (busiest day, busiest hour,
+  most data, largest wave of rejections, fastest and slowest host) and the latest outages (`GET /api/monitor`,
+  `GET /api/stats/operations`)
+- **Public status page** at `https://<TESSERACT_DOMAIN>/status`: selectable per host (with its own name), shows only name, current state
+  and the availability of the last 90 days – no domains or addresses. Reachable without signing in, even with
+  `TESSERACT_ADMIN_NETWORKS` (`GET /api/status`); migration 0026
 
 ## [1.16.0] – 2026-11-23
 
-### Hinzugefügt
-- **Statistik › Karte:** eigener Tab mit zoombarer Weltkarte (Mausrad, Doppelklick, Ziehen,
-  Pinch), nahe Punkte werden je nach Zoom zusammengefasst („Karlsruhe +8“). Daneben Ranglisten
-  nach Ländern, Städten und Netzbetreibern; Filter Alle / Abgelehnt / Angenommen, Zeitraum,
-  Node (`GET /api/stats/geo`)
-- **Städte und Netzbetreiber:** `TESSERACT_GEOIP_AUTO=dbip-city` holt die Stadt-Datenbank,
-  `+asn` zusätzlich die ASN-Datenbank von DB-IP (z. B. `dbip-city+asn`); eigene ASN-Datei mit
-  `TESSERACT_GEOIP_ASN_DB`. Logs speichern Stadt, Koordinaten und Netzbetreiber (auch in
-  Loki/VictoriaLogs)
-- **Gesamter Zeitraum** unter Traffic & Leistung: Tesseract verdichtet jeden abgeschlossenen Tag
-  zu Tageswerten je Host und Node (Anfragen, Daten, Statuscodes, Protokolle, Clients,
-  Kompression, Besucher, Median) und hebt sie dauerhaft auf – auch wenn die Einzeleinträge nach
-  der Aufbewahrungszeit gelöscht werden. Dazu Rekorde (`GET /api/stats/records`); Migration 0025
+### Added
+- **Statistics › Map:** a separate tab with a zoomable world map (mouse wheel, double-click, drag, pinch); nearby points are grouped
+  depending on the zoom level (“Karlsruhe +8”). Next to it, rankings by country, city and network operator; filter All / Denied /
+  Accepted, period, node (`GET /api/stats/geo`)
+- **Cities and network operators:** `TESSERACT_GEOIP_AUTO=dbip-city` downloads the city database, `+asn` additionally the ASN database
+  from DB-IP (e.g. `dbip-city+asn`); your own ASN file with `TESSERACT_GEOIP_ASN_DB`. Logs store city, coordinates and network operator
+  (also in Loki/VictoriaLogs)
+- **Whole period** under Traffic & performance: Tesseract aggregates every completed day into daily values per host and node (requests,
+  data, status codes, protocols, clients, compression, visitors, median) and keeps them permanently – even when the individual entries
+  are deleted after the retention period. Plus records (`GET /api/stats/records`); migration 0025
 
-### Geändert
-- **Sicherheit:** Kennzahlen mit Verlauf und Veränderung zum Vorzeitraum – Anfragen, Abgelehnt,
-  ohne Zertifikat, von Coraza blockiert (und „nur erkannt“), vom IP-Filter, Fehlanmeldungen an
-  der Oberfläche. Top abgelehnte IPs mit Stadt, Kennzeichen „eigene“ (Adressen freigegebener
-  Geräte oder der eigenen Sitzung) und „intern“, „Eigene ausblenden“, direkt „Sperren“ bzw.
-  „Wohin?“ für eigene Adressen
-- **Traffic & Leistung:** Kennzahlen wie bei den Hosts (Anfragen, Besucher, Daten, Antwortzeit,
-  Serverfehler, Kompression) mit Vorzeitraum; Diagramm wählbar je Kennzahl; Zusammensetzung nach
-  Statuscodes, HTTP-Version und Clients (Browser, Apps & API, Bots); Pfade (aufgerufen, mit
-  Fehlern), Browser/Apps/Bots mit Namen, Statuscodes mit Bedeutung
-- Diagramme beschriften die Zeitachse je nach Breite, damit sich nichts überlappt
+### Changed
+- **Security:** key figures with history and change from the previous period – requests, denied, without certificate, blocked by Coraza
+  (and only detected), by the IP filter, failed sign-ins to the web interface. Top denied IPs with city, markers “own” (addresses of
+  approved devices or your own session) and “internal”, “Hide own”, and directly “Block”, or for your own addresses where the requests
+  went
+- **Traffic & performance:** key figures as for the hosts (requests, visitors, data, response time, server errors, compression) with the
+  previous period; chart selectable per key figure; breakdown by status codes, HTTP version and clients (browsers, apps & API, bots);
+  paths (visited, with errors), browsers/apps/bots by name, status codes with their meaning
+- Charts label the time axis depending on the width so that nothing overlaps
 
 ## [1.15.0] – 2026-11-23
 
-### Hinzugefügt
-- **Statistik pro Host:** neuer Tab „Statistik“ auf jeder Host-Seite – Anfragen, Besucher
-  (verschiedene Adressen ohne Bots), ausgelieferte und empfangene Daten, Antwortzeit (Median,
-  p95), Serverfehler und Anteil komprimierter Antworten, jeweils mit Veränderung zum
-  Vorzeitraum und Verlaufslinie. Dazu Anfragen pro Stunde/6 Stunden/Tag mit gestricheltem
-  Vorzeitraum, Abgelehnt nach Grund, Herkunft mit abgelehnten Anfragen je Land, Pfade
-  (IDs und Bilder zusammengefasst) mit Fehlern und die häufigsten abgelehnten IPs zum Sperren
-  (`GET /api/stats/host`)
-- **Anfragen der letzten 24 Stunden in der Hostliste** mit Verlaufslinie je Host
-  (`GET /api/stats/activity`)
-- Logs speichern zusätzlich empfangene Bytes, HTTP-Version und die Kompression der Antwort
-  (auch in Loki/VictoriaLogs); Migration 0024
-- Beides funktioniert mit SQLite und mit Loki/VictoriaLogs über dieselbe Abfrageschicht
+### Added
+- **Statistics per host:** new “Statistics” tab on every host page – requests, visitors (distinct addresses without bots), data sent and
+  received, response time (median, p95), server errors and share of compressed responses, each with the change from the previous period
+  and a trend line. Plus requests per hour/6 hours/day with a dashed previous period, denied by reason, origin with denied requests per
+  country, paths (IDs and images grouped) with errors, and the most frequently denied IPs to block (`GET /api/stats/host`)
+- **Requests of the last 24 hours in the host list** with a trend line per host (`GET /api/stats/activity`)
+- Logs additionally store bytes received, HTTP version and the compression of the response (also in Loki/VictoriaLogs); migration 0024
+- Both work with SQLite and with Loki/VictoriaLogs through the same query layer
 
 ## [1.14.0] – 2026-11-23
 
-### Hinzugefügt
-- **Zahlen in der Seitenleiste:** Proxy-Hosts (ohne Entwürfe), Nutzer, gültige Geräte und
-  beigetretene Nodes, aufgefrischt bei jedem Seitenwechsel (`GET /api/counts`)
+### Added
+- **Numbers in the sidebar:** proxy hosts (without drafts), users, valid devices and joined nodes, refreshed on every page change
+  (`GET /api/counts`)
 
-### Geändert
-- **Node-Übersicht als kompakte Karten:** Caddy-Version, Hosts mit Anteil öffentlicher Hosts,
-  letzter Kontakt, Konfigurationsstand und die Verbindung zum Controller – Adresse aus Sicht des
-  Agents und Art der Verbindung (intern, privat, Internet). „Config ansehen“, „Neu
-  synchronisieren“ und ein Menü für Bearbeiten, Details, neues Token und Löschen. Darunter eine
-  Kurzanleitung „Neuen Node verbinden“. Agents ab 1.14 melden ihre Controller-Adresse mit;
-  Migration 0023
+### Changed
+- **Node overview as compact cards:** Caddy version, hosts with the share of public hosts, last contact, configuration state and the
+  connection to the controller – address as seen by the agent and type of connection (internal, private, internet). “View config”,
+  “Resync” and a menu for editing, details, new token and deleting. Below it, short instructions “Connect new node”. Agents from 1.14
+  also report their controller address; migration 0023
 
 ## [1.13.0] – 2026-11-23
 
-### Geändert
-- **Kein-Zugang-Seite überarbeitet:** Grund als Kennzeichen („403 · Gerätezertifikat“), Hinweis
-  zur Einladung und zur Zertifikatsauswahl im Browser, dazu Dienst, eigene IP, Zeit,
-  Verarbeitungszeit und Anfrage-ID für Rückfragen. Heller und dunkler Modus nach
-  Systemeinstellung
-- **README auf Englisch** (die Doku unter `docs/` bleibt deutsch)
+### Changed
+- **“No access” page reworked:** reason as a label (“403 · device certificate”), a hint about the invitation and the certificate selection
+  in the browser, plus service, own IP, time, processing time and request ID for questions. Light and dark mode according to the system
+  setting
+- **README in English** (the documentation under `docs/` stays in German)
 
 ## [1.12.0] – 2026-11-22
 
-### Hinzugefügt
-- **Aus internen Netzen ohne Zertifikat:** Bei Hosts mit „Nur mit Zertifikat“ (oder geschützten
-  Pfaden) pro Host wählbar (Zugriff › „Aus internen Netzen ohne Zertifikat“). Geräte im LAN/VPN
-  kommen dann ohne Client-Zertifikat durch, von außen gilt die Zertifikatspflicht weiter.
-  Geprüft wird die echte Verbindungs-IP gegen die internen Netze aus Einstellungen ›
-  Integrationen. Weil die IP erst nach dem Handshake bekannt ist, bekommen Fremde ohne
-  Zertifikat „403 Kein Zugang“ statt eines Handshake-Abbruchs. Migration 0022
+### Added
+- **From internal networks without a certificate:** selectable per host with “Certificate only” (or protected paths) under Access.
+  Devices in the LAN/VPN then get through without a client certificate, while the certificate requirement still applies from outside. The
+  real connection IP is checked against the internal networks from Settings › Integrations. Because the IP is only known after the
+  handshake, strangers without a certificate get “403 No access” instead of a handshake abort. Migration 0022
 
 ## [1.11.0] – 2026-11-22
 
-### Geändert
-- **Herkunftskarte für alle Anfragen:** Statistik › Sicherheit zeigt jetzt, woher Anfragen
-  insgesamt kommen, mit Filter „Alle“, „Abgelehnt“ (orange) und „Angenommen“ (grün). Anfragen
-  ohne Land (private oder lokale Adressen) werden darunter gezählt. Geht auch mit Loki und
+### Changed
+- **Origin map for all requests:** Statistics › Security now shows where requests come from overall, with the filters “All”, “Denied”
+  (orange) and “Accepted” (green). Requests without a country (private or local addresses) are counted below. Also works with Loki and
   VictoriaLogs (`GET /api/stats/countries?which=all|denied|allowed`)
 
 ## [1.10.0] – 2026-11-21
 
-### Hinzugefügt
-- **Node-Schnittstelle und Admin-Netze:** `TESSERACT_AGENT_API_PUBLIC` (Standard `true`) nimmt
-  die Schnittstelle für die Nodes (`/api/agent/…`, Installationsskript) von
-  `TESSERACT_ADMIN_NETWORKS` aus – die Oberfläche bleibt aufs Heimnetz beschränkt, Nodes melden
-  sich von überall. `false` beschränkt auch die Nodes. Anzeige unter Einstellungen › Allgemein
-- **DNS-Eintrag für die Tesseract-Domain:** Einstellungen › Integrationen › DNS-Einträge legt
-  bei Cloudflare einen CNAME oder A/AAAA für `TESSERACT_DOMAIN` an (nie über den Proxy), damit
-  Nodes außerhalb des Heimnetzes den Controller finden; beim Start nachgezogen
-- Neue öffentliche IPs eines Nodes ziehen die A/AAAA-Einträge seiner Hosts (und beim lokalen
-  Node die der Tesseract-Domain) nach
+### Added
+- **Node interface and admin networks:** `TESSERACT_AGENT_API_PUBLIC` (default `true`) exempts the interface for the nodes
+  (`/api/agent/…`, installation script) from `TESSERACT_ADMIN_NETWORKS` – the web interface stays limited to the home network, while nodes
+  report in from anywhere. `false` also limits the nodes. Shown under Settings › General
+- **DNS record for the Tesseract domain:** Settings › Integrations › DNS records creates a CNAME or A/AAAA for `TESSERACT_DOMAIN` at
+  Cloudflare (never via the proxy) so that nodes outside the home network find the controller; updated on start
+- New public IPs of a node also update the A/AAAA records of its hosts (and, for the local node, those of the Tesseract domain)
 
 ## [1.9.0] – 2026-11-21
 
-### Hinzugefügt
-- **DNS-Eintrag automatisch bei Cloudflare:** Beim Anlegen oder Bearbeiten eines Hosts wählbar.
-  Pro Domain (Einstellungen › Integrationen › DNS-Einträge) der Standard: CNAME auf einen Namen
-  (z. B. den DDNS-Namen) oder A/AAAA auf die öffentlichen IPs des Nodes bzw. eigene IPs,
-  optional über den Cloudflare-Proxy; pro Host änderbar. Der Eintrag wird vor dem Übertragen an
-  Caddy angelegt, mit dem Host geändert und gelöscht. Fremde Einträge bleiben unangetastet,
-  Fehler stehen beim Host. Die Vorab-Prüfung zeigt, was angelegt wird
-- Migration 0021 (DNS-Felder am Host)
+### Added
+- **DNS record at Cloudflare automatically:** selectable when creating or editing a host. The default per domain (Settings › Integrations ›
+  DNS records): CNAME to a name (e.g. the DDNS name) or A/AAAA to the node's public IPs or your own IPs, optionally via the Cloudflare proxy;
+  can be changed per host. The record is created before applying to Caddy, and changed and deleted with the host. Other records are left
+  alone, and errors are shown at the host. The preliminary check shows what will be created
+- Migration 0021 (DNS fields on the host)
 
 ## [1.8.1] – 2026-11-20
 
-### Behoben
-- Übersicht › Letzte Ereignisse: Bei älteren Einträgen lief das Datum in den Titel. Jetzt
-  kurz „19.11. 22:52“ (Jahr nur, wenn es nicht das aktuelle ist) in einer breiteren Spalte
+### Fixed
+- Overview › Recent events: for older entries, the date ran into the title. Now short as “19.11. 22:52” (year only if it is not the current
+  one) in a wider column
 
 ## [1.8.0] – 2026-11-20
 
-### Hinzugefügt
-- **GeoIP-Datenbank automatisch:** Mit `TESSERACT_GEOIP_AUTO=dbip` holt der Controller
-  „IP to Country Lite“ von DB-IP (ohne Konto), prüft die Datei, erneuert sie monatlich und
-  übernimmt sie ohne Neustart. Stand und „Jetzt aktualisieren“ unter Einstellungen › Metriken,
-  Quellenangabe unter der Karte. Standardmäßig aus (einzige Verbindung nach außen). Sperrt ein
-  DNS-Filter wie Pi-hole oder AdGuard die Domain, sagt die Fehlermeldung das
+### Added
+- **Automatic GeoIP database:** with `TESSERACT_GEOIP_AUTO=dbip`, the controller downloads “IP to Country Lite” from DB-IP (no account),
+  checks the file, renews it monthly and uses it without a restart. Status and “Update now” under Settings › Metrics, attribution below the
+  map. Off by default (the only outgoing connection). If a DNS filter such as Pi-hole or AdGuard blocks the domain, the error message says so
 
 ## [1.7.0] – 2026-11-20
 
-### Hinzugefügt
-- **Oberfläche nur aus bestimmten Netzen:** `TESSERACT_ADMIN_NETWORKS` in der `.env`
-  (kommagetrennt, Standard `0.0.0.0/0,::/0` = alle Netze). Aus anderen Netzen bricht Caddy die
-  Verbindung ohne Antwort ab – auch die HTTP-Umleitung. Einladungen, Gerät verlängern, die
-  Agent-Schnittstelle, `/metrics` und `/install` bleiben überall erreichbar. Geprüft wird die
-  echte Verbindungs-IP. Anzeige unter Einstellungen › Allgemein › Zugang zur Oberfläche
+### Added
+- **Web interface only from certain networks:** `TESSERACT_ADMIN_NETWORKS` in `.env` (comma-separated, default `0.0.0.0/0,::/0` = all
+  networks). From other networks, Caddy drops the connection without an answer – including the HTTP redirect. Invitations, device renewal,
+  the agent interface, `/metrics` and `/install` stay reachable everywhere. The real connection IP is checked. Shown under Settings › General ›
+  Access to the interface
 
 ## [1.6.0] – 2026-11-20
 
-### Hinzugefügt
-- **Hosts aus Docker-Labels:** Container mit `tesseract.domain` werden zu Proxy-Hosts (Port,
-  Ziel, Zugriff, interne Netze, Freigaben, WAF, Prüfart per Label). Lokal liest der Controller
-  über `TESSERACT_DOCKER_HOST` (Socket-Proxy im Compose-Profil `docker`), Agents melden ihre
-  Container mit `TESSERACT_AGENT_DOCKER_HOST`. Neue Hosts sind Entwürfe, Freigaben nur an
-  vorhandene Gruppen/Personen, gestoppte Container schalten ihren Host ab. Einstellungen ›
-  Integrationen › Docker-Labels
-- **Log-Ansicht und Statistik aus Loki oder VictoriaLogs:** auf Wunsch (Einstellungen ›
-  Metriken bzw. `TESSERACT_LOGS_EXTERNAL`) statt aus SQLite – so weit zurück, wie der
-  Log-Speicher aufbewahrt
-- **Restic als Backup-Ziel:** Repository (REST, S3, B2, SFTP, Verzeichnis) mit Passwort und
-  optionalen Zugangsdaten; Repository wird bei Bedarf angelegt, Aufräumen per
-  `restic forget --prune`. restic ist im Controller-Image enthalten
+### Added
+- **Hosts from Docker labels:** containers with `tesseract.domain` become proxy hosts (port, target, access, internal networks, grants, WAF,
+  challenge type by label). Locally the controller reads via `TESSERACT_DOCKER_HOST` (socket proxy in the Compose profile `docker`), agents
+  report their containers with `TESSERACT_AGENT_DOCKER_HOST`. New hosts are drafts, grants only to existing groups/people, stopped containers
+  disable their host. Settings › Integrations › Docker labels
+- **Log view and statistics from Loki or VictoriaLogs:** if you want (Settings › Metrics or `TESSERACT_LOGS_EXTERNAL`) instead of from SQLite –
+  as far back as the log store keeps data
+- **Restic as a backup target:** repository (REST, S3, B2, SFTP, directory) with password and optional credentials; the repository is created if
+  needed, cleaned up via `restic forget --prune`. restic is included in the controller image
 
 ### Upgrade
-- Migration 0020 (Herkunft der Hosts). `compose.yaml` übernehmen, wer den Socket-Proxy nutzen
-  will (Profil `docker`)
+- Migration 0020 (source of the hosts). Take over `compose.yaml` if you want to use the socket proxy (profile `docker`)
 
 ## [1.5.0] – 2026-11-19
 
-### Hinzugefügt
-- **Heller Modus:** folgt der Systemeinstellung, Umschalter in der Seitenleiste
-  (System → Hell → Dunkel), pro Browser gemerkt
-- **Favicon** für Browser-Tab und Lesezeichen
-- **Hosts in der Liste ein- und ausschalten:** Schalter direkt in der Zeile, neuer Filter
-  „Deaktiviert“, deaktivierte Hosts gedimmt
+### Added
+- **Light mode:** follows the system setting, switch in the sidebar (system → light → dark), remembered per browser
+- **Favicon** for browser tabs and bookmarks
+- **Turn hosts on and off in the list:** switch directly in the row, new filter “Disabled”, disabled hosts dimmed
 
-### Geändert
-- **Host bearbeiten ist eine eigene Seite** statt der schmalen Seitenleiste neben der Liste:
-  Tabs Allgemein · Zugriff · Sicherheit · Verlauf, Aktiv-Schalter im Kopf, Vorab-Prüfungen
-  wie beim Anlegen, Speichern-Leiste bleibt beim Scrollen sichtbar. Bei ungespeicherten
-  Änderungen fragt ein Tab-Wechsel nach
+### Changed
+- **Editing a host is a separate page** instead of the narrow side panel next to the list: tabs General · Access · Security · History, active
+  switch in the header, preliminary checks as when creating, and the save bar stays visible when scrolling. If there are unsaved changes,
+  switching tabs asks first
 
 ## [1.4.2] – 2026-11-19
 
-### Hinzugefügt
-- **Cloudflare-Token über die `.env`** (`TESSERACT_CLOUDFLARE_TOKEN` oder `…_FILE`): gilt bei
-  jedem Start und ist in der Oberfläche gesperrt
-- **Zertifikat der Oberfläche per DNS-01:** Ist ein Cloudflare-Token hinterlegt, holt sich auch
-  die Oberfläche ihr Zertifikat per DNS – ohne Portweiterleitung und ohne öffentlichen
-  DNS-Eintrag (z. B. `tesseract.home.beispiel.de` nur im lokalen DNS). Liegt sie unter einem
-  geteilten Wildcard-Zertifikat, nutzt sie dieses
-- Caddy nutzt den Token schon beim allerersten Start (`Caddyfile.cloudflare`), bevor der
-  Controller seine Config überträgt
+### Added
+- **Cloudflare token via `.env`** (`TESSERACT_CLOUDFLARE_TOKEN` or `…_FILE`): applies on every start and is locked in the web interface
+- **Certificate of the web interface via DNS-01:** if a Cloudflare token is stored, the web interface also gets its certificate via DNS –
+  without port forwarding and without a public DNS record (e.g. `tesseract.home.beispiel.de` only in the local DNS). If it is below a shared
+  wildcard certificate, it uses that
+- Caddy uses the token already on the very first start (`Caddyfile.cloudflare`), before the controller applies its config
 
 ### Upgrade
-- Der Caddy-Container startet jetzt mit `command: tesseract-caddy` und bekommt
-  `TESSERACT_CLOUDFLARE_TOKEN` durchgereicht – `compose.yaml` übernehmen. Mit der alten
-  `compose.yaml` läuft alles weiter, nur der allererste Start nutzt dann kein DNS-01
+- The Caddy container now starts with `command: tesseract-caddy` and is passed `TESSERACT_CLOUDFLARE_TOKEN` – take over `compose.yaml`. With the
+  old `compose.yaml` everything keeps running, only the very first start then does not use DNS-01
 
 ## [1.4.1] – 2026-11-19
 
-### Behoben
-- **Öffentliche IPs pro Node:** Bisher gab es nur eine Liste für alle Nodes, die DNS-Prüfung
-  bei „Host anlegen“ verglich deshalb auch Hosts auf anderen Nodes mit der IP des Controllers.
-  Die IPs stehen jetzt am Node (Nodes › Bearbeiten), die Prüfung nimmt die des gewählten Nodes.
-  Eine bisher eingetragene Liste übernimmt der lokale Node (Migration 0019)
-- Nodes lassen sich in der Oberfläche bearbeiten (Name, Standort, öffentliche IPs)
+### Fixed
+- **Public IPs per node:** previously there was only one list for all nodes, so the DNS check when creating a host compared hosts on other nodes
+  with the controller's IP too. The IPs now belong to the node (Nodes › Edit), and the check uses those of the selected node. The local node
+  takes over a previously entered list (migration 0019)
+- Nodes can be edited in the web interface (name, location, public IPs)
 
 ## [1.4.0] – 2026-11-19
 
-### Neu
-- **Bestehende CA importieren:** Root-Zertifikat mit Root-Schlüssel (Tesseract erzeugt das
-  Zwischenzertifikat und vergisst den Root-Schlüssel) oder mit fertigem Zwischenzertifikat samt
-  Schlüssel. ECDSA oder RSA (ab 2048 Bit)
-- **Wechsel der Root-CA:** neu erzeugt oder importiert. Das alte Zwischenzertifikat bleibt
-  vertraut, solange Geräte oder Nodes daran hängen; Agents erneuern ihr Zertifikat danach von
-  selbst (`renew_cert` in der Antwort auf den Status)
-- **VictoriaLogs** als Log-Speicher neben Loki (`TESSERACT_LOKI_KIND=victorialogs`,
-  Compose-Profil `victorialogs`)
-- **Node ohne Controller:** Der Agent hebt die zuletzt geladene Config auf und lädt sie wieder,
-  wenn Caddy nach einem Neustart ohne Config hochkommt – auch ohne Controller
+### New
+- **Import an existing CA:** root certificate with root key (Tesseract creates the intermediate certificate and forgets the root key) or with a
+  finished intermediate certificate and its key. ECDSA or RSA (from 2048 bits)
+- **Switch the root CA:** newly created or imported. The old intermediate certificate stays trusted as long as devices or nodes depend on it;
+  agents then renew their certificate by themselves (`renew_cert` in the reply to the status)
+- **VictoriaLogs** as a log store besides Loki (`TESSERACT_LOKI_KIND=victorialogs`, Compose profile `victorialogs`)
+- **Node without the controller:** the agent keeps the last loaded config and loads it again if Caddy comes up without a config after a restart –
+  even without the controller
 
-### Behoben
-- Nach einem Wechsel des Zwischenzertifikats blieb das alte nur vertraut, solange Geräte
-  daran hingen – Nodes zählten nicht mit und konnten den Kontakt zum Controller verlieren
+### Fixed
+- After switching the intermediate certificate, the old one was only trusted as long as devices depended on it – nodes were not counted and could
+  lose contact with the controller
 
 ## [1.3.1] – 2026-11-19
 
-### Neu
-- **Dauerhafte IP-Sperre:** Gesperrte IPs lassen sich jetzt auch „für immer“ sperren (bis zum
-  Entsperren von Hand); zusätzlich 90 Tage und 1 Jahr als Dauer. Datenbank-Migration 0018
+### New
+- **Permanent IP ban:** IPs can now also be banned forever (until unblocked by hand); additionally 90 days and 1 year as durations. Database
+  migration 0018
 
 ## [1.3.0] – 2026-11-19
 
-### Neu
-- **SSO für die Admin-Oberfläche** über OpenID Connect (Authelia, Keycloak, Authentik, Dex …):
-  Authorization Code mit PKCE, ID-Token per JWKS geprüft, Admin über Gruppe oder E-Mail.
-  Das Admin-Gerätezertifikat bleibt die erste Hürde. Getestet mit Dex und Gruppen aus LDAP
-- **Passkeys (WebAuthn)** für Admins – Anmeldung ohne Passwort; mehrere pro Konto
-- **Passwort-Anmeldung abschaltbar**, sobald SSO oder ein Passkey eingerichtet ist;
-  Notausgang `tesseract admin password-login on`
-- **LDAP-Abgleich** für Personen und Gruppen (OpenLDAP, Active Directory, FreeIPA …):
-  regelmäßig oder von Hand, mit Vorschau; Deaktivierte oder Entfernte werden gesperrt samt
-  Geräten; Schutz vor Fehlkonfiguration. Getestet gegen OpenLDAP
-- Anleitung: [docs/anmeldung.md](docs/anmeldung.md)
+### New
+- **SSO for the admin interface** via OpenID Connect (Authelia, Keycloak, Authentik, Dex …): authorization code with PKCE, ID token verified via
+  JWKS, admin by group or email. The admin device certificate remains the first hurdle. Tested with Dex and groups from LDAP
+- **Passkeys (WebAuthn)** for admins – sign in without a password; several per account
+- **Password sign-in can be turned off** once SSO or a passkey is set up; emergency exit `tesseract admin password-login on`
+- **LDAP sync** for people and groups (OpenLDAP, Active Directory, FreeIPA …): regularly or by hand, with preview; disabled or removed people are
+  blocked including their devices; protection against misconfiguration. Tested against OpenLDAP
+- Guide: [docs/en/anmeldung.md](docs/en/anmeldung.md)
 
 ### Upgrade
-- Datenbank-Migration läuft automatisch. Neue Abhängigkeiten: `webauthn`, `ldap3`, `pyjwt`.
+- The database migration runs automatically. New dependencies: `webauthn`, `ldap3`, `pyjwt`.
 
 ## [1.2.0] – 2026-11-19
 
-### Neu
-- **Loki als zusätzlicher Log-Speicher**: Zugriffs- und WAF-Logs aller Nodes gehen auch an
-  Loki (Einstellungen › Metriken, Verbindungstest, Puffer bei Ausfall). Loki optional im
-  Compose-Stack: `docker compose --profile loki up -d`, `TESSERACT_LOKI_URL=http://loki:3100`
-- **Git-Spiegel der Configs** (Einstellungen › Backup): Hosts, Caddy-Configs, IP-Listen und
-  Einstellungen lesbar in einem Git-Repository, jede Änderung ein Commit. Anmeldung per Token
-  oder SSH-Deploy-Key; ohne Geheimnisse und Personen. Das Image enthält dafür `git` und `ssh`
-- **Gäste verlängern ihr Gerät selbst** über `https://<controller>/v` – auf dem Gerät öffnen,
-  das noch gültige Zertifikat ist der Ausweis. Ab 30 Tagen vor Ablauf (einstellbar), nach
-  einem CA-Wechsel sofort. Abschaltbar unter Einstellungen › Zertifizierungsstelle; der Link
-  steht nach der Registrierung auf der Einladungsseite
+### New
+- **Loki as an additional log store**: access and WAF logs of all nodes also go to Loki (Settings › Metrics, connection test, buffer during
+  outages). Loki is optional in the Compose stack: `docker compose --profile loki up -d`, `TESSERACT_LOKI_URL=http://loki:3100`
+- **Git mirror of the configs** (Settings › Backup): hosts, Caddy configs, IP lists and settings in readable form in a Git repository, every change a
+  commit. Sign in by token or SSH deploy key; without secrets and people. The image contains `git` and `ssh` for this
+- **Guests renew their device themselves** via `https://<controller>/v` – open it on the device, and the still valid certificate is the proof. From 30
+  days before expiry (adjustable), immediately after a CA switch. Can be turned off under Settings › Certificate authority; the link is shown on the
+  invitation page after registration
 
 ### Upgrade
-- Controller aktualisieren. Die Config wird beim Start neu übertragen (öffentliche Pfade `/v`
-  und `/api/renew` für das Selbst-Verlängern). Agents brauchen kein Update.
-- Loki ist optional: `docker compose --profile loki up -d` und `TESSERACT_LOKI_URL` setzen.
+- Update the controller. The config is applied again on start (public paths `/v` and `/api/renew` for self-renewal). Agents do not need an update.
+- Loki is optional: `docker compose --profile loki up -d` and set `TESSERACT_LOKI_URL`.
 
 ## [1.1.0] – 2026-11-18
 
-### Neu
-- **Nodes per Einzeiler installieren**: `curl -fsSL https://<controller>/install/node.sh | sudo sh
-  -s -- --token …` richtet Caddy und Agent ein, zeigt den Fingerabdruck; `--update`,
-  `--uninstall`, `--install-docker`, `--registry-token`; bei interner Domain mit
-  Prüfsumme und mitgelieferter CA; nutzt vorab eingespielte Images, wenn die Registry fehlt
-- **https zum Ziel ohne Zertifikatsprüfung** pro Host – für selbst signierte Zertifikate
-  (Proxmox, Unifi, NAS-Oberflächen)
-- **Fehlende Caddy-Module** werden beim Speichern erkannt: Ein Host mit WAF oder DNS-01 auf
-  einem Node ohne das Modul wird mit verständlicher Meldung abgelehnt, statt dass Caddy später
-  die ganze Config verwirft
-- **Erreichbarkeit des Ziels vom Node aus**: Bei Agent-Nodes prüft der Agent selbst
-  (Agent ≥ 1.1), nicht mehr der Controller
-- **Zertifikatsübersicht für alle Nodes**: Agents lesen die Zertifikate ihres Caddy aus
-- Aufgaben für Agents über das bestehende Long-Polling (keine eingehende Verbindung nötig)
+### New
+- **Install nodes with a one-liner**: `curl -fsSL https://<controller>/install/node.sh | sudo sh -s -- --token …` sets up Caddy and the agent and shows
+  the fingerprint; `--update`, `--uninstall`, `--install-docker`, `--registry-token`; for an internal domain with a checksum and the CA included; uses
+  preloaded images if the registry is missing
+- **https to the target without certificate verification** per host – for self-signed certificates (Proxmox, Unifi, NAS interfaces)
+- **Missing Caddy modules** are detected when saving: a host with WAF or DNS-01 on a node without the module is rejected with a clear message instead of
+  Caddy later discarding the whole config
+- **Reachability of the target from the node**: for agent nodes, the agent itself checks (agent ≥ 1.1), no longer the controller
+- **Certificate overview for all nodes**: agents read the certificates of their Caddy
+- Tasks for agents over the existing long polling (no inbound connection needed)
 
-### Behoben
-- Lokal gebaute Images enthielten eine vorhandene `backend/.env` (Entwicklungswerte, z. B.
-  ohne Hintergrundaufgaben). Die über GitHub veröffentlichten Images waren nicht betroffen.
-  Wer selbst baut: `docker compose up -d --build`
-- Nach dem Einrichten der CA fragte Caddy erst nach der nächsten Änderung nach
-  Client-Zertifikaten – Agents und Admin-Geräte wurden bis dahin nicht erkannt
-- Die Zertifikatsübersicht fragte bei Agent-Nodes den Controller-Rechner statt des Nodes ab
+### Fixed
+- Locally built images contained an existing `backend/.env` (development values, e.g. without background tasks). The images published via GitHub were not
+  affected. If you build yourself: `docker compose up -d --build`
+- After setting up the CA, Caddy only asked for client certificates after the next change – agents and admin devices were not recognised until then
+- For agent nodes, the certificate overview queried the controller machine instead of the node
 
 ### Upgrade
-- Controller und Agents aktualisieren; ältere Agents funktionieren weiter, nur die Prüfung vom
-  Node und die Zertifikate des Nodes brauchen Agent 1.1.
+- Update the controller and agents; older agents keep working, only the check from the node and the node's certificates need agent 1.1.
 
 ## [1.0.0] – 2026-11-18
 
-Erste stabile Version (Phase 0–6 der [Roadmap](docs/roadmap.md)).
+First stable version (phases 0–6 of the [roadmap](docs/roadmap.md), German).
 
-### Proxy & Zertifikate
-- Proxy-Hosts mit Assistent, Vorab-Prüfungen, Versionierung mit Diff und Zurücksetzen
-- Let's Encrypt per HTTP-01 und DNS-01 (Cloudflare), geteilte Wildcard-Zertifikate,
-  eigene Zertifikate, Zertifikatsübersicht
+### Proxy & certificates
+- Proxy hosts with a wizard, preliminary checks, versioning with diff and restore
+- Let's Encrypt via HTTP-01 and DNS-01 (Cloudflare), shared wildcard certificates, custom certificates, certificate overview
 
-### Zugriff
-- Eigene CA, ein Client-Zertifikat pro Gerät, mTLS statt VPN, Zugriff pro Pfad und Bereich
-- Personen, Gruppen, Zugriffsmatrix, Einladungen mit Bestätigungscode und Admin-Freigabe
-- Zugriffsart „Nur aus internen Netzen“, Oberfläche nur mit Admin-Zertifikat
-- CA-Wechsel mit Übergang, Geräte verlängern, Ablauf-Erinnerungen
+### Access
+- Own CA, one client certificate per device, mTLS instead of a VPN, access per path and area
+- People, groups, access matrix, invitations with confirmation code and admin approval
+- Access type “Internal networks only”, web interface only with an admin certificate
+- CA switch with a transition, renewing devices, expiry reminders
 
-### Sicherheit
-- Coraza WAF (OWASP CRS) pro Host und Bereich, IP-Filter, IP-Listen, Auto-Sperre,
-  Authelia als Middleware
-- Rate-Limits, Sicherheits-Header, strenge CSP, gehärtete Container, keine externen Abrufe
-  der Oberfläche
+### Security
+- Coraza WAF (OWASP CRS) per host and area, IP filter, IP lists, auto-ban, Authelia as middleware
+- Rate limits, security headers, strict CSP, hardened containers, no external requests from the web interface
 
-### Multi-Node
-- Agent für weitere Nodes: Beitritt per Token, ausgehendes mTLS (auch hinter NAT),
-  Config-Verteilung, Abweichungen überschreiben/übernehmen, Modul-Erkennung,
-  automatische Erneuerung des Node-Zertifikats
+### Multi-node
+- Agent for further nodes: joining by token, outbound mTLS (also behind NAT), config distribution, overwrite/adopt drift, module detection, automatic
+  renewal of the node certificate
 
-### Beobachtbarkeit
-- Zentrale Logs aller Nodes mit Suche und Aktionen, Statistik mit Herkunftskarte,
-  unveränderliches Audit-Log mit Prüfsummenkette, Prometheus-Metriken, Grafana-Dashboard,
-  Benachrichtigungen per ntfy, E-Mail, Webhook
+### Observability
+- Central logs of all nodes with search and actions, statistics with an origin map, tamper-evident audit log with a checksum chain, Prometheus metrics,
+  Grafana dashboard, notifications via ntfy, email, webhook
 
-### Betrieb
-- Verschlüsselte Sicherungen (lokal, S3) mit Zeitplan, Test und Wiederherstellen
-- Einstellungen und Admin-Passwort über die `.env`
-- Veröffentlichte Images für amd64 und arm64
+### Operations
+- Encrypted backups (local, S3) with a schedule, test and restore
+- Settings and admin password via `.env`
+- Published images for amd64 and arm64

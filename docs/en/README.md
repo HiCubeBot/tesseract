@@ -33,5 +33,7 @@ All documents about Tesseract. Menu and field names match the English web interf
 | [frontend.md](frontend.md) | Svelte UI: structure, components, screens, routes, translations |
 | [contributing.md](contributing.md) | Git workflow, development, documentation in two languages |
 
-**Only available in German:** [roadmap](../roadmap.md), [security audit 11/2026](../security-audit-2026-11.md)
-and the [changelog](../../CHANGELOG.md).
+Changes per version: [changelog](../../CHANGELOG.md)
+
+**Only available in German:** [roadmap](../roadmap.md) and
+[security audit 11/2026](../security-audit-2026-11.md).

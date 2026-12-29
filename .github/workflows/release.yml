@@ -55,10 +55,11 @@ jobs:
     needs: images
     steps:
       - uses: actions/checkout@v4
-      - name: Release-Notizen aus CHANGELOG.md
+      - name: Release-Notizen aus beiden Changelogs
         run: |
           v="${GITHUB_REF_NAME#v}"
-          awk -v v="$v" '/^## /{p = index($0, "[" v "]") > 0; next} p' CHANGELOG.md > notes.md
+          notes() { awk -v v="$v" '/^## /{p = index($0, "[" v "]") > 0; next} p' "$1"; }
+          { notes CHANGELOG.md; printf '\n---\n\n## Deutsch\n'; notes CHANGELOG.de.md; } > notes.md
       - uses: softprops/action-gh-release@v2
         with:
           body_path: notes.md

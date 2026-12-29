@@ -34,6 +34,8 @@ auch auf Englisch schreiben ([contributing.md](contributing.md#doku-in-zwei-spra
 | [frontend.md](frontend.md) | Svelte-UI: Aufbau, Komponenten, Screens, Routen, Übersetzungen |
 | [contributing.md](contributing.md) | Git-Workflow, Entwicklung, Doku in zwei Sprachen |
 
+Änderungen je Version: [Changelog](../CHANGELOG.de.md)
+
 **Nur auf Deutsch**
 
 | Dokument | Inhalt |

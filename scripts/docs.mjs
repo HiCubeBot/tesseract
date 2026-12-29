@@ -16,7 +16,7 @@ const german = readdirSync(join(root, 'docs')).filter((f) => f.endsWith('.md') &
 const english = readdirSync(join(root, 'docs/en')).filter((f) => f.endsWith('.md'));
 /** [deutsch, englisch], jeweils ab der Repo-Wurzel */
 const pairs = [...new Set([...german, ...english])].map((f) => [`docs/${f}`, `docs/en/${f}`]);
-if (existsSync(join(root, 'README.de.md'))) pairs.push(['README.de.md', 'README.md']);
+pairs.push(['README.de.md', 'README.md'], ['CHANGELOG.de.md', 'CHANGELOG.md']);
 
 const errors = [];
 
@@ -80,6 +80,18 @@ for (const [de, en] of pairs) {
     const link = posix.relative(posix.dirname(file), other);
     if (!head.includes(`](${link})`)) errors.push(`${file}: Umschalter zu ${link} fehlt am Seitenanfang`);
   }
+}
+
+// Changelog: in beiden Sprachen dieselben Versionen mit gleichem Datum und gleich vielen Abschnitten
+if (existsSync(join(root, 'CHANGELOG.de.md')) && existsSync(join(root, 'CHANGELOG.md'))) {
+  const versions = (file) =>
+    readFileSync(join(root, file), 'utf8')
+      .split(/^## /m)
+      .slice(1)
+      .map((s) => `${s.split('\n')[0].trim().replace('[Unveröffentlicht]', '[Unreleased]')} (${s.match(/^### /gm)?.length ?? 0} Abschnitte)`);
+  const [de, en] = [versions('CHANGELOG.de.md'), versions('CHANGELOG.md')];
+  for (const v of de) if (!en.includes(v)) errors.push(`CHANGELOG.md: ${v} fehlt oder weicht ab`);
+  for (const v of en) if (!de.includes(v)) errors.push(`CHANGELOG.de.md: ${v} fehlt oder weicht ab`);
 }
 
 // Jede Seite steht in der Übersicht ihrer Sprache

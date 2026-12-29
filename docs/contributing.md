@@ -66,14 +66,15 @@ gh pr create --base main --fill
   - `cd frontend && npm run check && npm run build`
   - `node scripts/docs.mjs` (wenn sich die Doku geändert hat)
 
-Kommentare im Code, Commit-Nachrichten und der Changelog sind deutsch.
+Kommentare im Code und Commit-Nachrichten sind deutsch.
 
 ## Doku in zwei Sprachen
 
 - Jede Seite gibt es auf Deutsch (`docs/<name>.md`) und Englisch (`docs/en/<name>.md`) mit **gleichem
-  Dateinamen**. Ebenso `README.md` (Englisch) und `README.de.md` (Deutsch).
+  Dateinamen**. Ebenso `README.md` und `CHANGELOG.md` (Englisch), `README.de.md` und
+  `CHANGELOG.de.md` (Deutsch). Aus beiden Changelogs entstehen die Release-Notizen.
 - **Änderungen immer in beiden Sprachen, im selben PR.** Links bleiben in ihrer Sprache.
-- Nur auf Deutsch: Roadmap, Changelog und alte Audit-Berichte.
+- Nur auf Deutsch: Roadmap und alte Audit-Berichte.
 - `node scripts/docs.mjs` prüft, ob es beide Fassungen gibt und ob alle internen Links und Sprungmarken
   stimmen. Die CI ruft es auch auf und weist im PR darauf hin, wenn nur eine Sprache geändert wurde.
 - Bezeichnungen wie in der Oberfläche verwenden: `frontend/src/lib/i18n/en.json` (Deutsch → Englisch).
