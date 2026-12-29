@@ -2543,5 +2543,8 @@
  "Lege vorher ein Backup an, wenn du die Daten noch brauchst. Alte Backups enthalten sie weiterhin, bis sie gelöscht sind.": "Create a backup first if you still need the data. Old backups still contain it until they are deleted.",
  "Ja, die genannten Daten löschen und kürzen": "Yes, delete and shorten the data listed",
  "Wendet an …": "Applying …",
- "Anwenden": "Apply"
+ "Anwenden": "Apply",
+ "BEITRITTS-TOKEN": "JOIN-TOKEN",
+ "lokal": "local",
+ "meist {0}": "mostly {0}"
 }

@@ -75,7 +75,7 @@
   />
 
   <div class="row">
-    <SegmentedControl groupLabel={t('Wer')} options={['Alle', 'Admins', 'System', t('Gäste'), 'Agents']} bind:selected={kind} onChange={() => load()} />
+    <SegmentedControl groupLabel={t('Wer')} options={[t('Alle'), 'Admins', 'System', t('Gäste'), 'Agents']} bind:selected={kind} onChange={() => load()} />
     <label class="search">
       <Icon name="search" size={16} strokeWidth={2} />
       <span class="visually-hidden">{t('Log durchsuchen')}</span>

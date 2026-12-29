@@ -357,5 +357,14 @@
  "Audit-Log mindestens 30 Tage aufbewahren": "Keep the audit log for at least 30 days",
  "Dieser Wert ist über die .env festgelegt – dort ändern": "This value is set in the .env – change it there",
  "Dabei werden Daten gelöscht oder gekürzt – bitte bestätigen": "This deletes or shortens data – please confirm",
- "Das Audit-Log ist beschädigt – erst klären, dann löschen": "The audit log is damaged – resolve this before deleting"
+ "Das Audit-Log ist beschädigt – erst klären, dann löschen": "The audit log is damaged – resolve this before deleting",
+ "Protokoll-Verstöße": "Protocol violations",
+ "Protokoll-Angriffe": "Protocol attacks",
+ "Pfad-Traversal / LFI": "Path traversal / LFI",
+ "Remote File Inclusion": "Remote file inclusion",
+ "Befehlsausführung (RCE)": "Command execution (RCE)",
+ "PHP-Injection": "PHP injection",
+ "Generische Angriffe": "Generic attacks",
+ "Cross-Site-Scripting": "Cross-site scripting",
+ "Java-Angriffe": "Java attacks"
 }

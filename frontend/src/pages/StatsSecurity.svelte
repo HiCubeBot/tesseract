@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '../lib/i18n';
+  import { t, tApi } from '../lib/i18n';
   import AppShell from '../lib/components/AppShell.svelte';
   import { session } from '../lib/session.svelte';
   import PageHeader from '../lib/components/PageHeader.svelte';
@@ -176,7 +176,7 @@
       <KpiCard
         label={t('Von Coraza blockiert')}
         value={fmt(data.waf_blocked)}
-        sub={data.waf_detected ? t('{0} nur erkannt', fmt(data.waf_detected)) : data.attacks[0] ? `meist ${data.attacks[0].name}` : t('keine Angriffe')}
+        sub={data.waf_detected ? t('{0} nur erkannt', fmt(data.waf_detected)) : data.attacks[0] ? t('meist {0}', tApi(data.attacks[0].name)) : t('keine Angriffe')}
         spark={spark('waf')}
         sparkColor={SERIES.waf.color}
       />
@@ -303,7 +303,7 @@
           <span class="spacer"></span>
           <a class="small" href="#/logs?q=reason:waf">{t('Treffer in den Logs ansehen')}</a>
         </div>
-        <BarList color="#14A399" items={data.attacks.map((a) => ({ label: a.name, value: a.count }))} empty={t('Keine blockierten Angriffe im Zeitraum.')} />
+        <BarList color="#14A399" items={data.attacks.map((a) => ({ label: tApi(a.name), value: a.count }))} empty={t('Keine blockierten Angriffe im Zeitraum.')} />
         {#if data.top_rules.length}
           <p class="muted small">
             {t('Häufigste Regeln:')}
