@@ -59,6 +59,7 @@ import SettingsMetricsPage from "./pages/SettingsMetrics.svelte";
 import SettingsMaintenancePage from "./pages/SettingsMaintenance.svelte";
 import SettingsNotifyPage from "./pages/SettingsNotify.svelte";
 import SettingsBackupPage from "./pages/SettingsBackup.svelte";
+import SettingsPrivacyPage from "./pages/SettingsPrivacy.svelte";
 import SettingsAuthPage from "./pages/SettingsAuth.svelte";
 import SettingsLdapPage from "./pages/SettingsLdap.svelte";
 import MePage from "./pages/Me.svelte";
@@ -99,6 +100,7 @@ export const pages: Page[] = [
   { pattern: "settings-maintenance", title: "Einstellungen · Wartungsseiten", component: SettingsMaintenancePage },
   { pattern: "settings-notify", title: "Einstellungen · Benachrichtigungen", component: SettingsNotifyPage },
   { pattern: "settings-backup", title: "Einstellungen · Backup", component: SettingsBackupPage },
+  { pattern: "settings-privacy", title: "Einstellungen · Datenschutz", component: SettingsPrivacyPage },
   { pattern: "settings-auth", title: "Einstellungen · Anmeldung", component: SettingsAuthPage },
   { pattern: "settings-ldap", title: "Einstellungen · LDAP", component: SettingsLdapPage },
   { pattern: "hosts/:id", title: "Host bearbeiten", component: HostEditPage },

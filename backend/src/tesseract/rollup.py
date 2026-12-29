@@ -193,6 +193,9 @@ def store_day(db: Session, day: date) -> int:
     for h in hours:
         db.add(StatsHourly(**h))
     if ips:
+        from tesseract.privacy import visitor_ids
+
+        ips = visitor_ids(db, ips)
         known = {
             v.ip: v
             for chunk in _chunks(sorted(ips), 500)

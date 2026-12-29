@@ -7,6 +7,7 @@
   import StatusPill from '../lib/components/StatusPill.svelte';
   import EmptyState from '../lib/components/EmptyState.svelte';
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte';
+  import PersonData from '../lib/components/PersonData.svelte';
   import PersonLoginFactors from '../lib/components/PersonLoginFactors.svelte';
   import IssuedCertificate from '../lib/components/IssuedCertificate.svelte';
   import InviteCard from '../lib/components/InviteCard.svelte';
@@ -539,6 +540,12 @@
               {/each}
             </ul>
           </div>
+        {/if}
+
+        {#if selected && !creating}
+          {#key selected.id}
+            <PersonData person={selected} onErased={() => (router.go('users'), load())} />
+          {/key}
         {/if}
       </section>
     {/if}
