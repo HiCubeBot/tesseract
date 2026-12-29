@@ -7,7 +7,7 @@ Gibt es eine `LOCAL-RULES.md` im Projektordner, gelten deren Regeln immer zusät
 ## Struktur
 - `frontend/` Svelte 5 + Vite (TypeScript) · `backend/` Python 3.13, FastAPI, uv · `agent/` Node-Agent (Python, uv) · `docs/` **alle** Dokumentation (Deutsch, Englisch in `docs/en/` mit gleichen Dateinamen)
 - Phasen und Features: `docs/roadmap.md`, `docs/features.md` – bei neuen Features aktualisieren
-- Doku-Änderungen immer in beiden Sprachen (`docs/` und `docs/en/`, `README.de.md` und `README.md`) – `node scripts/docs.mjs` prüft Fassungen und Links (`docs/contributing.md`)
+- Doku-Änderungen immer in beiden Sprachen (`docs/` und `docs/en/`, `README.de.md`/`README.md`, `CHANGELOG.de.md`/`CHANGELOG.md`) – `node scripts/docs.mjs` prüft Fassungen und Links (`docs/contributing.md`)
 - UI-Texte immer über `t('…')` (Deutsch als Schlüssel) und in `frontend/src/lib/i18n/en.json` übersetzen – `npm run check` prüft das (`docs/frontend.md`)
 
 ## Git

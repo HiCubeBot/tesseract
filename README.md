@@ -2,6 +2,10 @@
 
 **English** · [Deutsch](README.de.md)
 
+> [!IMPORTANT]
+> **This application was created with the help of AI**, using
+> [Claude Code](https://claude.com/claude-code) by Anthropic.
+
 [![CI](https://github.com/HiCubeBot/tesseract/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HiCubeBot/tesseract/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/HiCubeBot/tesseract)](https://github.com/HiCubeBot/tesseract/releases)
 [![License](https://img.shields.io/github/license/HiCubeBot/tesseract)](LICENSE)
@@ -242,7 +246,7 @@ Setup: [Deployment](docs/en/deployment.md#environment-variables-env)
 | [Backend](docs/en/backend.md) · [Frontend](docs/en/frontend.md) | structure, configuration, API |
 | [Contributing](docs/en/contributing.md) | project layout, development, pull requests |
 
-[Roadmap](docs/roadmap.md) and [changelog](CHANGELOG.md) are in German.
+Also: [changelog](CHANGELOG.md) and [roadmap](docs/roadmap.md) (German)
 
 ## License
 

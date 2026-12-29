@@ -66,14 +66,15 @@ gh pr create --base main --fill
   - `cd frontend && npm run check && npm run build`
   - `node scripts/docs.mjs` (if you changed documentation)
 
-Code comments, commit messages and the changelog are in German.
+Code comments and commit messages are in German.
 
 ## Documentation in two languages
 
 - Every page exists in German (`docs/<name>.md`) and English (`docs/en/<name>.md`) with the **same file
-  name**. The same goes for `README.md` (English) and `README.de.md` (German).
+  name**. The same goes for `README.md` and `CHANGELOG.md` (English), `README.de.md` and
+  `CHANGELOG.de.md` (German). The release notes are generated from both changelogs.
 - **Always make changes in both languages, in the same PR.** Links stay within a language.
-- Only in German: roadmap, changelog and old audit reports.
+- Only in German: roadmap and old audit reports.
 - `node scripts/docs.mjs` checks whether both versions exist and whether all internal links and anchors work.
   The CI runs it too and points out in the PR if only one language was changed.
 - Use the names from the web interface: `frontend/src/lib/i18n/en.json` (German → English). Common terms:

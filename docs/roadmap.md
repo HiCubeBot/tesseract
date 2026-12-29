@@ -319,7 +319,7 @@ ntfy-Meldung.
   Rate-Limits auf öffentlichen Endpunkten, Sicherheits-Header/CSP, echte Client-IP hinter Caddy
 - [x] Installations- und Betriebsanleitung ([installation.md](installation.md),
   [operations.md](operations.md)), Upgrade-Pfad, CI, veröffentlichte Images (amd64/arm64)
-  über GitHub Actions bei einem Versions-Tag, [CHANGELOG](../CHANGELOG.md)
+  über GitHub Actions bei einem Versions-Tag, [CHANGELOG](../CHANGELOG.de.md)
 
 ### Version 1.1 – Lücken geschlossen
 

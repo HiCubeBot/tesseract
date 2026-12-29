@@ -25,7 +25,7 @@ docker compose up -d
   command shown there or `docker compose pull && docker compose up -d` on each node. The
   controller also understands older agents (from 0.1); new functions (e.g. logs from 0.2,
   automatic certificate renewal from 0.3) need the new agent.
-- What changes with each version: [CHANGELOG.md](../../CHANGELOG.md) (German).
+- What changes with each version: [CHANGELOG.md](../../CHANGELOG.md).
 
 ### Migrating `.env` after an update
 

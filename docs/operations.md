@@ -26,7 +26,7 @@ docker compose up -d
   jedem Node. Der Controller versteht
   auch ältere Agents (ab 0.1); neue Funktionen (z. B. Logs ab 0.2, automatische
   Zertifikats-Erneuerung ab 0.3) brauchen den neuen Agent.
-- Was sich je Version ändert: [CHANGELOG.md](../CHANGELOG.md).
+- Was sich je Version ändert: [CHANGELOG.de.md](../CHANGELOG.de.md).
 
 ### `.env` nach einem Update migrieren
 

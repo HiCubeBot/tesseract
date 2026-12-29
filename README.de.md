@@ -2,6 +2,10 @@
 
 [English](README.md) · **Deutsch**
 
+> [!IMPORTANT]
+> **Diese Anwendung ist mithilfe von KI entstanden**, und zwar mit
+> [Claude Code](https://claude.com/claude-code) von Anthropic.
+
 [![CI](https://github.com/HiCubeBot/tesseract/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HiCubeBot/tesseract/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/HiCubeBot/tesseract)](https://github.com/HiCubeBot/tesseract/releases)
 [![Lizenz](https://img.shields.io/github/license/HiCubeBot/tesseract)](LICENSE)
@@ -242,7 +246,7 @@ Einrichtung: [Deployment](docs/deployment.md#umgebungsvariablen-env)
 | [Backend](docs/backend.md) · [Frontend](docs/frontend.md) | Aufbau, Konfiguration, API |
 | [Mitarbeit](docs/contributing.md) | Aufbau des Projekts, Entwicklung, Pull Requests |
 
-Außerdem: [Roadmap](docs/roadmap.md) und [Changelog](CHANGELOG.md)
+Außerdem: [Roadmap](docs/roadmap.md) und [Changelog](CHANGELOG.de.md)
 
 ## Lizenz
 
