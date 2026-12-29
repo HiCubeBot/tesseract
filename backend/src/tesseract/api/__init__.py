@@ -18,6 +18,7 @@ from tesseract.api import (
     health,
     hostauth,
     hosts,
+    integrations,
     invites,
     ipfeeds,
     iplists,
@@ -49,6 +50,7 @@ api_router.include_router(hosts.router)
 api_router.include_router(ports.router)
 api_router.include_router(nodes.router)
 api_router.include_router(settings.router)
+api_router.include_router(integrations.router)
 api_router.include_router(ca.router)
 api_router.include_router(people.router)
 api_router.include_router(devicecert.router)

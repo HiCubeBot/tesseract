@@ -2,8 +2,9 @@
   import { t } from '../i18n';
   // Einstellungen › Integrationen: Hosts aus Docker-Labels
   import Button from './Button.svelte';
+  import StatusPill from './StatusPill.svelte';
   import Toggle from './Toggle.svelte';
-  import { api, formatDate } from '../api';
+  import { api, formatAgo, formatDate } from '../api';
   import { toasts } from '../toast.svelte';
 
   interface NodeStatus {
@@ -28,6 +29,8 @@
   let saving = $state(false);
   let syncing = $state(false);
   let showLabels = $state(false);
+  const failed = $derived(st?.nodes.filter((n) => n.errors.length) ?? []);
+  const last = $derived(st?.nodes.map((n) => n.at).sort().at(-1) ?? null);
 
   async function load() {
     try {
@@ -72,7 +75,16 @@
 </script>
 
 <section class="card" aria-labelledby="docker-title">
-  <h2 id="docker-title">{t('Docker-Labels')}</h2>
+  <div class="row">
+    <h2 id="docker-title">{t('Docker-Labels')}</h2>
+    {#if st}
+      {#if !st.enabled}<StatusPill tone="neutral" label={t('ausgeschaltet')} />
+      {:else if failed.length}<StatusPill tone="bad" label={t('Fehler auf {0}', failed.map((n) => n.node).join(', '))} />
+      {:else if last}<StatusPill tone="ok" label={t('abgeglichen')} />
+      {:else}<StatusPill tone="neutral" label={t('noch nicht abgeglichen')} />{/if}
+      {#if st.enabled && last}<span class="muted small">{formatAgo(last)}</span>{/if}
+    {/if}
+  </div>
   <p class="muted small">
     {t('Proxy-Hosts automatisch aus den Labels von Containern anlegen – ähnlich wie bei Traefik. Den lokalen Node liest der Controller über')}
     <code>TESSERACT_DOCKER_HOST</code> {t('(am besten ein Socket-Proxy mit Nur-Lese-Rechten), Agents melden ihre Container mit')}
@@ -144,6 +156,10 @@
 </section>
 
 <style>
+  h2 {
+    margin: 0;
+    font-size: 16px;
+  }
   .small {
     font-size: 13px;
     margin: 0;

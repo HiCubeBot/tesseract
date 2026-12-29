@@ -2408,5 +2408,13 @@
  "reserviert": "reserved",
  "Port {0} ist in Tesseract nirgends vergeben.": "Port {0} is not in use anywhere in Tesseract.",
  "Freien Port {0} nehmen": "Use free port {0}",
- "Kopieren hat nicht geklappt.": "Copying did not work."
+ "Kopieren hat nicht geklappt.": "Copying did not work.",
+ "geprüft, noch nicht gespeichert": "checked, not saved yet",
+ "ausgeschaltet": "off",
+ "Fehler auf {0}": "Errors on {0}",
+ "abgeglichen": "synced",
+ "noch nicht abgeglichen": "not synced yet",
+ "{0} Listen mit Fehler": "{0} lists with errors",
+ "aktuell": "up to date",
+ "noch nicht geladen": "not loaded yet"
 }

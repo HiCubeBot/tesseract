@@ -65,7 +65,3 @@ def test_api(auth_client: TestClient, caddy: FakeCaddy) -> None:
     assert r.status_code == 409
     auth_client.put(f"/api/hosts/{host['id']}", json={**HOST, "authelia": False})
     assert auth_client.put("/api/settings/general", json={"authelia_url": ""}).status_code == 200
-
-
-def test_test_endpoint_without_url(auth_client: TestClient) -> None:
-    assert auth_client.post("/api/settings/authelia/test").json()["ok"] is False

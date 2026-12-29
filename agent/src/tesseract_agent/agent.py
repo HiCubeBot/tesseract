@@ -319,6 +319,95 @@ def task_preview(
     return {"ok": True, "image": base64.b64encode(r.content).decode()}
 
 
+PROBE_TIMEOUT = 5.0
+PROBE_MAX = 64 * 1024
+
+
+def _fetch(client: httpx.Client, url: str) -> tuple[int, str]:
+    with client.stream("GET", url) as r:
+        data = b""
+        for chunk in r.iter_bytes():
+            data += chunk
+            if len(data) > PROBE_MAX:
+                break
+        return r.status_code, data[:PROBE_MAX].decode("utf-8", "replace")
+
+
+def _reason(e: BaseException | None) -> str:
+    """Ursache aus der Kette der Ausnahmen – httpx verpackt den eigentlichen Fehler."""
+    if isinstance(e, httpx.TimeoutException):
+        return "timeout"
+    while e is not None:
+        if isinstance(e, socket.gaierror):
+            return "dns"
+        if isinstance(e, ConnectionRefusedError):
+            return "refused"
+        if isinstance(e, ssl.SSLError):
+            return "tls"
+        e = e.__cause__ or e.__context__
+    return "network"
+
+
+def probe_service(
+    kind: str, url: str, transport: httpx.BaseTransport | None = None
+) -> dict[str, Any]:
+    """Läuft unter der Adresse wirklich dieser Dienst? Meldet nur Grund und Status, nie den
+    Inhalt der Antwort – der Test soll nicht zum Ausspähen interner Adressen taugen."""
+    url = url.rstrip("/")
+    paths = {
+        "preview": "/health",
+        # eingebaute Datei von Anubis; ohne Prüfung und ohne Cookie abrufbar
+        "anubis": "/.within.website/x/cmd/anubis/static/robots.txt",
+        "authelia": "/api/health",
+    }
+    try:
+        with httpx.Client(transport=transport, timeout=PROBE_TIMEOUT) as c:
+            code, text = _fetch(c, url + paths[kind])
+            if kind == "anubis":
+                ok = code == 200 and "user-agent:" in text.lower() and "<html" not in text.lower()
+                return {"ok": ok, "reason": "" if ok else "wrong", "code": code}
+            try:
+                data = json.loads(text)
+            except ValueError:
+                data = None
+            state = data.get("status") if isinstance(data, dict) else None
+            if kind == "authelia":
+                ok = code == 200 and state == "OK"
+                return {"ok": ok, "reason": "" if ok else "wrong", "code": code}
+            details = data.get("details") if isinstance(data, dict) else None
+            if state not in ("up", "down") or not isinstance(details, dict):
+                return {"ok": False, "reason": "wrong", "code": code}
+            chromium = details.get("chromium")
+            if not isinstance(chromium, dict):
+                return {"ok": False, "reason": "no_chromium", "code": code}
+            if chromium.get("status") != "up":
+                return {"ok": False, "reason": "chromium_down", "code": code}
+            code, text = _fetch(c, f"{url}/version")
+            version = text.strip() if code == 200 else ""
+            if not re.fullmatch(r"v?\d[\w.\-+]{0,30}", version):
+                version = ""
+            return {"ok": True, "reason": "", "code": 200, "version": version}
+    except (httpx.HTTPError, httpx.InvalidURL, OSError) as e:
+        return {"ok": False, "reason": _reason(e), "code": None}
+
+
+def task_service(
+    params: dict[str, Any], preview_url: str, transport: httpx.BaseTransport | None = None
+) -> dict[str, Any]:
+    """Verbindungsstand für Einstellungen › Integrationen, vom Node aus geprüft."""
+    kind, url = str(params.get("service")), str(params.get("url"))
+    if kind not in ("preview", "anubis", "authelia"):
+        return {"ok": False, "reason": "unknown"}
+    if kind == "preview":
+        # Bilder macht der Vorschau-Dienst dieses Nodes, nicht der des Controllers
+        if not preview_url:
+            return {"ok": False, "reason": "none"}
+        url = preview_url
+    if not url.startswith(("http://", "https://")):
+        return {"ok": False, "reason": "network"}
+    return probe_service(kind, url, transport)
+
+
 def tls_address(settings: Settings) -> tuple[str, int]:
     if settings.caddy_tls_address:
         host, _, port = settings.caddy_tls_address.rpartition(":")
@@ -691,6 +780,8 @@ class Agent:
                 result = task_certs(params, tls_address(self.settings))
             elif kind == "preview":
                 result = task_preview(params, self.settings.preview_url)
+            elif kind == "service":
+                result = task_service(params, self.settings.preview_url)
             else:
                 result = {"ok": False, "error": f"unbekannte Aufgabe {kind}"}
         except Exception as e:  # noqa: BLE001 – Ergebnis statt Absturz

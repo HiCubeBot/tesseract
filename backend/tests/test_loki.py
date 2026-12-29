@@ -97,16 +97,12 @@ def test_loki_settings_and_test(auth_client: TestClient) -> None:
     auth_client.app.state.loki_transport = httpx.MockTransport(loki.handler)
     r = auth_client.put("/api/settings/observability", json={"loki_url": "loki:3100"})
     assert r.status_code == 422
-    r = auth_client.post(
-        "/api/settings/observability/loki-test", json={"loki_url": "http://loki:3100"}
-    )
-    assert r.json() == {"ok": True, "error": None}
+    r = auth_client.post("/api/integrations/logstore/test", json={"url": "http://loki:3100"})
+    assert r.json()["results"][0]["status"] == "ok"
     assert loki.pushes[0]["streams"][0]["stream"]["reason"] == "test"
     loki.down = True
-    r = auth_client.post(
-        "/api/settings/observability/loki-test", json={"loki_url": "http://loki:3100"}
-    )
-    assert r.json()["ok"] is False
+    r = auth_client.post("/api/integrations/logstore/test", json={"url": "http://loki:3100"})
+    assert r.json()["results"][0]["status"] == "bad"
 
 
 def test_payload_sorted() -> None:
@@ -157,10 +153,10 @@ def test_victorialogs(auth_client: TestClient) -> None:
     assert "device" not in waf
 
     r = auth_client.post(
-        "/api/settings/observability/loki-test",
-        json={"loki_url": "http://vl:9428", "loki_kind": "victorialogs"},
+        "/api/integrations/logstore/test",
+        json={"url": "http://vl:9428", "logs_kind": "victorialogs"},
     )
-    assert r.json()["ok"] is True and vl.rows[-1]["_msg"] == "Verbindungstest"
+    assert r.json()["results"][0]["status"] == "ok" and vl.rows[-1]["_msg"] == "Verbindungstest"
     assert (
         auth_client.put("/api/settings/observability", json={"loki_kind": "elastic"}).status_code
         == 422

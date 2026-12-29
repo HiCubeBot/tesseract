@@ -178,23 +178,6 @@ def send(
         raise ValueError(f"{LABEL.get(kind, 'Loki')} antwortet {r.status_code}: {r.text[:200]}")
 
 
-def ready(
-    url: str,
-    tenant: str = "",
-    transport: httpx.BaseTransport | None = None,
-    kind: str = "loki",
-) -> str | None:
-    """Verbindungstest: schickt einen Test-Eintrag. Gibt eine Fehlermeldung oder None zurück."""
-    from tesseract.db.models import utcnow
-
-    entry = {"ts": utcnow(), "node": "tesseract", "host": "-", "reason": "test"}
-    try:
-        send(url, [{**entry, "msg": "Verbindungstest"}], tenant, transport, kind)
-    except (httpx.HTTPError, ValueError) as e:
-        return str(e) or e.__class__.__name__
-    return None
-
-
 def flush(
     shipper: LokiShipper, url: str, tenant: str = "", transport=None, kind: str = "loki"
 ) -> bool:

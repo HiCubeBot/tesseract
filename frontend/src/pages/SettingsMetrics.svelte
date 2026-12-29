@@ -10,6 +10,8 @@
   import Toggle from '../lib/components/Toggle.svelte';
   import { api, formatAgo, type IpList } from '../lib/api';
   import { toasts } from '../lib/toast.svelte';
+  import ConnectionStatus from '../lib/components/ConnectionStatus.svelte';
+  import { integrations } from '../lib/integrations.svelte';
 
   interface Observability {
     logs_days: number;
@@ -55,6 +57,8 @@
     }
   }
   load();
+  // Der Test schreibt einen Eintrag in den Speicher – beim Öffnen deshalb nur den Stand zeigen
+  void integrations.open([]);
 
   async function save() {
     if (!cfg) return;
@@ -73,6 +77,7 @@
         metrics_caddy: cfg.metrics_caddy
       });
       toasts.show('ok', t('Gespeichert.'));
+      void integrations.saved(['logstore']);
     } catch (e) {
       toasts.show('bad', e instanceof Error ? e.message : String(e), 10000);
     } finally {
@@ -80,7 +85,6 @@
     }
   }
 
-  let testing = $state(false);
   let geoUpdating = $state(false);
 
   async function updateGeo() {
@@ -96,24 +100,6 @@
     }
   }
   const storeName = $derived(cfg?.loki_kind === 'victorialogs' ? t('VictoriaLogs') : t('Loki'));
-  async function testLoki() {
-    if (!cfg?.loki_url) return;
-    testing = true;
-    try {
-      const r = await api.post<{ ok: boolean; error: string | null }>('/settings/observability/loki-test', {
-        loki_url: cfg.loki_url,
-        loki_tenant: cfg.loki_tenant,
-        loki_kind: cfg.loki_kind
-      });
-      if (r.ok) toasts.show('ok', t('{0} hat den Test-Eintrag angenommen.', storeName));
-      else toasts.show('bad', `${storeName}: ${r.error}`, 10000);
-    } catch (e) {
-      toasts.show('bad', e instanceof Error ? e.message : String(e), 10000);
-    } finally {
-      testing = false;
-    }
-  }
-
   async function newToken() {
     try {
       token = (await api.post<{ token: string }>('/settings/observability/token')).token;
@@ -291,14 +277,12 @@
         bind:checked={cfg.logs_external}
       />
       {#if cfg.logs_external && !cfg.loki_url}<p class="field-error">{t('Erst die URL eintragen.')}</p>{/if}
-      <div class="row">
-        <Button variant="secondary" size="sm" icon="refresh" label={testing ? t('Prüft …') : t('Verbindung testen')} onClick={testLoki} disabled={!cfg.loki_url || testing} />
-        {#if cfg.loki_url}
-          <span class="muted small">
-            {t('{0} gesendet · {1} im Puffer{2}', cfg.loki.pushed, cfg.loki.queued, cfg.loki.dropped ? t(' · {0} verworfen (Puffer voll)', cfg.loki.dropped) : '')}
-          </span>
-        {/if}
-      </div>
+      <ConnectionStatus kind="logstore" draft={{ url: cfg.loki_url, logs_kind: cfg.loki_kind, tenant: cfg.loki_tenant }} canTest={!!cfg.loki_url.trim()} />
+      {#if cfg.loki_url}
+        <span class="muted small">
+          {t('{0} gesendet · {1} im Puffer{2}', cfg.loki.pushed, cfg.loki.queued, cfg.loki.dropped ? t(' · {0} verworfen (Puffer voll)', cfg.loki.dropped) : '')}
+        </span>
+      {/if}
     </section>
 
     <section class="card" aria-labelledby="cat-title">

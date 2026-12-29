@@ -215,12 +215,6 @@ def put_observability(
     return _out(request, db, settings)
 
 
-class LokiTestIn(BaseModel):
-    loki_url: str = Field(min_length=1, max_length=500)
-    loki_tenant: str = Field("", max_length=100)
-    loki_kind: Literal["loki", "victorialogs"] = "loki"
-
-
 @router.post("/observability/geoip-update")
 async def geoip_update(request: Request, actor: CurrentActor) -> dict[str, Any]:
     """GeoIP-Datenbank jetzt neu holen (nur mit TESSERACT_GEOIP_AUTO)."""
@@ -241,15 +235,6 @@ async def geoip_update(request: Request, actor: CurrentActor) -> dict[str, Any]:
     request.app.state.geoip_status = {"error": None}
     geoip._swap(request.app, geoip.path(settings))
     return {"ok": True, **info, **geoip_status(request.app)}
-
-
-@router.post("/observability/loki-test")
-def test_loki(body: LokiTestIn, request: Request, _: CurrentActor) -> dict[str, Any]:
-    """Schickt einen Test-Eintrag an Loki bzw. VictoriaLogs."""
-    from tesseract.loki import ready
-
-    err = ready(body.loki_url, body.loki_tenant, request.app.state.loki_transport, body.loki_kind)
-    return {"ok": err is None, "error": err}
 
 
 @router.post("/observability/token")

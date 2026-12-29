@@ -5,6 +5,7 @@
   import { fmt } from '../stats';
   import { toasts } from '../toast.svelte';
   import Button from './Button.svelte';
+  import StatusPill from './StatusPill.svelte';
   import Switch from './Switch.svelte';
 
   interface Feed {
@@ -21,6 +22,13 @@
   let feeds = $state<Feed[]>([]);
   let busy = $state(false);
   const active = $derived(feeds.filter((f) => f.enabled).map((f) => f.key));
+  const failed = $derived(feeds.filter((f) => f.enabled && f.error));
+  const oldest = $derived(
+    feeds
+      .filter((f) => f.enabled && f.updated_at)
+      .map((f) => f.updated_at as string)
+      .sort()[0] ?? null
+  );
   const KINDS = [
     ['bots', t('Echte Bots erkennen'), t('Veröffentlichte Adressen der Betreiber – entlarvt falsche Googlebots.')],
     ['flag', t('Auffällige Adressen kennzeichnen'), t('Durch Angriffe oder Missbrauch aufgefallen.')],
@@ -43,7 +51,14 @@
 </script>
 
 <section class="card" aria-labelledby="feeds-title">
-  <h2 id="feeds-title">{t('IP-Listen für die Einordnung')}</h2>
+  <div class="row">
+    <h2 id="feeds-title">{t('IP-Listen für die Einordnung')}</h2>
+    {#if !active.length}<StatusPill tone="neutral" label={t('ausgeschaltet')} />
+    {:else if failed.length}<StatusPill tone="bad" label={t('{0} Listen mit Fehler', failed.length)} />
+    {:else if oldest}<StatusPill tone="ok" label={t('aktuell')} />
+    {:else}<StatusPill tone="neutral" label={t('noch nicht geladen')} />{/if}
+    {#if active.length && oldest}<span class="muted small">{formatAgo(oldest)}</span>{/if}
+  </div>
   <p class="muted small">
     {t('Helfen unter Statistik › Absender, Anfragen einzuordnen. Sie kennzeichnen nur und sperren nichts. Der Controller holt eingeschaltete Listen täglich; an die Anbieter gehen keine Besucherdaten.')}
   </p>
@@ -71,6 +86,10 @@
 </section>
 
 <style>
+  h2 {
+    margin: 0;
+    font-size: 16px;
+  }
   h2 {
     margin: 0;
   }

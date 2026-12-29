@@ -4,6 +4,17 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.49.0] – 2026-12-29
+
+### Hinzugefügt
+- **Stand der Integrationen:** Gotenberg, Anubis, Authelia, Loki/VictoriaLogs und Cloudflare zeigen
+  direkt an ihrer Karte, ob sie erreichbar sind – mit Grund und nächstem Schritt, z. B. „Name nicht
+  gefunden – ist das Compose-Profil eingeschaltet?“. Geprüft wird nach dem Speichern, beim Öffnen
+  der Seite und auf Knopfdruck, auch mit einer noch nicht gespeicherten Adresse.
+- Gotenberg, Anubis und Authelia werden von jedem Node aus geprüft, dessen Hosts sie nutzen (auf
+  weiteren Nodes ab Agent 1.49). Tesseract erkennt, wenn unter der Adresse ein anderer Dienst läuft.
+- Docker-Labels und IP-Listen zeigen ihren letzten Abgleich im selben Stil.
+
 ## [1.48.0] – 2026-12-29
 
 ### Hinzugefügt
