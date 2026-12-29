@@ -178,7 +178,7 @@
       </section>
       <aside class="card side" aria-label={t('Automatische Prüfungen')}>
         <h2>{t('Vorab geprüft')}</h2>
-        <CheckList {checks} busy={checking} />
+        <CheckList {checks} busy={checking} onPort={(p) => (host.upstream_port = p)} />
       </aside>
     </div>
     <footer class="row">

@@ -186,7 +186,7 @@
           <HostNotes {host} onChange={(notes) => host && (host = { ...host, notes })} />
           <section class="card" aria-labelledby="checks-title">
             <h2 id="checks-title">{t('Prüfungen')}</h2>
-            <CheckList {checks} busy={checking} />
+            <CheckList {checks} busy={checking} onPort={(p) => form && (form.upstream_port = p)} />
           </section>
           <section class="card" aria-labelledby="meta-title">
             <h2 id="meta-title">{t('Details')}</h2>

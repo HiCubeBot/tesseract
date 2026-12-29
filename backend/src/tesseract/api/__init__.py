@@ -30,6 +30,7 @@ from tesseract.api import (
     nodes,
     notify,
     people,
+    ports,
     renew,
     settings,
     stats,
@@ -45,6 +46,7 @@ api_router.include_router(admin_auth.settings_router)
 api_router.include_router(ldap.router)
 api_router.include_router(audit.router)
 api_router.include_router(hosts.router)
+api_router.include_router(ports.router)
 api_router.include_router(nodes.router)
 api_router.include_router(settings.router)
 api_router.include_router(ca.router)

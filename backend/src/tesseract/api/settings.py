@@ -538,11 +538,10 @@ async def docker_sync(request: Request, db: DB, _: CurrentActor, settings: AppSe
     if node is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Kein lokaler Node")
     try:
-        containers = await asyncio.to_thread(
-            dl.read_containers,
-            settings.docker_host,
-            getattr(request.app.state, "docker_transport", None),
-        )
+        transport = getattr(request.app.state, "docker_transport", None)
+        containers = await asyncio.to_thread(dl.read_containers, settings.docker_host, transport)
+        published = await asyncio.to_thread(dl.read_published, settings.docker_host, transport)
+        dl.set_published(request.app, node.id, published)
     except (httpx.HTTPError, ValueError) as e:
         dl.report_error(request.app, node, str(e) or e.__class__.__name__)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Docker: {e}") from e

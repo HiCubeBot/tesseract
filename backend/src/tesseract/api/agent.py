@@ -205,6 +205,8 @@ class StatusIn(BaseModel):
     caddy_metrics: str | None = Field(default=None, max_length=4_000_000)
     # Container mit tesseract.*-Labels (nur mit TESSERACT_DOCKER_HOST beim Agent)
     containers: list[dict[str, Any]] | None = Field(default=None, max_length=2000)
+    # veröffentlichte Ports aller Container (ab Agent 1.48, für die Port-Übersicht)
+    published: list[dict[str, Any]] | None = Field(default=None, max_length=2000)
     docker_error: str | None = Field(default=None, max_length=1000)
     # Updater-Dienst (#30): vorhanden, gerade übergebene Version, letzte Rückmeldung
     updater: UpdaterIn | None = None
@@ -213,7 +215,14 @@ class StatusIn(BaseModel):
 @router.post("/status")
 def post_status(body: StatusIn, request: Request, node: AgentNode, db: DB) -> dict[str, Any]:
     report = body.model_dump(
-        exclude={"running_config_b64", "caddy_metrics", "containers", "docker_error", "updater"}
+        exclude={
+            "running_config_b64",
+            "caddy_metrics",
+            "containers",
+            "published",
+            "docker_error",
+            "updater",
+        }
     )
     if body.running_config_b64:
         try:
@@ -229,6 +238,11 @@ def post_status(body: StatusIn, request: Request, node: AgentNode, db: DB) -> di
     nodeupdate.step(db, {node.id: body.updater.requested if body.updater else None})
     db.commit()
     g = get_general(db)
+    if g["docker_enabled"] and body.published is not None:
+        from tesseract.dockerlabels import set_published
+        from tesseract.ports import clean_published
+
+        set_published(request.app, node.id, clean_published(body.published))
     if g["docker_enabled"] and body.containers is not None:
         from tesseract.dockerlabels import normalize_report, run_sync
 

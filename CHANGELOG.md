@@ -4,6 +4,16 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.48.0] – 2026-12-29
+
+### Hinzugefügt
+- **Port-Übersicht** (Proxy-Hosts › Ports): belegte Ports je Server mit Suche. Tesseract schlägt
+  einen freien Port vor und prüft kurz, ob dort schon etwas antwortet. Ports für andere Dienste
+  lassen sich mit Notiz reservieren; mit Docker-Anbindung zählen auch veröffentlichte Ports der
+  Container (Agent-Nodes ab Agent 1.48).
+- **Warnung bei doppelt genutztem Port:** Beim Anlegen und Bearbeiten eines Hosts zeigt „Port noch
+  frei“, welcher Host dieselbe Adresse mit demselben Port nutzt, und bietet den nächsten freien an.
+
 ## [1.47.1] – 2026-12-29
 
 ### Behoben

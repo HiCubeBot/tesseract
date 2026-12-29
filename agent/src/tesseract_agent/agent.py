@@ -118,20 +118,39 @@ class Caddy:
         return found
 
 
-def read_containers(docker_host: str, transport: httpx.BaseTransport | None = None) -> list:
-    """Container mit tesseract.*-Labels über die Docker-API (auch gestoppte)."""
+def _docker(docker_host: str, transport: httpx.BaseTransport | None = None) -> httpx.Client:
     if transport is not None:
-        client = httpx.Client(transport=transport, base_url="http://docker", timeout=10.0)
-    elif docker_host.startswith("unix://"):
-        client = httpx.Client(
+        return httpx.Client(transport=transport, base_url="http://docker", timeout=10.0)
+    if docker_host.startswith("unix://"):
+        return httpx.Client(
             transport=httpx.HTTPTransport(uds=docker_host.removeprefix("unix://")),
             base_url="http://docker",
             timeout=10.0,
         )
-    else:
-        url = docker_host.replace("tcp://", "http://", 1)
-        client = httpx.Client(base_url=url.rstrip("/"), timeout=10.0)
-    with client:
+    url = docker_host.replace("tcp://", "http://", 1)
+    return httpx.Client(base_url=url.rstrip("/"), timeout=10.0)
+
+
+def read_published(docker_host: str, transport: httpx.BaseTransport | None = None) -> list:
+    """Veröffentlichte TCP-Ports aller laufenden Container – für die Port-Übersicht des
+    Controllers. `local`: nur auf 127.0.0.1 des Nodes erreichbar."""
+    with _docker(docker_host, transport) as client:
+        r = client.get("/containers/json")
+    r.raise_for_status()
+    found: dict[tuple[str, int], bool] = {}
+    for c in r.json():
+        name = (c.get("Names") or [""])[0].lstrip("/")
+        for p in c.get("Ports") or []:
+            if p.get("Type") != "tcp" or not p.get("PublicPort"):
+                continue
+            key = (name, int(p["PublicPort"]))
+            found[key] = found.get(key, True) and str(p.get("IP") or "") in ("127.0.0.1", "::1")
+    return [{"name": n, "port": p, "local": v} for (n, p), v in sorted(found.items())]
+
+
+def read_containers(docker_host: str, transport: httpx.BaseTransport | None = None) -> list:
+    """Container mit tesseract.*-Labels über die Docker-API (auch gestoppte)."""
+    with _docker(docker_host, transport) as client:
         r = client.get(
             "/containers/json",
             params={"all": "true", "filters": json.dumps({"label": ["tesseract.domain"]})},
@@ -654,6 +673,9 @@ class Agent:
         if self.settings.docker_host or self._docker_transport:
             try:
                 report["containers"] = read_containers(
+                    self.settings.docker_host, self._docker_transport
+                )
+                report["published"] = read_published(
                     self.settings.docker_host, self._docker_transport
                 )
             except (httpx.HTTPError, ValueError) as e:
