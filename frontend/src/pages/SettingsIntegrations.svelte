@@ -68,6 +68,9 @@
     }
   }
 
+  // über die .env festgelegt: hier gesperrt, der nächste Start überschriebe die Änderung
+  const locked = (key: string) => general?.env_managed.includes(key) ?? false;
+
   const modes = Object.entries(WAF_MODES) as [WafMode, string][];
 
   let cfToken = $state('');
@@ -182,7 +185,10 @@
       </p>
       <div class="field">
         {t('Netze')}
-        <ChipInput bind:values={general.internal_networks} label={t('Internes Netz hinzufügen')} placeholder="192.168.178.0/24" />
+        <ChipInput bind:values={general.internal_networks} label={t('Internes Netz hinzufügen')} placeholder="192.168.178.0/24" disabled={locked('internal_networks')} />
+        {#if locked('internal_networks')}
+          <p class="muted small">{t('Festgelegt über {0} in der .env – dort ändern und neu starten.', 'TESSERACT_INTERNAL_NETWORKS')}</p>
+        {/if}
       </div>
       {#if ipLists.length}
         <div class="chips">
@@ -212,7 +218,10 @@
       </p>
       <div class="field">
         {t('Netze')}
-        <ChipInput bind:values={general.trusted_proxies} label={t('Proxy-Netz hinzufügen')} placeholder="10.0.0.0/8" />
+        <ChipInput bind:values={general.trusted_proxies} label={t('Proxy-Netz hinzufügen')} placeholder="10.0.0.0/8" disabled={locked('trusted_proxies')} />
+        {#if locked('trusted_proxies')}
+          <p class="muted small">{t('Festgelegt über {0} in der .env – dort ändern und neu starten.', 'TESSERACT_TRUSTED_PROXIES')}</p>
+        {/if}
       </div>
       {#if ipLists.length}
         <fieldset>

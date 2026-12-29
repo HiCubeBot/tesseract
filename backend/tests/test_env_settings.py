@@ -77,6 +77,25 @@ def test_short_password_refused(settings: Settings) -> None:
         pass
 
 
+def test_blank_env_keeps_settings(settings: Settings, monkeypatch) -> None:
+    """`TESSERACT_INTERNAL_NETWORKS=` ohne Wert darf beim Neustart nichts löschen."""
+    for name in ("INTERNAL_NETWORKS", "TRUSTED_PROXIES", "ACME_EMAIL", "LOGS_DAYS"):
+        monkeypatch.setenv(f"TESSERACT_{name}", " " if name == "LOGS_DAYS" else "")
+    fresh = Settings(_env_file=None)
+    assert fresh.env_overrides() == {}
+    for key in ("internal_networks", "trusted_proxies", "acme_email", "logs_days"):
+        setattr(settings, key, getattr(fresh, key))
+    settings.admin_password = PW
+    nets = ["192.168.178.0/24", "10.8.0.0/24"]
+    with _client(settings) as c:
+        c.post("/api/auth/login", json={"username": "admin", "password": PW})
+        r = c.put("/api/settings/general", json={"internal_networks": nets})
+        assert r.status_code == 200 and r.json()["env_managed"] == []
+    with _client(settings) as c:
+        c.post("/api/auth/login", json={"username": "admin", "password": PW})
+        assert c.get("/api/settings/general").json()["internal_networks"] == nets
+
+
 def test_settings_overrides(settings: Settings) -> None:
     settings.admin_password = PW
     settings.acme_email = "le@example.org"

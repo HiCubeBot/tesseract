@@ -120,6 +120,21 @@ class Settings(BaseSettings):
             return self.admin_password_file.read_text(encoding="utf-8").strip()
         return self.admin_password
 
+    @field_validator(
+        "acme_email",
+        "logs_days",
+        "loki_url",
+        "loki_kind",
+        "logs_external",
+        "internal_networks",
+        "trusted_proxies",
+        mode="before",
+    )
+    @classmethod
+    def _blank_is_unset(cls, v: object) -> object:
+        """`TESSERACT_…=` ohne Wert legt nichts fest – sonst löschte jeder Start die Einstellung."""
+        return None if isinstance(v, str) and not v.strip() else v
+
     @field_validator("geoip_auto")
     @classmethod
     def _geoip_auto(cls, v: str) -> str:
