@@ -4,6 +4,17 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.50.1] – 2026-12-29
+
+### Hinzugefügt
+- **Dokumentation auf Englisch** unter `docs/en/`, mit Umschalter auf jeder Seite. Roadmap, Changelog und
+  der alte Audit-Bericht bleiben deutsch.
+- `node scripts/docs.mjs` prüft beide Fassungen, interne Links und Sprungmarken, auch in der CI.
+
+### Geändert
+- Deutsche Dokumentation auf den aktuellen Stand gebracht, u. a. Architektur, Aufbewahrung der
+  Geräteschlüssel und Wechsel der Root-CA. `.env.example` nennt das Profil `grafana`.
+
 ## [1.50.0] – 2026-12-29
 
 ### Hinzugefügt

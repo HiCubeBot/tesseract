@@ -1,5 +1,7 @@
 # Backend (Controller)
 
+**Deutsch** · [English](en/backend.md)
+
 Python 3.13 · FastAPI · SQLAlchemy 2 + Alembic (SQLite) · argon2 · verwaltet mit [uv](https://docs.astral.sh/uv/).
 
 ## Starten
@@ -50,6 +52,8 @@ backend/
     metrics.py            Prometheus-Text, grafana.py: Dashboard
     notify.py             Benachrichtigungen (ntfy, Webhook, E-Mail)
     checks.py             Vorab-Prüfungen (Domain frei, DNS, Ziel erreichbar)
+    integrations.py       Stand der angebundenen Dienste
+    privacy.py            Datenschutz: Fristen, Auskunft, Löschen
     caddy/
       config.py           erzeugt die komplette Caddy-JSON-Config eines Nodes
       client.py           POST /load an die Caddy-Admin-API
@@ -71,7 +75,8 @@ backend/
 
 ## API (Phase 1)
 
-Alle Endpunkte außer `/api/health` und `/api/auth/login` brauchen eine Session.
+Alle Endpunkte außer `/api/health`, `/api/auth/login` und den öffentlichen Seiten (siehe
+[security.md](security.md#angriffsfläche)) brauchen eine Session.
 
 | Methode & Pfad | Zweck |
 |---|---|
@@ -109,8 +114,9 @@ immer eine eigene Route, damit sich der Controller nicht aussperrt.
   Datenverzeichnis angelegt. **Ohne ihn ist die CA nach einem Restore unbrauchbar** – getrennt
   von der Datenbank sichern.
 - Geräte bekommen ECDSA-P-256-Zertifikate (EKU clientAuth). Der Schlüssel wird beim Ausstellen
-  erzeugt, als `.p12` (3DES/SHA1 für maximale Kompatibilität) mit Einmal-Passwort ausgeliefert
-  und nicht gespeichert.
+  erzeugt, als `.p12` (3DES/SHA1 für maximale Kompatibilität) mit Passwort ausgeliefert.
+  Mit „Zertifikate aufbewahren“ (`device_keep_p12`, Standard) bleibt beides verschlüsselt in der DB,
+  sonst wird es nicht gespeichert.
 - Der Fingerabdruck (SHA-256 über DER, hex) entspricht Caddys `{http.request.tls.client.fingerprint}`.
 
 | Methode & Pfad | Zweck |
@@ -118,7 +124,7 @@ immer eine eigene Route, damit sich der Controller nicht aussperrt.
 | `GET /api/ca` · `POST /api/ca/setup` · `GET /api/ca/root.pem` | Status, Einrichten, Root-Zertifikat |
 | `GET/POST /api/groups` · `PUT/DELETE /api/groups/{id}` | Gruppen (Gruppe `Admin` ist eingebaut) |
 | `GET/POST /api/persons` · `GET/PUT/DELETE /api/persons/{id}` | Personen mit Gruppen und Geräten |
-| `POST /api/persons/{id}/devices` | Zertifikat direkt ausstellen (liefert `.p12` einmalig) |
+| `POST /api/persons/{id}/devices` | Zertifikat direkt ausstellen (liefert die `.p12`) |
 | `GET /api/devices` · `POST /api/devices/{id}/revoke` · `GET /api/devices/revoked.csv` | Geräte, sperren, Export |
 
 ## Einladungen (Phase 2)
@@ -135,8 +141,7 @@ immer eine eigene Route, damit sich der Controller nicht aussperrt.
 4. Gast: `POST /api/enroll/{token}/requests/{id}/certificate` liefert die `.p12` mit
    Einmal-Passwort – **genau einmal**. Danach werden die Freigabelisten neu übertragen.
 
-Die Seite `/e/<token>` ist der einzige Teil des Controllers, der ohne Anmeldung und ohne
-Admin-Zertifikat erreichbar ist.
+Die Seite `/e/<token>` ist ohne Anmeldung und ohne Admin-Zertifikat erreichbar.
 
 ## Oberfläche nur mit Admin-Zertifikat
 
@@ -147,7 +152,7 @@ Admin-Zertifikat erreichbar ist.
   eingebauten Gruppe `Admin`) – die Login-Seite zeigt „Admin-Gerät erkannt“.
 - `PUT /api/settings/admin-access` schaltet den Schutz ein, **aber nur**, wenn die Anfrage
   gerade selbst mit einem Admin-Zertifikat kommt (Schutz vor dem Aussperren). Dann sperrt Caddy
-  alles außer `/e/*`, `/api/enroll/*`, `/assets/*`, `/api/health`, und der Controller prüft
+  alles außer den öffentlichen Seiten, und der Controller prüft
   zusätzlich jede angemeldete Anfrage und den Login.
 - Notausgang: `tesseract admin mtls off`.
 
@@ -184,6 +189,8 @@ Hintergrundaufgabe alle 30 s (laufende Config, alle 10 Min. die Module).
 | `GET/PUT /api/settings/observability` · `POST …/token` · `GET …/grafana.json` | Logs-Aufbewahrung, Metriken, Token, Dashboard |
 | `GET /metrics` | Prometheus (an der Wurzel, Schutz siehe Einstellungen) |
 | `GET/PUT /api/settings/notify` · `POST /api/settings/notify/test` | Benachrichtigungen |
+| `GET /api/integrations` · `POST /api/integrations/{kind}/test` | Stand der Integrationen, Verbindung prüfen |
+| `GET /api/privacy` · `POST /api/privacy/preview` · `/apply` | Datenschutz, siehe [datenschutz.md](datenschutz.md) |
 
 Filtersyntax der Logs: `host:git status:403 status:5xx ip:198.51.100.7 ip:198.51.100.0/24
 reason:waf rule:942100 node:pi method:POST device:iphone person:anna country:DE` und freier Text.

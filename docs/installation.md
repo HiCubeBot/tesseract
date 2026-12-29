@@ -1,5 +1,7 @@
 # Installation
 
+**Deutsch** · [English](en/installation.md)
+
 Tesseract läuft als zwei Container: der **Controller** (Oberfläche, API, Datenbank) und
 **Caddy** (Reverse Proxy, Zertifikate, WAF). Weitere Server kommen als Nodes mit Agent dazu –
 siehe [agent.md](agent.md).
@@ -26,8 +28,9 @@ curl -L https://raw.githubusercontent.com/HiCubeBot/tesseract/main/.env.example 
 TESSERACT_DOMAIN=tesseract.beispiel.de
 TESSERACT_ADMIN_PASSWORD=ein-langes-passwort   # mind. 12 Zeichen
 TESSERACT_ACME_EMAIL=admin@beispiel.de
-# feste Version statt „latest“ empfohlen:
-TESSERACT_VERSION=1.0.0
+# feste Version statt „latest“ empfohlen, siehe
+# https://github.com/HiCubeBot/tesseract/releases
+TESSERACT_VERSION=<Version>
 ```
 
 Starten (die veröffentlichten Images kommen aus der GitHub Container Registry):
@@ -84,16 +87,14 @@ curl -fsSL https://tesseract.beispiel.de/install/node.sh | sudo sh -s -- --token
 Danach den angezeigten Fingerabdruck im Controller vergleichen und bestätigen. Optionen und
 Sonderfälle (ohne Docker, private Images, interne Domain, ohne Internet): [agent.md](agent.md).
 
-**Images:** Die Nodes laden `ghcr.io/hicubebot/tesseract-caddy` und `…/tesseract-agent`. Ist das
-Repository privat, sind die Pakete es zunächst auch – entweder in GitHub unter *Packages ›
-Package settings* auf „Public“ stellen (sie enthalten keine Geheimnisse) oder beim Installieren
-`--registry-token` mitgeben.
+**Images:** Die Nodes laden `ghcr.io/hicubebot/tesseract-caddy` und `…/tesseract-agent`. Liegen die
+Images in einer privaten Registry, beim Installieren `--registry-token` mitgeben.
 
 ## Wenn etwas nicht klappt
 
 | Problem | Ursache / Lösung |
 |---|---|
 | Zertifikatsfehler im Browser | DNS zeigt noch nicht auf den Server, Port 80 zu, oder `TESSERACT_ACME_EMAIL` fehlt – `docker compose logs caddy` |
-| Anmeldung schlägt sofort mit 429 fehl | zu viele Versuche – eine Minute warten |
+| Anmeldung schlägt sofort mit 429 fehl | zu viele Versuche – ein paar Minuten warten |
 | Oberfläche gesperrt (Admin-Gerät verloren) | `docker compose exec tesseract tesseract admin mtls off` |
 | Passwort vergessen | in der `.env` neu setzen und `docker compose up -d` |

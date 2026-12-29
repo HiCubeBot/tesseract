@@ -1,5 +1,7 @@
 # Architektur
 
+**Deutsch** · [English](en/architecture.md)
+
 ## Überblick
 
 ```
@@ -33,10 +35,10 @@
 | **Controller** | Python 3.13, FastAPI, uv | Single Source of Truth: Hosts, Personen, Geräte, Freigaben, CA, Versionen, Audit. Erzeugt die Caddy-Config für jeden Node. |
 | **Web-UI** | Svelte 5, Vite, TypeScript | Verwaltungsoberfläche; wird als statischer Build vom Controller ausgeliefert. |
 | **Caddy** | Caddy 2 + `coraza-caddy` + DNS-Module | Reverse Proxy, ACME, mTLS-Prüfung, WAF. |
-| **Agent** (ab Phase 4) | Python | Läuft auf jedem Node, hält die Verbindung zum Controller, spielt Config über die lokale Caddy-Admin-API ein, liefert Status, Logs, Metriken. |
+| **Agent** | Python | Läuft auf jedem Node, hält die Verbindung zum Controller, spielt Config über die lokale Caddy-Admin-API ein, liefert Status, Logs, Metriken. |
 
 Der Caddy im selben Compose-Netz ist der Node `local`: Der Controller spricht direkt mit seiner
-Admin-API (`TESSERACT_CADDY_ADMIN_URL`). Alle weiteren Nodes (ab Phase 4) haben einen Agent,
+Admin-API (`TESSERACT_CADDY_ADMIN_URL`). Alle weiteren Nodes haben einen Agent,
 der sich ausgehend beim Controller meldet und die Config abholt – siehe
 [Nodes mit Agent](#nodes-mit-agent-phase-4) und [agent.md](agent.md).
 
@@ -45,13 +47,15 @@ der sich ausgehend beim Controller meldet und die Config abholt – siehe
 1. **IP-Filter** – gesperrte IPs / Nur-erlauben-Listen (Client-IP ggf. aus vertrauenswürdigem Proxy)
 2. **TLS + mTLS** – bei privaten Hosts wird ein Client-Zertifikat der Tesseract-CA verlangt
 3. **Coraza WAF** – OWASP CRS, je nach Modus protokollieren oder blockieren
-4. **Authelia** (optional, pro Host) – Caddy `forward_auth` an eine bestehende Authelia-Instanz.
+4. **Bot-Schutz** (optional, pro Host) – Anubis, siehe
+   [deployment.md](deployment.md#bot-schutz-mit-anubis-optional)
+5. **Authelia** (optional, pro Host) – Caddy `forward_auth` an eine bestehende Authelia-Instanz.
    Reine Middleware für Hosts: Tesseract erzeugt nur die Caddy-Direktive, Nutzer und
    Zwei-Faktor verwaltet Authelia. Die Tesseract-Oberfläche nutzt diese Middleware **nicht**
-   und hat ihre eigene Anmeldung (optionales Admin-SSO per OIDC steht im Backlog).
-5. **Host-Anmeldung** (optional, pro Host) – eingebaute Anmeldung durch Tesseract
+   und hat ihre eigene Anmeldung, auf Wunsch per OIDC ([anmeldung.md](anmeldung.md)).
+6. **Host-Anmeldung** (optional, pro Host) – eingebaute Anmeldung durch Tesseract
    (`forward_auth` an den Controller), siehe [host-anmeldung.md](host-anmeldung.md).
-6. **Reverse Proxy** zum Ziel
+7. **Reverse Proxy** zum Ziel
 
 ## Sicherheitsmodell
 
@@ -62,13 +66,15 @@ der sich ausgehend beim Controller meldet und die Config abholt – siehe
   Zwischenzertifikat, an dem noch aktive Geräte oder Nodes hängen.
 - **Ein Gerät = ein Zertifikat.** Rechte hängen an Personen/Gruppen, nicht an Geräten; ein
   verlorenes Gerät wird einzeln gesperrt.
-- **Admin-UI doppelt geschützt:** Admin-Gerätezertifikat (mTLS) + Passwort/Passkey.
+- **Admin-UI doppelt geschützt:** Admin-Gerätezertifikat (mTLS) + Passwort/Passkey/SSO.
   Passwort-Reset nur lokal per CLI.
-- **Einzige öffentliche Fläche ohne Zertifikat:** die Einladungsseite (Rate-Limits!).
+- **Öffentliche Flächen ohne Zertifikat:** Einladungsseite, Einrichtungslink, Verlängern und
+  Host-Anmeldung, alle mit Rate-Limits – vollständige Liste in [security.md](security.md#angriffsfläche).
 - **Einladung:** Link + separat übermittelter Bestätigungscode + Freigabe durch den Admin.
 - **Nodes:** Agent verbindet sich ausgehend per mTLS (Node-Zertifikat vom Zwischenzertifikat,
   zusätzlich Agent-Token); die Caddy-Admin-API ist nie öffentlich.
-- **Audit-Log:** append-only, Einträge über Prüfsummen verkettet.
+- **Audit-Log:** Einträge über Prüfsummen verkettet, einzelne lassen sich nicht ändern. Mit einer
+  Frist (Einstellungen › Datenschutz) werden nur die ältesten gelöscht.
 
 ## mTLS in Caddy (umgesetzt in Phase 2)
 
@@ -88,7 +94,8 @@ der sich ausgehend beim Controller meldet und die Config abholt – siehe
 - Pfade werden von Caddys `path`-Matcher verglichen (ohne Groß-/Kleinschreibung, normalisiert);
   `/admin` deckt automatisch `/admin/*` ab.
 - Schlüssel der Geräte erzeugt der Controller beim Ausstellen und liefert sie als `.p12`
-  mit Einmal-Passwort aus – gespeichert wird nur das Zertifikat.
+  mit Passwort aus. Mit „Zertifikate aufbewahren“ (Standard) liegt beides verschlüsselt in der
+  Datenbank und lässt sich erneut abrufen, sonst wird nur das Zertifikat gespeichert.
 
 ## Coraza WAF (Phase 3)
 
@@ -138,8 +145,9 @@ der sich ausgehend beim Controller meldet und die Config abholt – siehe
   (Authelia ≥ 4.38). Bei 2xx werden die Header übernommen – vorher immer gelöscht, damit
   ein Client sie nicht fälschen kann; sonst geht Authelias Antwort (Login-Weiterleitung)
   an den Browser. Ist Authelia nicht erreichbar, bleibt der Host zu (502), ohne Adresse 503.
-- Reihenfolge: IP-Filter → Zertifikat → WAF → Authelia → Dienst.
-- Die Tesseract-Oberfläche nutzt Authelia nicht (Admin-SSO steht im Backlog).
+- Reihenfolge: IP-Filter → Zertifikat → WAF → Bot-Schutz → Authelia → Dienst.
+- Die Tesseract-Oberfläche nutzt Authelia nicht als Middleware. Als OIDC-Anbieter für Admins geht
+  Authelia ([anmeldung.md](anmeldung.md#sso-über-openid-connect)).
 
 ## Host-Anmeldung durch Tesseract (1.32)
 
@@ -189,7 +197,7 @@ der sich ausgehend beim Controller meldet und die Config abholt – siehe
   Hosts – so sperrt sich der Admin nicht von der Oberfläche aus.
 - Von Hand sperren/entsperren: `POST /api/bans`, `DELETE /api/bans/{id}`. `hours: null` sperrt dauerhaft
   (`expires_at` leer) – solche Sperren laufen nie ab, nur Entsperren hebt sie auf.
-- Die Agents liefern die Treffer der anderen Nodes (`POST /api/agent/waf`, gepuffert).
+- Die Agents liefern die Treffer der anderen Nodes (`POST /api/agent/logs`, gepuffert).
 
 ## Interne Dienste (Phase 3b)
 
@@ -280,7 +288,8 @@ der sich ausgehend beim Controller meldet und die Config abholt – siehe
   fasst sie in Ortszeit zusammen.
 - **Audit-Kette:** `hash = SHA-256(vorheriger hash + Inhalt)`, nachträglich in ID-Reihenfolge
   versiegelt (Hintergrund, Abruf, Start). SQLite-Trigger verbieten Ändern/Löschen
-  versiegelter Einträge. Achtung: eine Migration, die `audit_log` per batch neu anlegt, muss
+  versiegelter Einträge; nur die Frist und das Löschen einer Person heben sie innerhalb einer
+  Transaktion auf. Achtung: eine Migration, die `audit_log` per batch neu anlegt, muss
   die Trigger wieder anlegen.
 - **Metriken:** Zähler im Speicher beim Einlesen der Logs (setzen beim Neustart zurück – für
   Prometheus normal), Zustand aus der DB, Caddy-Metriken mit Label `node` (lokal beim Abruf,
@@ -297,12 +306,13 @@ der sich ausgehend beim Controller meldet und die Config abholt – siehe
   das Ergebnis. Keine eingehende Verbindung zum Node, Zeitlimit pro Aufgabe.
 - Nur für Agents ab 1.1 (gemeldete Version); ältere bekommen keine Aufgaben, die Prüfung läuft
   dann wie früher vom Controller mit Hinweis.
-- Aufgaben: `tcp` (Ziel erreichbar?), `certs` (ausgelieferte Zertifikate per TLS mit SNI).
+- Aufgaben: `tcp` (Ziel erreichbar?), `certs` (ausgelieferte Zertifikate per TLS mit SNI),
+  Vorschaubilder und `service` (Integration vom Node aus erreichbar?).
 
 ## Entscheidungen
 
 | Thema | Entscheidung | Notiz |
 |---|---|---|
 | Datenbank / ORM | SQLite + SQLAlchemy 2 + Alembic | SQLite reicht für den Controller, Backup einfach. |
-| Log-Speicher | SQLite mit Aufbewahrung (Standard 14 Tage), optional zusätzlich Loki oder VictoriaLogs | Oberfläche liest SQLite; Loki/VictoriaLogs für lange Aufbewahrung und Grafana. |
-| Admin-Passkey | Vorerst nur Passwort (+ Admin-Gerätezertifikat) | WebAuthn steht im [Backlog](roadmap.md#backlog-niedrige-priorität). |
+| Log-Speicher | SQLite mit Aufbewahrung (Standard 14 Tage), optional zusätzlich Loki oder VictoriaLogs | Oberfläche liest SQLite oder auf Wunsch den externen Speicher. |
+| Admin-Anmeldung | Passwort, Passkey oder SSO, dazu Admin-Gerätezertifikat | siehe [anmeldung.md](anmeldung.md) |

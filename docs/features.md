@@ -1,11 +1,13 @@
 # Featureliste
 
-Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`). Die Spalte
-**Phase** verweist auf die [Roadmap](roadmap.md).
+**Deutsch** · [English](en/features.md)
+
+Die Spalte **Version** nennt, seit wann es eine Funktion gibt. Einzelne Ziffern (1–6, 3b) sind die
+Phasen vor Version 1.0, siehe [Roadmap](roadmap.md).
 
 ## 1. Proxy-Hosts (NPM-Ersatz)
 
-| Feature | Beschreibung | Phase |
+| Feature | Beschreibung | Version |
 |---|---|---|
 | Host-Liste | Suche nach Domain/Ziel, Filter (Alle / Aktiv / mTLS / Deaktiviert / Entwürfe) und Node; Hosts per Schalter direkt in der Zeile ein- und ausschalten (bleiben gespeichert, gehen nicht an Caddy) | 1 / 1.5 |
 | Hosts aus Docker-Labels | Container mit `tesseract.domain` werden zu Hosts (Port, Ziel, Zugriff, interne Netze, Freigaben, WAF, Prüfart per Label). Lokal über einen Socket-Proxy, Agent-Nodes melden ihre Container. Neue Hosts als Entwurf, Label-Änderungen gelten, gestoppte/entfernte Container schalten den Host ab; gekennzeichnet in Liste und Host-Seite | 1.6 |
@@ -27,11 +29,10 @@ Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`).
 | Entwurf / Export | Host als Entwurf speichern, Konfiguration als JSON ansehen | 1 |
 | Versionierung | Jede gespeicherte Änderung wird eine Version; Diff „vorher/nachher“ inkl. Caddy-Config-Ausschnitt | 1 |
 | Zurücksetzen | Alte Version wiederherstellen = neue Version, die übertragen wird | 1 |
-| Docker-Labels *(niedrige Priorität)* | Hosts automatisch aus Labels von Docker-Containern anlegen (z. B. Domain, Port, Zugriff). Erst nach v1.0 – [HiCubeBot/tesseract#14](https://github.com/HiCubeBot/tesseract/issues/14) | Backlog |
 
 ## 2. Zugriff per mTLS (VPN-Alternative)
 
-| Feature | Beschreibung | Phase |
+| Feature | Beschreibung | Version |
 |---|---|---|
 | Zugriffsart pro Host | **Öffentlich** (nur Let's Encrypt) oder **Nur freigegebene Geräte (mTLS)** | 2 |
 | Zugriffsart „Intern“ | Nur aus internen Netzen (LAN, VPN), zentral unter Einstellungen festgelegt; geprüft wird die echte Verbindungs-IP, kein `X-Forwarded-For`. Fremde sehen nichts – die Verbindung wird ohne Antwort abgebrochen. Zertifikat standardmäßig per DNS-01/Wildcard (kein öffentlicher DNS-Eintrag nötig). Optional zusätzlich „nur Admin-Geräte“ per mTLS. Doku zu Split-DNS und NAT-Loopback | 3b |
@@ -45,7 +46,7 @@ Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`).
 
 ## 3. Personen, Gruppen & Geräte
 
-| Feature | Beschreibung | Phase |
+| Feature | Beschreibung | Version |
 |---|---|---|
 | Personen | Anlegen, bearbeiten, sperren; Gruppenzugehörigkeit; max. Anzahl Geräte | 2 |
 | Gruppen | z. B. Familie, Freunde, Gäste, Admin | 2 |
@@ -61,7 +62,7 @@ Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`).
 
 ## 4. Einladungen
 
-| Feature | Beschreibung | Phase |
+| Feature | Beschreibung | Version |
 |---|---|---|
 | Person einladen (Admin) | Person + Gruppe + Geräteanzahl anlegen, Einladungslink und QR-Code erzeugen | 2 |
 | Bestätigungscode | Separat (mündlich/Telefon) mitzuteilen – ein abgefangener Link allein reicht nicht | 2 |
@@ -70,11 +71,11 @@ Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`).
 | Gast: Zertifikat installieren | Anleitung je Plattform (iOS, Android, macOS, Windows, Linux), Verbindungstest | 2 |
 | Mobile Ansichten | Eigene Handy-Layouts für Registrierung und Installation | 2 |
 | Mehrere Geräte | Gleicher Link für weitere Geräte, solange Plätze frei sind | 2 |
-| Öffentliche Einladungsseite | Einziger Teil von Tesseract, der ohne Zertifikat erreichbar ist | 2 |
+| Öffentliche Einladungsseite | Ohne Zertifikat und ohne Anmeldung erreichbar | 2 |
 
 ## 5. Sicherheit pro Host
 
-| Feature | Beschreibung | Phase |
+| Feature | Beschreibung | Version |
 |---|---|---|
 | Coraza WAF | Aus / Nur protokollieren / Blockieren; OWASP Core Rule Set; Paranoia-Level | 3 |
 | Regel-Ausnahmen | Pro Host für Fehlalarme, direkt aus einem Log-Eintrag anlegbar | 3 |
@@ -96,10 +97,10 @@ Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`).
 
 ## 6. Nodes
 
-| Feature | Beschreibung | Phase |
+| Feature | Beschreibung | Version |
 |---|---|---|
 | Node-Übersicht | Kompakte Karten: Standort, Caddy-Version, Hosts (davon öffentlich), letzter Kontakt, Konfigurationsstand, Status (online, offline, lokal geändert, Fehler), Verbindung zum Controller (Adresse aus Sicht des Agents, intern/privat/Internet); Details mit Modulen, Agent-Version, Zertifikat, IPs | 4 / 1.14 |
-| Node hinzufügen | Beitritts-Token (30 Min., einmalig) und Installationsbefehl (`curl … /install/node.sh | sudo sh`) – richtet Caddy und Agent auf dem Server ein → Schlüssel-Fingerabdruck vergleichen und im Controller bestätigen | 4 / 1.1 |
+| Node hinzufügen | Beitritts-Token (30 Min., einmalig) und Installationsbefehl (`curl … /install/node.sh \| sudo sh`) – richtet Caddy und Agent auf dem Server ein → Schlüssel-Fingerabdruck vergleichen und im Controller bestätigen | 4 / 1.1 |
 | Agent | Erzeugt eigene Schlüssel, baut mTLS-Verbindung zum Controller auf (Long-Polling über HTTPS); kein offener Admin-Port, funktioniert hinter NAT | 4 |
 | Config-Abweichung | Erkennt lokale Änderungen (Diff pro Host) – „Mit Controller überschreiben“ oder „Änderung übernehmen“ (gilt bis zur nächsten Übertragung) | 4 |
 | Modul-Übersicht | Welche Caddy-Module (Coraza, DNS Cloudflare) je Node vorhanden sind; Hosts, die ein fehlendes Modul brauchen, werden beim Speichern abgelehnt | 4 / 1.1 |
@@ -109,7 +110,7 @@ Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`).
 
 ## 7. Statistik & Logs
 
-| Feature | Beschreibung | Phase |
+| Feature | Beschreibung | Version |
 |---|---|---|
 | Sicherheit | Kennzahlen mit Verlauf und Vorzeitraum (Anfragen, Abgelehnt, ohne Zertifikat, Coraza blockiert/nur erkannt, IP-Filter, Fehlanmeldungen), Top-IPs mit Kennzeichen eigene/intern und Sperren, abgelehnte Anfragen pro Stunde, Coraza-Angriffsarten, Top-IPs, Herkunftskarte aller Anfragen mit Filter Alle / Abgelehnt / Angenommen (Kreisfläche = Anzahl, lokale GeoIP-DB, Kartendaten Natural Earth im Build) | 5 / 1.11 |
 | Traffic & Leistung | Anfragen, Besucher, Daten (aus/ein), Antwortzeiten (Median/p95), 5xx-Fehler, Kompression – mit Vorzeitraum; Zusammensetzung (Statuscodes, HTTP-Version, Browser/Apps/Bots), Pfade mit Fehlern, Clients mit Namen, Statuscodes, Hosts im Vergleich; gesamter Zeitraum aus dauerhaft aufbewahrten Tageswerten | 5 / 1.16 |
@@ -131,15 +132,15 @@ Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`).
 
 ## 8. Audit-Log
 
-| Feature | Beschreibung | Phase |
+| Feature | Beschreibung | Version |
 |---|---|---|
-| Protokoll | Jede Änderung und jeder abgewiesene Zugriff – wer, wann, was, von welchem Gerät/IP | 1 (Basis) / 5 |
+| Protokoll | Jede Änderung und jede Anmeldung – wer, wann, was, von welchem Gerät/IP | 1 (Basis) / 5 |
 | Unveränderlich | Einzelne Einträge nicht bearbeit-/löschbar, Prüfsumme verkettet mit dem vorherigen Eintrag; mit eingestellter Frist verschwinden nur die ältesten | 5 |
 | Filter & Export | Suche, Filter nach Akteur (Admins, System, Gäste, Agents), CSV-Export, Prüfung der Kette | 5 |
 
 ## 9. Einstellungen
 
-| Feature | Beschreibung | Phase |
+| Feature | Beschreibung | Version |
 |---|---|---|
 | Allgemein | Controller-Domain, Let's-Encrypt-Konto, Standards für alle Nodes | 1 |
 | Zertifizierungsstelle | Root-CA offline (z. B. USB-Stick), Geräte-Zwischenzertifikat verschlüsselt auf dem Controller, ECDSA P-384, Root-Zertifikat herunterladen | 2 |
@@ -158,10 +159,10 @@ Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`).
 
 ## 10. Admin-Zugang
 
-| Feature | Beschreibung | Phase |
+| Feature | Beschreibung | Version |
 |---|---|---|
 | Doppelter Schutz | Admin-UI nur mit Admin-Gerätezertifikat erreichbar, zusätzlich Passwort. Eigene Anmeldung von Tesseract, unabhängig von der Authelia-Middleware für Hosts | 1 (Passwort) / 2 (mTLS) |
-| SSO für Admins | Anmeldung an der Admin-Oberfläche über OpenID Connect (Authelia, Keycloak, Authentik, Dex …); Admin über Gruppe oder freigegebene E-Mail. Betrifft nur Administratoren, nicht die Personen mit Zugriff auf Hosts. Das Admin-Gerätezertifikat bleibt Pflicht | 1.3 |
+| SSO für Admins | Anmeldung an der Admin-Oberfläche über OpenID Connect (Authelia, Keycloak, Authentik, Dex …); Admin über Gruppe oder freigegebene E-Mail. Betrifft nur Administratoren, nicht die Personen mit Zugriff auf Hosts. Ist es eingeschaltet, bleibt das Admin-Gerätezertifikat Pflicht | 1.3 |
 | Passkey | Anmeldung per WebAuthn (Fingerabdruck, Gesicht, Sicherheitsschlüssel) zusätzlich oder statt Passwort; Passwort-Anmeldung abschaltbar | 1.3 |
 | Personen per Zertifikat | Einzelne Personen dürfen Tesseract öffnen – nur per Gerätezertifikat, ohne Passwort. Rollen Lesen, Eigene Dienste (nur freigegebene Hosts), Admin; Prüfung bei jeder Anfrage, gesperrte Geräte sofort ohne Zugriff; Audit-Log mit Person und Gerät; Seite „Mein Zugang“ ([anmeldung.md](anmeldung.md#personen-per-gerätezertifikat)) | 1.24 |
 | Angemeldet bleiben | 30 Tage pro Gerät | 1 |
@@ -169,7 +170,7 @@ Abgeleitet aus dem Design-Prototyp „Caddy Control“ (`frontend/src/screens`).
 
 ## Oberfläche
 
-| Feature | Beschreibung | Phase |
+| Feature | Beschreibung | Version |
 |---|---|---|
 | DNS-Eintrag für die Tesseract-Domain | Damit Nodes den Controller über den Namen finden: CNAME oder A/AAAA (IPs des lokalen Nodes) bei Cloudflare, nie über den Proxy; beim Start und bei neuen Node-IPs nachgezogen | 1.10 |
 | Oberfläche nur aus bestimmten Netzen | `TESSERACT_ADMIN_NETWORKS` (Standard alle Netze): aus anderen Netzen bricht Caddy die Verbindung ab, noch vor Anmeldung und Zertifikat. Einladungen und Verlängern bleiben erreichbar, die Agent-Schnittstelle wahlweise (`TESSERACT_AGENT_API_PUBLIC`, Standard an). Kombinierbar mit „Nur mit Admin-Zertifikat“ | 1.7 / 1.10 |

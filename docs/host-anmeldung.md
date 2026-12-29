@@ -1,5 +1,7 @@
 # Host-Anmeldung durch Tesseract
 
+**Deutsch** · [English](en/host-anmeldung.md)
+
 Ein Host lässt sich mit einer eingebauten Anmeldung schützen – ohne Authelia und ohne
 Gerätezertifikat. Gedacht z. B. für eine Seite, die man schnell mit jemandem teilen will.
 Einstellung: Host › Sicherheit › **Host-Anmeldung**.
