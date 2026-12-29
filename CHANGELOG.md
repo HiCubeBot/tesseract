@@ -4,6 +4,13 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.47.1] – 2026-12-29
+
+### Behoben
+- **Keine großen Lücken mehr** auf der Übersicht und unter Einstellungen › Allgemein: Die Karten
+  stehen in unabhängigen Spalten (höchstens drei), das Diagramm „Verkehr“ füllt die Höhe neben
+  „Dienste“, und „Letzte Ereignisse“ zeigt sechs Einträge – alle weiteren stehen im Audit-Log.
+
 ## [1.47.0] – 2026-12-29
 
 ### Hinzugefügt

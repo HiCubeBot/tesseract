@@ -16,6 +16,8 @@
     buckets: Bucket[];
     series: Series[];
     height?: number;
+    /** füllt die Höhe des Rahmens (mindestens `height`), z. B. neben einer höheren Karte */
+    fill?: boolean;
     label: string;
     /** Wertformat im Tooltip und an der Achse */
     format?: (n: number) => string;
@@ -25,9 +27,11 @@
     onpick?: (b: Bucket) => void;
   }
 
-  let { buckets, series, height = 200, label, format = fmt, onselect, onpick }: Props = $props();
+  let { buckets, series, height: minHeight = 200, fill = false, label, format = fmt, onselect, onpick }: Props = $props();
 
   let width = $state(0);
+  let boxHeight = $state(0);
+  const height = $derived(fill ? Math.max(minHeight, Math.floor(boxHeight)) : minHeight);
   const W = $derived(Math.max(320, width || 720));
   const PAD = { top: 10, right: 10, bottom: 22, left: 48 };
   let hover = $state<number | null>(null);
@@ -93,11 +97,11 @@
   const gid = `lc${Math.random().toString(36).slice(2, 8)}`;
 </script>
 
-<figure class="chart">
+<figure class="chart" class:fill>
   <div class="legend">
     {#each series as s (s.key)}<span><i class:dashed={s.dashed} style:--c={s.color}></i>{s.label}</span>{/each}
   </div>
-  <div class="plot" bind:clientWidth={width}>
+  <div class="plot" bind:clientWidth={width} bind:clientHeight={boxHeight} style:min-height={fill ? `${minHeight}px` : undefined}>
     <svg
       bind:this={svgEl}
       viewBox="0 0 {W} {height}"
@@ -159,6 +163,19 @@
 </figure>
 
 <style>
+  /* Das SVG liegt frei im Rahmen, sonst hielte es ihn auf seiner eigenen Höhe */
+  .fill {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .fill .plot {
+    flex: 1;
+  }
+  .fill svg {
+    position: absolute;
+    inset: 0 auto auto 0;
+  }
   svg.interactive {
     cursor: crosshair;
     touch-action: pan-y;

@@ -168,6 +168,49 @@ a:hover {
   background: var(--surface);
   border: 1px solid var(--border);
 }
+/* Karten in unabhängigen Spalten: Die nächste beginnt direkt unter der vorigen, die letzte
+   füllt den Rest. Feste Zuordnung – nichts springt, Tab-Reihenfolge = Anzeige.
+   <div class="columns-box"><div class="columns"><div class="column">… (höchstens drei) */
+.columns-box {
+  container-type: inline-size;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.column > :last-child {
+  flex-grow: 1;
+}
+@container (min-width: 700px) {
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* bei zwei Spalten liegt die dritte darunter, ihre Karten nebeneinander */
+  .column:nth-child(3) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .column:nth-child(3) > :only-child {
+    grid-column: 1 / -1;
+  }
+}
+@container (min-width: 1000px) {
+  .columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .column:nth-child(3) {
+    grid-column: auto;
+    display: flex;
+  }
+}
 .card > h2,
 .card-title {
   margin: 0;

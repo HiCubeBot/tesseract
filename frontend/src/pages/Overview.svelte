@@ -70,7 +70,7 @@
         api.get<Host[]>('/hosts'),
         api.get<NodeInfo[]>('/nodes'),
         // Audit und Einladungen nur für Admins (Rolle „Lesen“ sieht sie nicht)
-        session.isAdmin ? api.get<AuditEntry[]>('/audit?limit=8') : Promise.resolve([]),
+        session.isAdmin ? api.get<AuditEntry[]>('/audit?limit=6') : Promise.resolve([]),
         session.isAdmin ? api.get<Invite[]>('/invites') : Promise.resolve([])
       ]);
       error = '';
@@ -270,6 +270,7 @@
         <LineChart
           {buckets}
           height={210}
+          fill
           label={t('Anfragen und abgelehnte Anfragen der letzten 24 Stunden')}
           series={[
             { key: 'total', label: t('Anfragen'), color: '#8B7CF6' },
@@ -308,84 +309,90 @@
     </section>
   </div>
 
-  <div class="cols">
-    <section class="card" aria-labelledby="nodes-title">
-      <div class="row">
-        <h2 id="nodes-title">{t('Nodes')}</h2>
-        <span class="spacer"></span>
-        <a class="small" href="#/nodes">{t('Alle Nodes')}</a>
-      </div>
-      {#each nodes as node (node.id)}
-        <div class="node">
-          <div class="node-head">
-            <span class="mono strong">{node.name}</span>
-            {#if node.state === 'online' && !node.in_sync}
-              <StatusPill tone="warn" label={t('nicht synchron')} />
-            {:else}
-              <StatusPill tone={NODE_PILL[node.state].tone} label={NODE_PILL[node.state].label} />
-            {/if}
+  <div class="columns-box">
+    <div class="columns">
+      <div class="column">
+        <section class="card" aria-labelledby="nodes-title">
+          <div class="row">
+            <h2 id="nodes-title">{t('Nodes')}</h2>
+            <span class="spacer"></span>
+            <a class="small" href="#/nodes">{t('Alle Nodes')}</a>
           </div>
-          <span class="muted small">
-            {t('{0} · {1} Hosts · zuletzt übertragen {2}', node.location || '–', node.hosts, formatAgo(node.last_applied_at))}
-          </span>
-          {#if node.state !== 'pending' && (!node.in_sync || node.drift || node.last_apply_error)}
-            <div>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="refresh"
-                label={applying === node.id ? t('Überträgt …') : t('Config erneut übertragen')}
-                disabled={applying !== null}
-                onClick={() => apply(node)}
-              />
+          {#each nodes as node (node.id)}
+            <div class="node">
+              <div class="node-head">
+                <span class="mono strong">{node.name}</span>
+                {#if node.state === 'online' && !node.in_sync}
+                  <StatusPill tone="warn" label={t('nicht synchron')} />
+                {:else}
+                  <StatusPill tone={NODE_PILL[node.state].tone} label={NODE_PILL[node.state].label} />
+                {/if}
+              </div>
+              <span class="muted small">
+                {t('{0} · {1} Hosts · zuletzt übertragen {2}', node.location || '–', node.hosts, formatAgo(node.last_applied_at))}
+              </span>
+              {#if node.state !== 'pending' && (!node.in_sync || node.drift || node.last_apply_error)}
+                <div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon="refresh"
+                    label={applying === node.id ? t('Überträgt …') : t('Config erneut übertragen')}
+                    disabled={applying !== null}
+                    onClick={() => apply(node)}
+                  />
+                </div>
+              {/if}
             </div>
-          {/if}
-        </div>
-      {/each}
-    </section>
-
-    <section class="card" aria-labelledby="certs-title">
-      <div class="row">
-        <h2 id="certs-title" class="card-title">{t('Bald ablaufende Zertifikate')}</h2>
-        <span class="spacer"></span>
-        <a href="#/certificates" class="small">{t('Alle Zertifikate')}</a>
-      </div>
-      {#if !certs}
-        <p class="muted small">{t('Prüfe …')}</p>
-      {:else if expiring.length}
-        <ul class="plain">
-          {#each expiring as c (c.fingerprint)}
-            <li>
-              <span class="mono">{c.names[0]}</span>
-              <span class="spacer"></span>
-              <StatusPill tone={c.status === 'ok' ? 'warn' : 'bad'} label={t('{0} Tage · {1}', c.days_left, formatDay(c.not_after))} />
-            </li>
           {/each}
-        </ul>
-      {:else}
-        <p class="muted small">{t('Keine öffentlichen Zertifikate, die in den nächsten 30 Tagen ablaufen.')}</p>
-      {/if}
-    </section>
-
-    <BansCard compact />
-
-    <section class="card" aria-labelledby="events-title">
-      <div class="row">
-        <h2 id="events-title" class="card-title">{t('Letzte Ereignisse')}</h2>
-        <span class="spacer"></span>
-        <a href="#/audit" class="small">{t('Audit-Log')}</a>
+        </section>
       </div>
-      {#each events as e (e.id)}
-        <EventItem
-          time={formatAgoShort(e.created_at)}
-          title={`${ACTION_LABELS[e.action] ?? e.action}${e.target ? ' · ' + e.target : ''}`}
-          detail={e.actor + (e.ip ? ' · ' + e.ip : '')}
-          tone={tone(e.action)}
-        />
-      {:else}
-        <p class="muted">{t('Noch keine Ereignisse.')}</p>
-      {/each}
-    </section>
+      <div class="column">
+        <section class="card" aria-labelledby="certs-title">
+          <div class="row">
+            <h2 id="certs-title" class="card-title">{t('Bald ablaufende Zertifikate')}</h2>
+            <span class="spacer"></span>
+            <a href="#/certificates" class="small">{t('Alle Zertifikate')}</a>
+          </div>
+          {#if !certs}
+            <p class="muted small">{t('Prüfe …')}</p>
+          {:else if expiring.length}
+            <ul class="plain">
+              {#each expiring as c (c.fingerprint)}
+                <li>
+                  <span class="mono">{c.names[0]}</span>
+                  <span class="spacer"></span>
+                  <StatusPill tone={c.status === 'ok' ? 'warn' : 'bad'} label={t('{0} Tage · {1}', c.days_left, formatDay(c.not_after))} />
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            <p class="muted small">{t('Keine öffentlichen Zertifikate, die in den nächsten 30 Tagen ablaufen.')}</p>
+          {/if}
+        </section>
+
+        <BansCard compact />
+      </div>
+      <div class="column">
+        <section class="card" aria-labelledby="events-title">
+          <div class="row">
+            <h2 id="events-title" class="card-title">{t('Letzte Ereignisse')}</h2>
+            <span class="spacer"></span>
+            <a href="#/audit" class="small">{t('Audit-Log')}</a>
+          </div>
+          {#each events as e (e.id)}
+            <EventItem
+              time={formatAgoShort(e.created_at)}
+              title={`${ACTION_LABELS[e.action] ?? e.action}${e.target ? ' · ' + e.target : ''}`}
+              detail={e.actor + (e.ip ? ' · ' + e.ip : '')}
+              tone={tone(e.action)}
+            />
+          {:else}
+            <p class="muted">{t('Noch keine Ereignisse.')}</p>
+          {/each}
+        </section>
+      </div>
+    </div>
   </div>
 </AppShell>
 
@@ -399,18 +406,11 @@
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
     gap: 16px;
-    align-items: start;
   }
   @media (max-width: 1100px) {
     .main {
       grid-template-columns: minmax(0, 1fr);
     }
-  }
-  .cols {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 16px;
-    align-items: start;
   }
   h2 {
     margin: 0;
