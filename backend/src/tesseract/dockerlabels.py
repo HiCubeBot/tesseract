@@ -100,6 +100,24 @@ def read_containers(
     return [normalize(x) for x in r.json()]
 
 
+def read_published(
+    docker_host: str, transport: httpx.BaseTransport | None = None
+) -> list[dict[str, Any]]:
+    """Veröffentlichte Ports aller laufenden Container (Port-Übersicht, #71)."""
+    from tesseract.ports import published_from_docker
+
+    with _client(docker_host, transport) as c:
+        r = c.get("/containers/json")
+    r.raise_for_status()
+    return published_from_docker(r.json())
+
+
+def set_published(app, node_id: int, items: list[dict[str, Any]]) -> None:
+    if getattr(app.state, "docker_published", None) is None:
+        app.state.docker_published = {}
+    app.state.docker_published[node_id] = items
+
+
 # ---------- Labels auswerten ----------
 
 
@@ -429,10 +447,16 @@ async def watch(app, interval: float = 30.0) -> None:
                     node = db.scalar(select(Node).where(Node.kind == "local").order_by(Node.id))
                     if node is not None:
                         try:
+                            transport = getattr(app.state, "docker_transport", None)
                             containers = await asyncio.to_thread(
-                                read_containers,
-                                settings.docker_host,
-                                getattr(app.state, "docker_transport", None),
+                                read_containers, settings.docker_host, transport
+                            )
+                            set_published(
+                                app,
+                                node.id,
+                                await asyncio.to_thread(
+                                    read_published, settings.docker_host, transport
+                                ),
                             )
                         except (httpx.HTTPError, ValueError) as e:
                             report_error(app, node, str(e) or e.__class__.__name__)

@@ -2,8 +2,8 @@
 
 import socket
 import time
-from dataclasses import asdict, dataclass
-from typing import Literal
+from dataclasses import asdict, dataclass, field
+from typing import Any, Literal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -20,8 +20,11 @@ class Check:
     title: str
     status: Status
     detail: str
+    # „Port noch frei“: Hosts mit demselben Ziel (für Links) und der nächste freie Port
+    hosts: list[dict[str, Any]] = field(default_factory=list)
+    port: int | None = None
 
-    def dict(self) -> dict[str, str]:
+    def dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -81,6 +84,34 @@ def check_upstream(host: str, port: int, timeout: float = 2.0) -> Check:
             f"{host}:{port} vom Controller aus nicht erreichbar ({e.strerror or e})",
         )
     return Check("upstream", title, "ok", f"{host}:{port} antwortet · {ms:.0f} ms")
+
+
+def check_port_free(registry: Any, address: str, node_id: int | None, port: int) -> Check:
+    """Nutzt schon etwas anderes dieselbe Adresse mit demselben Port? Nur ein Hinweis – mehrere
+    Domains auf denselben Dienst sind erlaubt."""
+    title = "Port noch frei"
+    where = f"{address}:{port}"
+    uses = registry.uses(address, node_id, port)
+    if not uses:
+        return Check("port", title, "ok", f"In Tesseract nutzt sonst nichts {where}")
+    names = [
+        {
+            "host": {"off": f"{u.label} (deaktiviert)", "draft": f"{u.label} (Entwurf)"}.get(
+                u.state, u.label
+            ),
+            "docker": f"Container {u.label}",
+            "manual": f"{u.label} (reserviert)",
+        }[u.kind]
+        for u in uses
+    ]
+    return Check(
+        "port",
+        title,
+        "warn",
+        f"{where} nutzt schon {', '.join(names)}. In Ordnung, wenn es derselbe Dienst ist",
+        [{"id": u.host_id, "domain": u.label} for u in uses if u.host_id],
+        registry.next_free(address, node_id, port, 65535),
+    )
 
 
 def check_port80_hint(domain: str) -> Check:

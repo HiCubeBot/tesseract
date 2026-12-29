@@ -8,6 +8,7 @@ import type { UiRole } from './api';
 const READ = [
   '',
   'hosts',
+  'hosts/ports',
   'hosts/:id/stats',
   'hosts/:id/history',
   'certificates',

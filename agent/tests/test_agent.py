@@ -386,7 +386,8 @@ def test_status_reports_docker_containers(env):
     agent = joined(env)
 
     def docker(request: httpx.Request) -> httpx.Response:
-        assert "tesseract.domain" in request.url.params["filters"]
+        if "filters" in request.url.params:
+            assert "tesseract.domain" in request.url.params["filters"]
         return httpx.Response(
             200,
             json=[
@@ -395,7 +396,12 @@ def test_status_reports_docker_containers(env):
                     "Names": ["/musik"],
                     "State": "running",
                     "Labels": {"tesseract.domain": "musik.example.org", "andere": "x"},
-                    "Ports": [{"PrivatePort": 4533, "Type": "tcp"}],
+                    "Ports": [
+                        {"PrivatePort": 4533, "PublicPort": 8045, "Type": "tcp", "IP": "0.0.0.0"},
+                        {"PrivatePort": 4533, "PublicPort": 8045, "Type": "tcp", "IP": "::"},
+                        {"PrivatePort": 9, "PublicPort": 9009, "Type": "tcp", "IP": "127.0.0.1"},
+                        {"PrivatePort": 4533, "PublicPort": 53, "Type": "udp", "IP": "0.0.0.0"},
+                    ],
                 }
             ],
         )
@@ -408,8 +414,12 @@ def test_status_reports_docker_containers(env):
             "name": "musik",
             "state": "running",
             "labels": {"tesseract.domain": "musik.example.org"},
-            "ports": [4533],
+            "ports": [9, 4533],
         }
+    ]
+    assert ctrl.status[-1]["published"] == [
+        {"name": "musik", "port": 8045, "local": False},
+        {"name": "musik", "port": 9009, "local": True},
     ]
     agent._docker_transport = httpx.MockTransport(lambda r: httpx.Response(403, text="nein"))
     agent.send_status()

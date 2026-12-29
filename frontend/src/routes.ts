@@ -34,6 +34,7 @@ import Kit from "./screens/Kit.svelte";
 import LoginPage from "./pages/Login.svelte";
 import OverviewPage from "./pages/Overview.svelte";
 import HostsPage from "./pages/Hosts.svelte";
+import PortsPage from "./pages/Ports.svelte";
 import HostWizardPage from "./pages/HostWizard.svelte";
 import HostEditPage from "./pages/HostEdit.svelte";
 import HostHistoryPage from "./pages/HostHistory.svelte";
@@ -83,6 +84,7 @@ export const pages: Page[] = [
   { pattern: "", title: "Übersicht", component: OverviewPage },
   { pattern: "hosts", title: "Proxy-Hosts", component: HostsPage },
   { pattern: "hosts/new", title: "Host anlegen", component: HostWizardPage },
+  { pattern: "hosts/ports", title: "Ports", component: PortsPage },
   { pattern: "certificates", title: "Zertifikate", component: CertificatesPage },
   { pattern: "nodes", title: "Nodes", component: NodesPage },
   { pattern: "logs", title: "Logs", component: LogsPage },

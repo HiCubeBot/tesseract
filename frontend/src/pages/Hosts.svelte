@@ -142,6 +142,8 @@
     subtitle={t('Öffentlich mit Let\'s Encrypt – oder nur für freigegebene Geräte (mTLS).')}
     primaryLabel={session.isAdmin ? t('Host anlegen') : undefined}
     primaryHref={session.isAdmin ? '#/hosts/new' : undefined}
+    secondaryLabel={session.role === 'own' ? undefined : t('Ports')}
+    secondaryHref="#/hosts/ports"
   />
 
   {#if loadError}<Alert tone="bad" title={t('Hosts konnten nicht geladen werden')} text={loadError} />{/if}

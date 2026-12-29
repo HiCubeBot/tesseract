@@ -840,6 +840,10 @@ def _node_ips(db: Session, node_id: int | None) -> tuple[list[str], str]:
     return list(node.public_ips or []), node.name
 
 
+def _local_node_id(db: Session) -> int | None:
+    return db.scalar(select(Node.id).where(Node.kind == "local").order_by(Node.id))
+
+
 async def _upstream_check(request: Request, db: Session, node_id: int | None, host: str, port: int):
     """Erreichbarkeit des Ziels – vom Node aus, wenn es ein Agent-Node ist (ab Agent 1.1)."""
     from tesseract import nodes as node_svc
@@ -883,6 +887,31 @@ async def _upstream_check(request: Request, db: Session, node_id: int | None, ho
     )
 
 
+async def probe_port(
+    request: Request, db: Session, node_id: int | None, host: str, port: int
+) -> bool | None:
+    """Antwortet dort etwas? None = lässt sich nicht sagen (Zeitüberschreitung, alter Agent)."""
+    from tesseract import nodes as node_svc
+    from tesseract.agent_tasks import supports_tasks
+    from tesseract.monitor import tcp_check
+
+    node = db.get(Node, node_id) if node_id else None
+    if node is None or not node.is_agent:
+        ok, _ms, error = await asyncio.to_thread(tcp_check, host, port, 2.0)
+    else:
+        if not supports_tasks(node) or node_svc.state(node) in ("offline", "pending"):
+            return None
+        r = await request.app.state.agent_tasks.run(
+            node.id, "tcp", {"host": host, "port": port, "timeout": 2}, timeout=6
+        )
+        if r is None:
+            return None
+        ok, error = bool(r.get("ok")), str(r.get("error") or "")
+    if ok:
+        return True
+    return False if "refused" in (error or "").lower() else None
+
+
 @router.post("/check")
 async def run_checks(
     body: CheckIn, request: Request, db: DB, _: CurrentActor, settings: AppSettings
@@ -903,6 +932,14 @@ async def run_checks(
             upstream = normalize_upstream_host(body.upstream_host)
             result.append(
                 await _upstream_check(request, db, body.node_id, upstream, body.upstream_port)
+            )
+            from tesseract.api.ports import registry
+
+            reg = await registry(request, db, upstream, body.exclude_id)
+            result.append(
+                checks.check_port_free(
+                    reg, upstream, body.node_id or _local_node_id(db), body.upstream_port
+                )
             )
         except ValueError as e:
             result.append(checks.Check("upstream", "Ziel erreichbar", "bad", str(e)))

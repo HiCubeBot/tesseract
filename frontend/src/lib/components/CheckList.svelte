@@ -1,14 +1,16 @@
 <script lang="ts">
-  import { t } from '../i18n';
+  import { t, tApi } from '../i18n';
   import Icon from './Icon.svelte';
   import type { Check } from '../api';
 
   interface Props {
     checks: Check[];
     busy?: boolean;
+    /** nächsten freien Port übernehmen */
+    onPort?: (port: number) => void;
   }
 
-  let { checks, busy = false }: Props = $props();
+  let { checks, busy = false, onPort }: Props = $props();
 
   const icon = { ok: 'check', warn: 'warn', bad: 'close', info: 'info' } as const;
 </script>
@@ -18,8 +20,14 @@
     <li>
       <span class="icon {c.status}"><Icon name={icon[c.status]} size={12} strokeWidth={3} /></span>
       <div class="body">
-        <span class="title">{c.title}</span>
-        <span class="detail">{c.detail}</span>
+        <span class="title">{tApi(c.title)}</span>
+        <span class="detail">{tApi(c.detail)}</span>
+        {#if c.hosts?.length || (c.port && onPort)}
+          <span class="more">
+            {#each c.hosts ?? [] as h (h.id)}<a href={`#/hosts/${h.id}`} target="_blank">{h.domain}</a>{/each}
+            {#if c.port && onPort}<button type="button" onclick={() => c.port && onPort(c.port)}>{t('Freien Port {0} nehmen', c.port)}</button>{/if}
+          </span>
+        {/if}
       </div>
     </li>
   {:else}
@@ -78,6 +86,21 @@
   }
   .title {
     font-weight: 500;
+  }
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 13px;
+  }
+  .more button {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--accent-text);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
   }
   .detail {
     font-size: 13px;

@@ -46,6 +46,7 @@ _READ_GET = [
     r"/api/hosts/\d+",
     r"/api/hosts/\d+/versions(/\d+)?",
     r"/api/hosts/\d+/preview(/image)?",
+    r"/api/ports",
     r"/api/nodes",
     r"/api/stats/[a-z-]+",
     r"/api/logs(/\d+)?",

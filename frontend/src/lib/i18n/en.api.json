@@ -309,5 +309,13 @@
  "„Nur aus internen Netzen“ geht nicht hinter dem Cloudflare-Proxy – Caddy sähe nur Cloudflare-Adressen": "“Internal networks only” does not work behind the Cloudflare proxy – Caddy would only see Cloudflare addresses",
  "„Nur erlauben“ braucht mindestens eine IP, ein Netz oder eine Liste": "“Allow only” needs at least one IP, network or list",
  "„{0}“ ist keine Domain": "“{0}” is not a domain",
- "„{0}“ ist keine IP-Adresse": "“{0}” is not an IP address"
+ "„{0}“ ist keine IP-Adresse": "“{0}” is not an IP address",
+ "Port noch frei": "Port still free",
+ "In Tesseract nutzt sonst nichts {0}": "Nothing else in Tesseract uses {0}",
+ "{0} nutzt schon {1}. In Ordnung, wenn es derselbe Dienst ist": "{0} is already used by {1}. Fine if it is the same service",
+ "„localhost“ und Container-Namen gelten je Node – bitte einen Node wählen": "“localhost” and container names apply per node – please choose a node",
+ "Dieser Port ist schon reserviert": "This port is already reserved",
+ "Reservierung nicht gefunden": "Reservation not found",
+ "Der Bereich endet vor seinem Anfang": "The range ends before it starts",
+ "Reservierte Ports": "Reserved ports"
 }

@@ -583,6 +583,9 @@ export interface Check {
   title: string;
   status: 'ok' | 'warn' | 'bad' | 'info';
   detail: string;
+  /** „Port noch frei“: Hosts mit demselben Ziel und der nächste freie Port */
+  hosts?: { id: number; domain: string }[];
+  port?: number | null;
 }
 
 export interface Change {
