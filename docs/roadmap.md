@@ -27,6 +27,7 @@ für sich nutzbar ist. Details zu den einzelnen Features: [features.md](features
 | 1.12 | Intern ohne Zertifikat | mTLS-Hosts wahlweise aus den internen Netzen ohne Zertifikat – **fertig** |
 | 1.46 | Absender | Anfragen nach Art, Dienst und Firma einordnen, IP-Listen zum Prüfen und Kennzeichnen |
 | 1.45 | Vorschaubilder | Bild je Host über Gotenberg, täglich und auf Knopfdruck |
+| 1.47 | Hostliste sortieren | Sortieren nach jeder Spalte, nicht erreichbare Hosts gekennzeichnet |
 | 1.44 | Notizen und Öffnen | Notizen zu Hosts, Dienste direkt aus Hostliste und Übersicht öffnen |
 | 1.43 | Personen-Statistik | Reiter Statistik je Person, eigene Statistik unter „Mein Zugang“, Übersicht unter Nutzung (aktiv, neu, ungenutzt, Ablauf, Host-Anmeldungen, Ranking mit Gruppenfilter), mit SQLite, Loki und VictoriaLogs ([#53](https://github.com/HiCubeBot/tesseract/issues/53)) – **fertig** |
 | 1.42 | Standorte | Orte je Person und Gerät (Liste, Verlauf, Karte), Warnung bei unmöglichem Ortswechsel, gleichzeitiger Nutzung, neuem Land/Netzbetreiber und Rechenzentren, Reaktion je Regel bis zur vorläufigen Sperre, Datenschutz ([#52](https://github.com/HiCubeBot/tesseract/issues/52)) – **fertig** |

@@ -17,6 +17,8 @@
   import { api, type Host, type MaintenanceApplied, type NodeInfo } from '../lib/api';
   import { maintenanceState } from '../lib/maintenance';
   import { toasts } from '../lib/toast.svelte';
+  import SortHeader from '../lib/components/SortHeader.svelte';
+  import { firstDir, loadSort, saveSort, sortHosts, type SortKey } from '../lib/hostSort';
   import { accessLabel, hostStatus, protectionLabel, setEnabled, upstreamLabel } from '../lib/hosts';
 
   let hosts = $state<Host[]>([]);
@@ -46,6 +48,37 @@
     .get<{ hosts: Record<string, { total: number; hourly: number[] }> }>('/stats/activity')
     .then((r) => (activity = r.hosts))
     .catch(() => {});
+
+  // Nicht erreichbare Dienste laut Uptime-Monitor (Rolle „Eigene Dienste“ sieht ihn nicht)
+  let downIds = $state<Set<number>>(new Set());
+  if (session.role !== 'own') {
+    api
+      .get<{ hosts: { id: number; status: string }[] }>('/monitor?days=1')
+      .then((r) => (downIds = new Set(r.hosts.filter((h) => h.status === 'down').map((h) => h.id))))
+      .catch(() => {});
+  }
+
+  let sort = $state(loadSort());
+  const COLUMNS: [SortKey, string][] = [
+    ['domain', t('Domain')],
+    ['target', t('Ziel')],
+    ['node', t('Node')],
+    ['access', t('Zugriff')],
+    ['requests', t('Anfragen · 24 h')],
+    ['status', t('Status')]
+  ];
+  const title = (key: SortKey) => COLUMNS.find(([k]) => k === key)?.[1] ?? '';
+  const dirOf = (key: SortKey) => (sort.key === key ? sort.dir : null);
+
+  function sortBy(key: SortKey) {
+    if (sort.key === key) flip();
+    else sort = { key, dir: firstDir(key) };
+    saveSort(sort);
+  }
+  function flip() {
+    sort = { key: sort.key, dir: sort.dir === 'asc' ? 'desc' : 'asc' };
+    saveSort(sort);
+  }
 
   async function toggle(h: Host, enabled: boolean) {
     toggling = h.id;
@@ -87,7 +120,7 @@
     mtls: hosts.filter((h) => h.access === 'mtls').length
   });
 
-  const visible = $derived(
+  const matching = $derived(
     hosts.filter((h) => {
       if (filter === 1 && (h.draft || !h.enabled)) return false;
       if (filter === 2 && h.access !== 'mtls') return false;
@@ -97,6 +130,9 @@
       const q = query.trim().toLowerCase();
       return !q || h.domain.includes(q) || upstreamLabel(h).includes(q) || h.notes.some((n) => n.toLowerCase().includes(q));
     })
+  );
+  const visible = $derived(
+    sortHosts(matching, sort, { requests: (h) => activity[h.domain]?.total ?? 0, down: (h) => downIds.has(h.id) })
   );
 </script>
 
@@ -138,6 +174,17 @@
     {/if}
   </div>
 
+  <!-- Handy: Dort sind die Spaltenköpfe nicht zu sehen -->
+  <div class="sort-mobile">
+    <label class="field inline">
+      {t('Sortieren nach')}
+      <select class="input" value={sort.key} onchange={(e) => sortBy(e.currentTarget.value as SortKey)}>
+        {#each COLUMNS as [key, label] (key)}<option value={key}>{label}</option>{/each}
+      </select>
+    </label>
+    <Button variant="secondary" label={sort.dir === 'asc' ? t('Aufsteigend') : t('Absteigend')} onClick={flip} />
+  </div>
+
   {#if selected.length && session.isAdmin}
     <div class="bulk" role="region" aria-label={t('Auswahl')}>
       <span>{t('{0} ausgewählt', selected.length)}</span>
@@ -174,13 +221,13 @@
                   />
                 </th>
               {/if}
-              <th scope="col">{t('Domain')}</th>
-              <th scope="col">{t('Ziel')}</th>
-              <th scope="col">{t('Node')}</th>
-              <th scope="col">{t('Zugriff')}</th>
+              <SortHeader label={title('domain')} dir={dirOf('domain')} onSort={() => sortBy('domain')} />
+              <SortHeader label={title('target')} dir={dirOf('target')} onSort={() => sortBy('target')} />
+              <SortHeader label={title('node')} dir={dirOf('node')} onSort={() => sortBy('node')} />
+              <SortHeader label={title('access')} dir={dirOf('access')} onSort={() => sortBy('access')} />
               <th scope="col">{t('Schutz')}</th>
-              <th scope="col" class="num">{t('Anfragen · 24 h')}</th>
-              <th scope="col">{t('Status')}</th>
+              <SortHeader label={title('requests')} dir={dirOf('requests')} onSort={() => sortBy('requests')} end />
+              <SortHeader label={title('status')} dir={dirOf('status')} onSort={() => sortBy('status')} />
               <th scope="col"><span class="visually-hidden">{t('Aktiv')}</span></th>
             </tr>
           </thead>
@@ -232,7 +279,11 @@
                 </td>
                 <td>
                   <span class="pills">
-                    <StatusPill tone={st.tone} label={st.label} />
+                    {#if downIds.has(h.id) && !h.draft && h.enabled && !h.maintenance_active}
+                      <StatusPill tone="bad" label={t('nicht erreichbar')} />
+                    {:else}
+                      <StatusPill tone={st.tone} label={st.label} />
+                    {/if}
                     {#if ms}<span title={ms.title}><StatusPill tone={ms.tone} label={ms.label} /></span>{/if}
                   </span>
                 </td>
@@ -312,6 +363,24 @@
     color: var(--text);
     font: inherit;
   }
+  .sort-mobile {
+    display: none;
+  }
+  @media (max-width: 640px) {
+    .sort-mobile {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sort-mobile .field {
+      flex: 1;
+      min-width: 0;
+    }
+    .sort-mobile select {
+      flex: 1;
+      min-width: 0;
+    }
+  }
   .inline {
     flex-direction: row;
     align-items: center;
@@ -386,9 +455,6 @@
     white-space: nowrap;
     color: var(--ok-text);
     background: var(--ok-soft);
-  }
-  th.num {
-    text-align: right;
   }
   .activity {
     text-align: right;
