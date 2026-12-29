@@ -12,8 +12,15 @@ Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinwe
 - `node scripts/docs.mjs` prüft beide Fassungen, interne Links und Sprungmarken, auch in der CI.
 
 ### Geändert
+- **README auf Englisch und Deutsch**, kürzer und auf aktuellem Stand, mit Vergleich, optionalen
+  Diensten und neuen Screenshots in beiden Sprachen. Entwicklungsdetails stehen jetzt in
+  `docs/contributing.md`.
 - Deutsche Dokumentation auf den aktuellen Stand gebracht, u. a. Architektur, Aufbewahrung der
   Geräteschlüssel und Wechsel der Root-CA. `.env.example` nennt das Profil `grafana`.
+
+### Behoben
+- Englische Oberfläche: Filter in Logs, Karte und Audit-Log, Schutz in der Hostliste und Angriffsarten
+  in der Statistik waren noch deutsch.
 
 ## [1.50.0] – 2026-12-29
 

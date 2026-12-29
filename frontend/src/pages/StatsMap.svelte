@@ -39,7 +39,7 @@
 
   const RANGES = ['24h', '7d', '30d'] as const;
   const WHICH = ['all', 'denied', 'allowed'] as const;
-  const WHICH_LABELS = ['Alle', 'Abgelehnt', 'Angenommen'];
+  const WHICH_LABELS = [t('Alle'), t('Abgelehnt'), t('Angenommen')];
   const WHICH_COLORS = ['#3987E5', '#D95926', '#199E70'];
   let range = $state(0);
   let which = $state(0);

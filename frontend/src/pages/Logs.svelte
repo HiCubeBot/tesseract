@@ -222,7 +222,7 @@
   <form class="row toolbar" onsubmit={search}>
     <SegmentedControl
       groupLabel={t('Filter')}
-      options={['Alle', 'Abgelehnt', t('Ohne Zertifikat'), 'WAF', 'IP-Filter']}
+      options={[t('Alle'), t('Abgelehnt'), t('Ohne Zertifikat'), 'WAF', t('IP-Filter')]}
       bind:selected={filter}
       onChange={() => load()}
     />

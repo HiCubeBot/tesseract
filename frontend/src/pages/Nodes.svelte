@@ -421,7 +421,7 @@
         <div class="node-head">
           <div class="titles">
             <h2 class="mono">{n.name}</h2>
-            <span class="muted small">{n.location || (n.kind === 'local' ? 'lokal' : '–')}</span>
+            <span class="muted small">{n.location === 'lokal' || (!n.location && n.kind === 'local') ? t('lokal') : n.location || '–'}</span>
           </div>
           <StatusPill tone={st.tone} label={st.label} />
         </div>
@@ -576,7 +576,7 @@
       </li>
       <li>{t('Node hier bestätigen. Danach überträgt der Controller die Config.')}</li>
     </ol>
-    <pre class="code">{`tesseract-agent join \\\n  --controller ${controllerHint} \\\n  --token [BEITRITTS-TOKEN]`}</pre>
+    <pre class="code">{`tesseract-agent join \\\n  --controller ${controllerHint} \\\n  --token [${t('BEITRITTS-TOKEN')}]`}</pre>
     <p class="muted small">{t('Token ist 30 Minuten gültig und nur einmal verwendbar.')}</p>
   </section>
 

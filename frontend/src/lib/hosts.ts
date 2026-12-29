@@ -155,7 +155,7 @@ export function hostStatus(h: Host): { tone: 'ok' | 'warn' | 'neutral'; label: s
 /** Schutz-Kurzfassung für Listen, z. B. „WAF“ oder „WAF (Log)“ */
 export function protectionLabel(h: Host): string {
   const parts: string[] = [];
-  if (h.internal) parts.push('Intern');
+  if (h.internal) parts.push(t('Intern'));
   if (h.ip_mode !== 'off') parts.push('IP');
   if (h.waf_mode === 'block') parts.push('WAF');
   if (h.waf_mode === 'detect') parts.push(t('WAF (Log)'));
