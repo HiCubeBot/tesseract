@@ -4,6 +4,14 @@ Alle wichtigen Änderungen. Format nach [Keep a Changelog](https://keepachangelo
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/). Upgrade-Hinweise:
 [docs/operations.md](docs/operations.md#aktualisieren-upgrade-pfad).
 
+## [1.47.0] – 2026-12-29
+
+### Hinzugefügt
+- **Hostliste sortieren:** Ein Klick auf den Spaltenkopf sortiert nach Domain, Ziel, Node, Zugriff,
+  Anfragen oder Status, ein zweiter kehrt die Richtung um. IP-Adressen und Ports zählen nach
+  Zahlenwert. Die Auswahl bleibt im Browser gespeichert; auf dem Handy über „Sortieren nach“.
+- Die Hostliste kennzeichnet Dienste, die laut Uptime-Monitor nicht erreichbar sind.
+
 ## [1.46.2] – 2026-12-28
 
 ### Geändert

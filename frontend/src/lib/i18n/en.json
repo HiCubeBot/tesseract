@@ -1,5 +1,5 @@
 {
-  "Festgelegt über {0} in der .env – dort ändern und neu starten.": "Set via {0} in the .env – change it there and restart.",
+ "Festgelegt über {0} in der .env – dort ändern und neu starten.": "Set via {0} in the .env – change it there and restart.",
  "\n    authorization:\n      type: Bearer\n      credentials: {0}": "\n    authorization:\n      type: Bearer\n      credentials: {0}",
  "\n    tls_config:\n      cert_file: /etc/prometheus/admin-geraet.crt\n      key_file: /etc/prometheus/admin-geraet.key": "\n    tls_config:\n      cert_file: /etc/prometheus/admin-device.crt\n      key_file: /etc/prometheus/admin-device.key",
  " (Domain {0})": " (domain {0})",
@@ -2373,5 +2373,8 @@
  "IP-Listen für die Einordnung geändert": "IP lists for classification changed",
  "Statistik · Absender": "Statistics · Senders",
  "{0} % · 1 Adresse": "{0} % · 1 address",
- "Nicht geprüfte Hosts: {0}. Grund: {1}. Meist hilft ein Neustart des Agents auf dem Node.": "Hosts not being checked: {0}. Reason: {1}. Restarting the agent on the node usually helps."
+ "Nicht geprüfte Hosts: {0}. Grund: {1}. Meist hilft ein Neustart des Agents auf dem Node.": "Hosts not being checked: {0}. Reason: {1}. Restarting the agent on the node usually helps.",
+ "Sortieren nach": "Sort by",
+ "Aufsteigend": "Ascending",
+ "Absteigend": "Descending"
 }
