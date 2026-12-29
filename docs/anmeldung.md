@@ -1,5 +1,7 @@
 # Anmeldung der Admins und LDAP
 
+**Deutsch** · [English](en/anmeldung.md)
+
 Einstellungen › **Anmeldung** und › **LDAP**. Die Anmeldung betrifft nur die Admins der
 Oberfläche. Personen mit Zugriff auf Hosts melden sich hier nicht an – sie haben Gerätezertifikate
 oder nutzen die [Host-Anmeldung](host-anmeldung.md) (Passwort pro Host, TOTP und Passkeys pro

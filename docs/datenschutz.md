@@ -1,5 +1,7 @@
 # Datenschutz
 
+**Deutsch** · [English](en/datenschutz.md)
+
 Einstellungen › Datenschutz zeigt, welche personenbezogenen Daten Tesseract speichert, und stellt
 auf Wunsch datensparsame Werte ein. Das ersetzt **keine Rechtsberatung**: Ob ein Betrieb die DSGVO
 einhält, hängt auch davon ab, wofür er Tesseract nutzt und was die Dienste dahinter speichern.

@@ -1,5 +1,7 @@
 # Betrieb
 
+**Deutsch** · [English](en/operations.md)
+
 ## Aktualisieren (Upgrade-Pfad)
 
 Tesseract folgt [Semantic Versioning](https://semver.org/lang/de/): Innerhalb einer
@@ -8,7 +10,7 @@ Hauptversion (1.x) sind Updates ohne Handarbeit möglich.
 ```bash
 # 1. Vorher sichern (Oberfläche: Einstellungen › Backup › Jetzt sichern) oder:
 docker compose exec tesseract tesseract backup create
-# 2. Version in der .env anheben (TESSERACT_VERSION=1.2.0) oder „latest“ lassen
+# 2. Version in der .env anheben (TESSERACT_VERSION=…) oder „latest“ lassen
 docker compose pull
 docker compose up -d
 ```
@@ -184,7 +186,6 @@ Das Repository sollte trotzdem privat sein – es zeigt Hostnamen, interne Ziele
 | Zwischenzertifikat wechseln | Erinnerung 90/30/7 Tage vorher (gilt 3 Jahre) | **Einstellungen › Zertifizierungsstelle › Wechsel** mit Root-Schlüssel; alte Geräte funktionieren weiter, bis sie verlängert sind |
 | Root-CA wechseln | Root läuft ab (10 Jahre), Root-Schlüssel verloren oder kompromittiert, Umzug auf eine vorhandene PKI | **Einstellungen › Zertifizierungsstelle › Wechsel der Root-CA**: neu erzeugen (neuer Root-Schlüssel zum Sichern) oder importieren. Alte Geräte funktionieren weiter, bis sie verlängert sind; Nodes erneuern selbst. Das neue Root-Zertifikat dort installieren, wo das alte als vertrauenswürdig hinterlegt ist |
 | Node-Zertifikat | gilt 2 Jahre | erneuert der Agent ab 60 Tage vorher selbst |
-| Root-Zertifikat | gilt 10 Jahre | neue CA einrichten (Backlog: Import/Übergang) |
 
 ## Überwachen
 
@@ -196,6 +197,7 @@ Das Repository sollte trotzdem privat sein – es zeigt Hostnamen, interne Ziele
 - **Loki oder VictoriaLogs (optional):** für lange Aufbewahrung der Zugriffs- und WAF-Logs,
   siehe unten.
 - **Audit-Log:** Prüfung der Prüfsummenkette oben auf der Seite.
+- **Integrationen:** Einstellungen › Integrationen zeigt, ob die angebundenen Dienste erreichbar sind.
 
 ### Logs in Loki
 
@@ -206,12 +208,13 @@ Controller jeden Eintrag zusätzlich an Loki.
 ```bash
 # in der .env
 TESSERACT_LOKI_URL=http://loki:3100
+TESSERACT_LOKI_KIND=loki
 LOKI_RETENTION=2160h   # 90 Tage, optional
 
 docker compose --profile loki up -d
 ```
 
-Ein vorhandenes Loki trägt man stattdessen unter Einstellungen › Metriken › Loki ein (optional
+Ein vorhandenes Loki trägt man stattdessen unter Einstellungen › Metriken › Log-Speicher ein (optional
 mit Mandant `X-Scope-OrgID`). Ist Loki nicht erreichbar, puffert der Controller bis zu 50 000
 Einträge im Speicher und sendet sie nach.
 

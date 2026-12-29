@@ -1,10 +1,12 @@
 # Frontend (Svelte 5 + Vite, ohne SvelteKit)
 
+**Deutsch** · [English](en/frontend.md)
+
 Code-Fassung des Designs **„Caddy Control“** – ein Webinterface für alle Caddy-Nodes.
 
 Es gibt zwei Arten von Seiten:
 
-- **Seiten (`pages/`)** – fertig an die API angebunden (ab Phase 1).
+- **Seiten (`pages/`)** – fertig an die API angebunden.
 - **Prototyp-Screens (`screens/`)** – 1:1 aus dem Design, mit Beispieldaten. Sie erscheinen
   für alle Pfade, die noch keine echte Seite haben, mit einem gelben Hinweis „Prototyp“,
   und bleiben unter `#/design/<pfad>` als Referenz erreichbar.
@@ -16,7 +18,7 @@ cd frontend
 npm install
 npm run dev        # http://localhost:5173 (leitet /api an das Backend auf :8000 weiter)
 npm run build      # statischer Build nach dist/
-npm run check      # Typprüfung mit svelte-check
+npm run check      # Typprüfung mit svelte-check, Prüfung der Übersetzungen
 ```
 
 ## Aufbau
@@ -76,8 +78,8 @@ Alle zusammen siehst du unter **`#/kit`**.
   import { Button, StatusPill } from './lib/components';
 </script>
 
-<StatusPill tone="warn" label="lokal geändert" />
-<Button variant="primary" icon="plus" label="Host anlegen" href="#/host-new-1" />
+<StatusPill tone="warn" label={t('lokal geändert')} />
+<Button variant="primary" icon="plus" label={t('Host anlegen')} href="#/hosts/new" />
 ```
 
 ### Screens (`frontend/src/screens`)
@@ -95,7 +97,7 @@ Beim Ausbau einer Seite empfiehlt sich:
 
 ## Routen
 
-**Echte Seiten (Phase 1):** `#/login` · `#/` Übersicht · `#/hosts` · `#/hosts/new` ·
+In `routes.ts` stehen alle echten Seiten. Die wichtigsten: `#/login` · `#/` Übersicht · `#/hosts` · `#/hosts/new` ·
 `#/hosts/:id` (Bearbeiten, Tab Allgemein) · `#/hosts/:id/access` · `#/hosts/:id/security` ·
 `#/hosts/:id/history` · `#/settings` · `#/audit`
 
@@ -107,7 +109,7 @@ Seitenleiste und denselben Tabs. Die Statistik-Ansicht `PersonStatsView` nutzt a
 
 **Farbschema:** Alle Farben kommen aus den Tokens in `app.css`. Hell gilt bei
 `prefers-color-scheme: light` oder `<html data-theme="light">`; `lib/theme.svelte.ts` setzt
-`data-theme` nach Wahl in der Seitenleiste. Neue Komponenten nutzen nur Tokens, keine festen
+`data-theme` nach Wahl im Profil. Neue Komponenten nutzen nur Tokens, keine festen
 Farben (Ausnahme: Diagrammfarben).
 
 **Handy und Tablet:** Zwei Umbrüche – unter **820 px** ersetzt eine Kopfleiste mit Menüknopf
@@ -129,13 +131,10 @@ die Seitenleiste (`AppShell`), bis **640 px** gelten die Handy-Regeln. Für neue
 
 Die alten Pfade `#/host-new-1..3` leiten auf `#/hosts/new` um.
 
-**Prototyp-Screens:** `#/host-security` · `#/users` · `#/devices` · `#/access` ·
-`#/invite-1..4` (+ `-3m`, `-4m` fürs Handy) · `#/nodes` · `#/stats`, `#/stats-traffic`,
-`#/stats-usage`, `#/logs` · `#/settings-integrations`, `#/settings-ca`, `#/settings-notify`,
-`#/settings-metrics`, `#/settings-backup` · `#/kit` – jeweils auch unter `#/design/…`,
-dort auch die Originale der fertigen Seiten (z. B. `#/design/hosts`).
+Die Originale der fertigen Seiten gibt es weiter unter `#/design/…` (z. B. `#/design/hosts`).
 
-Alle Seiten außer `#/login` verlangen eine Anmeldung.
+Alle Seiten außer der Anmeldung und den öffentlichen Seiten (Einladung, Verlängern, Einrichtungslink,
+Host-Anmeldung, Statusseite) verlangen eine Anmeldung.
 
 ## Neue Seite anbinden
 

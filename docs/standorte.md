@@ -1,5 +1,7 @@
 # Standorte und auffällige Ortswechsel
 
+**Deutsch** · [English](en/standorte.md)
+
 Seit Version 1.42 ([#52](https://github.com/HiCubeBot/tesseract/issues/52)) merkt sich
 Tesseract, von wo eine Person zugreift, und warnt, wenn das nicht zusammenpasst – etwa wenn
 dasselbe Gerät kurz nacheinander in Berlin und New York auftaucht. Das hilft, ein kopiertes
@@ -98,6 +100,8 @@ Standortdaten sind personenbezogen. Tesseract hält sie deshalb knapp:
   einschließlich ungefährem Ort protokolliert werden (z. B. in der Einladung oder einer
   Nutzungsrichtlinie). Im Unternehmen ist das in der Regel mit Betriebsrat bzw.
   Datenschutzbeauftragten abzustimmen.
+
+Mehr zum Thema: [datenschutz.md](datenschutz.md).
 
 ## Schnittstelle
 

@@ -61,6 +61,18 @@ jobs:
       - run: npm run build
       - run: npm audit --omit=dev
 
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # beide Sprachen vorhanden, Links gültig; bei PRs Hinweis, wenn nur eine geändert wurde
+      - run: node scripts/docs.mjs ${{ github.base_ref && format('--since origin/{0}', github.base_ref) || '' }}
+
   images:
     # Images bauen (nicht veröffentlichen) – fängt kaputte Dockerfiles früh ab
     runs-on: ubuntu-latest

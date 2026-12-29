@@ -1,5 +1,7 @@
 # Deployment
 
+**Deutsch** · [English](en/deployment.md)
+
 ## Images
 
 Veröffentlicht unter `ghcr.io/hicubebot/<image>:<version>` (amd64, arm64) bei jedem
@@ -65,7 +67,7 @@ nicht auf dem Server; den hast du beim Einrichten heruntergeladen.
 | `tesseract-data` | Controller-Daten (`/data`): DB, CA-Zwischenzertifikat, Backups |
 | `caddy-data` | ACME-Konten und Zertifikate |
 | `caddy-config` | von Caddy gespeicherte Config |
-| `caddy-logs` | WAF-Treffer (`waf.log`) – Caddy schreibt, der Controller liest (Auto-Sperre) |
+| `caddy-logs` | Zugriffs-Log und WAF-Treffer (`waf.log`) – Caddy schreibt, der Controller liest |
 
 ### Umgebungsvariablen (`.env`)
 
@@ -104,7 +106,7 @@ Leer lassen = nur Tesseract und Caddy. Einmalig zusätzlich geht auch
 
 Alle weiteren Controller-Variablen: [backend.md](backend.md#konfiguration).
 
-## Weitere Nodes (Phase 4)
+## Weitere Nodes
 
 Weitere Nodes bekommen nur `tesseract-caddy` und den Agent. Vorlage:
 [`docker/node/compose.yaml`](../docker/node/compose.yaml), Ablauf in [agent.md](agent.md).

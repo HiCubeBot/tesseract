@@ -1,13 +1,15 @@
 # Sicherheit
 
-Stand des Sicherheits-Reviews zu Version 1.0 (Phase 6). Ergänzt das
+**Deutsch** · [English](en/security.md)
+
+Grundlage ist das Sicherheits-Review zu Version 1.0, seitdem ergänzt. Gehört zum
 [Sicherheitsmodell](architecture.md#sicherheitsmodell).
 
 ## Angriffsfläche
 
 | Fläche | Erreichbar für | Schutz |
 |---|---|---|
-| Hosts (Ports 80/443 der Nodes) | Internet bzw. internes Netz | IP-Filter, mTLS, Coraza WAF, Authelia – pro Host |
+| Hosts (Ports 80/443 der Nodes) | Internet bzw. internes Netz | IP-Filter, mTLS, Coraza WAF, Authelia, Host-Anmeldung – pro Host |
 | Oberfläche + API (Controller-Domain) | wer die Domain erreicht | Passwort (Argon2), Session-Cookie `HttpOnly`/`Secure`/`SameSite=Strict`, optional nur mit Admin-Gerätezertifikat |
 | Einladungsseite `/e/…`, `/api/enroll/*` | öffentlich | Token (nur SHA-256 gespeichert), separater Bestätigungscode, Admin-Freigabe, Bremse pro IP, Rate-Limit |
 | Selbst verlängern `/v`, `/api/renew` | öffentlich | Ausweis ist das gültige, nicht gesperrte Gerätezertifikat (von Caddy geprüft, Fingerabdruck per Header); nur im Zeitfenster vor Ablauf; abschaltbar; Rate-Limit 30/Min. |
@@ -18,7 +20,7 @@ Stand des Sicherheits-Reviews zu Version 1.0 (Phase 6). Ergänzt das
 | Caddy-Admin-API | nur internes Docker-Netz | nie veröffentlicht |
 | Controller-Port 8000 | nur internes Docker-Netz | nie veröffentlichen – siehe „Vertrauen in Caddy“ |
 
-## Maßnahmen (Phase 6)
+## Maßnahmen
 
 - **Rate-Limits pro IP** (zusätzlich zu den Sperren bei Fehlversuchen): Anmeldung 20/Min.,
   Einladungsseite und `/api/enroll/*` 60/Min., Beitritt von Agents 30/Min., `/metrics`
@@ -36,8 +38,8 @@ Stand des Sicherheits-Reviews zu Version 1.0 (Phase 6). Ergänzt das
   (`read_only`, Daten nur im Volume), `no-new-privileges`, alle Linux-Capabilities entfernt;
   Caddy behält nur `NET_BIND_SERVICE`. Alle Images laufen als Nicht-Root-Nutzer (außer Caddy,
   das Ports 80/443 öffnet).
-- **Abhängigkeiten** ohne bekannte Schwachstellen (`pip-audit`, `npm audit`), die CI prüft
-  das bei jedem Push.
+- **Abhängigkeiten** prüft die CI bei jedem Push auf bekannte Schwachstellen (`pip-audit`,
+  `npm audit`).
 
 ## Geheimnisse
 
@@ -47,7 +49,7 @@ Stand des Sicherheits-Reviews zu Version 1.0 (Phase 6). Ergänzt das
 | Schlüssel des Zwischenzertifikats, Cloudflare-/ntfy-/S3-Token, SMTP-Passwort, Backup-Passphrase | DB | AES-256-GCM mit dem Hauptschlüssel (`secret.key` bzw. `TESSERACT_SECRET_KEY`) |
 | Admin-Passwort | DB | Argon2id |
 | Session-, Einladungs-, Agent-, Metrik-Token | DB | nur SHA-256 |
-| Sicherungen | Ziel (lokal, S3) | AES-256-GCM, Schlüssel per scrypt aus der Passphrase, Kopf authentifiziert |
+| Sicherungen | Ziel (lokal, S3, Restic) | AES-256-GCM, Schlüssel per scrypt aus der Passphrase, Kopf authentifiziert |
 | Git-Spiegel | Git-Repository | **unverschlüsselt**, aber ohne Geheimnisse und Personen; Token/SSH-Schlüssel verschlüsselt in der DB, an `git` nur über Umgebung bzw. kurzlebige Datei (0600) |
 | Schlüssel der Geräte (`.p12` + Passwort) | DB, wenn „Zertifikate aufbewahren“ an ist (Standard) | AES-256-GCM mit dem Hauptschlüssel; Abruf nur angemeldet und im Audit-Log, Download-Link 15 Min./3 Abrufe ohne Passwort; gesperrt = gelöscht. Ausgeschaltet: einmal ausgeliefert, nie gespeichert |
 | Client-Zertifikat des Controllers | DB + `<data>/controller-client/` (0600) | Schlüssel in der DB mit dem Hauptschlüssel verschlüsselt |
@@ -65,7 +67,7 @@ nicht von außen erreichbar ist.
 ## Bekannte Grenzen
 
 - Server-seitige Anfragen an vom Admin eingetragene Adressen (Erreichbarkeit des Ziels,
-  Authelia-Test, Webhook, S3, ntfy) sind gewollt und nur für angemeldete Admins möglich.
+  Prüfung der Integrationen, Webhook, S3, ntfy) sind gewollt und nur für angemeldete Admins möglich.
 - Abgelehnte TLS-Handshakes (strenges mTLS) erscheinen nicht in den Logs.
 - Fragt ein Host Client-Zertifikate ab, ist die TLS-Sitzungswiederaufnahme (Session Tickets)
   aus: Eine ohne Zertifikat begonnene Sitzung würde sonst ohne Zertifikat fortgesetzt, und ein

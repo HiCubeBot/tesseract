@@ -1814,7 +1814,7 @@
  "– nicht mit Zertifikat (mTLS) oder „Nur intern“": "– not with certificate (mTLS) or “Internal only”",
  "– nur Name und Erreichbarkeit, ohne Domain; die Seite selbst wird unter Einstellungen › Allgemein eingeschaltet": "– only name and reachability, no domain; the page itself is turned on under Settings › General",
  "– prüft jede Minute, ob das Ziel vom Node aus antwortet": "– checks every minute whether the target answers from the node",
- "– siehe docs/deployment.md › GeoIP.": "– see docs/deployment.md › GeoIP.",
+ "– siehe docs/deployment.md › GeoIP.": "– see docs/en/deployment.md › GeoIP.",
  "„Installieren“ antippen, Gerätecode eingeben und das Passwort von dieser Seite eintragen.": "Tap “Install”, enter the device passcode and the password from this page.",
  "„Nur erlauben“ braucht mindestens einen Eintrag.": "“Allow only” needs at least one entry.",
  "„VPN- und App-Nutzerzertifikat“ wählen, die heruntergeladene .p12-Datei auswählen und das Passwort eintragen.": "Choose “VPN & app user certificate”, select the downloaded .p12 file and enter the password.",
